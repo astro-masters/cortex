@@ -13,7 +13,7 @@ services:
   # Traefik — маршрутизатор трафика
   # ──────────────────────────────────────────────
   traefik:
-    image: traefik:v3.6
+    image: traefik:v3.7
     profiles: [cortex]
     container_name: cortex_traefik
     restart: unless-stopped
