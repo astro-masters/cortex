@@ -1,0 +1,207 @@
+networks:
+  cortex_net:
+    name: cortex_net
+    external: true
+
+volumes:
+  cortex_postgres:
+  cortex_redis:
+  cortex_rabbitmq:
+
+services:
+  # ──────────────────────────────────────────────
+  # Traefik — маршрутизатор трафика
+  # ──────────────────────────────────────────────
+  traefik:
+    image: traefik:v3.6
+    profiles: [cortex]
+    container_name: cortex_traefik
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8090:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/traefik.yaml:/etc/traefik/traefik.yaml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./infra/traefik/certs:/etc/traefik/certs:ro
+    env_file: .env
+    networks:
+      - cortex_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik-dashboard.rule=Host(`${TRAEFIK_PANEL_HOST}`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
+      - "traefik.http.routers.traefik-dashboard.tls=true"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
+
+  # ──────────────────────────────────────────────
+  # API — Symfony 8 + RoadRunner
+  # ──────────────────────────────────────────────
+  api:
+    image: ${API_BASE_DEV_IMAGE}
+    profiles: [cortex]
+    container_name: cortex_api
+    restart: unless-stopped
+    working_dir: /var/www/api
+    volumes:
+      - ./api:/var/www/api
+    env_file: .env
+    environment:
+      PHP_IDE_CONFIG: ${PHP_IDE_CONFIG}
+      XDEBUG_MODE: ${XDEBUG_MODE}
+      XDEBUG_CLIENT_HOST: ${XDEBUG_CLIENT_HOST}
+      XDEBUG_CLIENT_PORT: ${XDEBUG_CLIENT_PORT}
+      XDEBUG_IDEKEY: ${XDEBUG_IDEKEY}
+      MESSENGER_LOG_LEVEL: emergency
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - cortex_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`${TRAEFIK_API_HOST}`)"
+      - "traefik.http.routers.api.entrypoints=websecure"
+      - "traefik.http.routers.api.tls=true"
+      - "traefik.http.services.api.loadbalancer.server.port=8080"
+    command: ["sh", "/usr/local/bin/start.sh"]
+
+  # ──────────────────────────────────────────────
+  # Worker Internal — консумер внутренней очереди
+  # ──────────────────────────────────────────────
+  worker_internal:
+    image: ${API_BASE_DEV_IMAGE}
+    profiles: [cortex]
+    container_name: cortex_worker_internal
+    restart: unless-stopped
+    working_dir: /var/www/api
+    command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
+    volumes:
+      - ./api:/var/www/api
+    env_file: .env
+    environment:
+      MESSENGER_LOG_LEVEL: info
+    depends_on:
+      api:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - cortex_net
+
+  # ──────────────────────────────────────────────
+  # PostgreSQL 17
+  # ──────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    profiles: [cortex]
+    container_name: cortex_postgres
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - cortex_postgres:/var/lib/postgresql/data
+    networks:
+      - cortex_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${POSTGRES_PORT}:5432"
+
+  # ──────────────────────────────────────────────
+  # Redis 7
+  # ──────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    profiles: [cortex]
+    container_name: cortex_redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - cortex_redis:/data
+    networks:
+      - cortex_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ──────────────────────────────────────────────
+  # RabbitMQ + Web UI
+  # ──────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    profiles: [cortex]
+    container_name: cortex_rabbitmq
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - cortex_rabbitmq:/var/lib/rabbitmq
+    networks:
+      - cortex_net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rabbitmq.rule=Host(`${TRAEFIK_RABBITMQ_HOST}`)"
+      - "traefik.http.routers.rabbitmq.entrypoints=websecure"
+      - "traefik.http.routers.rabbitmq.tls=true"
+      - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
+
+  # ──────────────────────────────────────────────
+  # Mailpit — локальный SMTP + Web UI
+  # ──────────────────────────────────────────────
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: [cortex]
+    container_name: cortex_mailpit
+    restart: unless-stopped
+    networks:
+      - cortex_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mailpit.rule=Host(`${TRAEFIK_MAIL_HOST}`)"
+      - "traefik.http.routers.mailpit.entrypoints=websecure"
+      - "traefik.http.routers.mailpit.tls=true"
+      - "traefik.http.services.mailpit.loadbalancer.server.port=8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "1025"
+      - "8025"
+
+  # ──────────────────────────────────────────────
+  # buggregator
+  # ----------------------------------------------
+  buggregator:
+    profiles: [cortex]
+    image: ghcr.io/buggregator/server:latest
+    container_name: cortex_buggregator
+    ports:
+      - "127.0.0.1:8000:8000" # Web UI
+      - "127.0.0.1:9912:9912" # VarDumper
+      - "127.0.0.1:9913:9913" # Monolog
+    restart: unless-stopped
+    networks:
+      - cortex_net

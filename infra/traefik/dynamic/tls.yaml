@@ -1,0 +1,4 @@
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/cortex.local.pem
+      keyFile: /etc/traefik/certs/cortex.local-key.pem
