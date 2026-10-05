@@ -62,3 +62,4 @@ out
 gen
 
 *.env*
+/files/*

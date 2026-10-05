@@ -1,0 +1,13 @@
+framework:
+    messenger:
+        transports:
+            async_internal: '%env(RABBITMQ_DSN)%'
+
+        routing:
+            'Cortex\Shared\Application\Message\AsyncMessageInterface': async_internal
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async_internal: 'in-memory://'

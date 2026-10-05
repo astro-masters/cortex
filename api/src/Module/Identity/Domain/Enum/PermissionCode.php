@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Module\Identity\Domain\Enum;
+
+enum PermissionCode: string
+{
+    case UserView = 'user.view';
+    case UserCreate = 'user.create';
+    case UserUpdate = 'user.update';
+    case UserBlock = 'user.block';
+    case UserAssignRoles = 'user.assign_roles';
+    case RoleView = 'role.view';
+    case RoleCreate = 'role.create';
+    case RoleUpdate = 'role.update';
+    case RoleDelete = 'role.delete';
+    case SettingsView = 'settings.view';
+    case SettingsUpdate = 'settings.update';
+    case AuditView = 'audit.view';
+    case WorkActCancel = 'work.act.cancel';
+}
