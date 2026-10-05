@@ -91,4 +91,101 @@ class RefreshSession
         $this->replacedById = $replacedById;
         $this->lastUsedAt = $this->revokedAt;
     }
+
+    public function getTokenHash(): string
+    {
+        return $this->tokenHash;
+    }
+
+    public function setTokenHash(string $tokenHash): RefreshSession
+    {
+        $this->tokenHash = $tokenHash;
+
+        return $this;
+    }
+
+    public function getExpiresAt(): CarbonImmutable
+    {
+        return $this->expiresAt;
+    }
+
+    public function setExpiresAt(CarbonImmutable $expiresAt): RefreshSession
+    {
+        $this->expiresAt = $expiresAt;
+
+        return $this;
+    }
+
+    public function getRevokedAt(): ?CarbonImmutable
+    {
+        return $this->revokedAt;
+    }
+
+    public function setRevokedAt(?CarbonImmutable $revokedAt): RefreshSession
+    {
+        $this->revokedAt = $revokedAt;
+
+        return $this;
+    }
+
+    public function getReplacedById(): ?Uuid
+    {
+        return $this->replacedById;
+    }
+
+    public function setReplacedById(?Uuid $replacedById): RefreshSession
+    {
+        $this->replacedById = $replacedById;
+
+        return $this;
+    }
+
+    public function getUserAgent(): ?string
+    {
+        return $this->userAgent;
+    }
+
+    public function setUserAgent(?string $userAgent): RefreshSession
+    {
+        $this->userAgent = $userAgent;
+
+        return $this;
+    }
+
+    public function getIpAddress(): ?string
+    {
+        return $this->ipAddress;
+    }
+
+    public function setIpAddress(?string $ipAddress): RefreshSession
+    {
+        $this->ipAddress = $ipAddress;
+
+        return $this;
+    }
+
+    public function getLastUsedAt(): ?CarbonImmutable
+    {
+        return $this->lastUsedAt;
+    }
+
+    public function setLastUsedAt(?CarbonImmutable $lastUsedAt): RefreshSession
+    {
+        $this->lastUsedAt = $lastUsedAt;
+
+        return $this;
+    }
+
+    public function getCreatedAt(): CarbonImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function setCreatedAt(CarbonImmutable $createdAt): RefreshSession
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
 }

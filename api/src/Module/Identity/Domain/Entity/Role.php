@@ -102,4 +102,29 @@ class Role
 
         return false;
     }
+
+    public function getCreatedAt(): CarbonImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function setCreatedAt(CarbonImmutable $createdAt): Role
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
+    public function getUpdatedAt(): CarbonImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    public function setUpdatedAt(CarbonImmutable $updatedAt): Role
+    {
+        $this->updatedAt = $updatedAt;
+
+        return $this;
+    }
+
 }
