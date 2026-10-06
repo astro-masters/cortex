@@ -5,27 +5,43 @@ security:
 
     # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
-        users_in_memory: { memory: null }
+        app_user_provider:
+            id: Cortex\Module\Identity\Infrastructure\Security\UserProvider
 
     firewalls:
         dev:
             # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
+        login:
+            pattern: ^/auth/login$
+            stateless: true
+            provider: app_user_provider
+            user_checker: Cortex\Module\Identity\Infrastructure\Security\UserChecker
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
+            json_login:
+                check_path: auth_login
+                username_path: identifier
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
         main:
-            lazy: true
-            provider: users_in_memory
-
-            # Activate different ways to authenticate:
-            # https://symfony.com/doc/current/security.html#the-firewall
-
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
+            pattern: ^/
+            stateless: true
+            provider: app_user_provider
+            user_checker: Cortex\Module\Identity\Infrastructure\Security\UserChecker
+            entry_point: Cortex\Module\Identity\Infrastructure\Security\SecurityFailureHandler
+            access_denied_handler: Cortex\Module\Identity\Infrastructure\Security\SecurityFailureHandler
+            jwt: ~
 
     # Note: Only the *first* matching rule is applied
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/auth/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/auth/refresh$, roles: PUBLIC_ACCESS }
+        - { path: ^/health$, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
     security:

@@ -1,0 +1,15 @@
+mercure:
+    hubs:
+        default:
+            url: '%env(default::MERCURE_URL)%'
+            public_url: '%env(default::MERCURE_PUBLIC_URL)%'
+            jwt:
+                secret: '%env(MERCURE_JWT_SECRET)%'
+                publish: ['*']
+                subscribe: ['*']
+                claims:
+                    iss: '%env(MERCURE_ISSUER)%'
+                    sub: 'cortex-api'
+                    client_id: 'cortex-api'
+            protocol_version: '1.0'
+            cookie_name: 'mercureAuthorization'

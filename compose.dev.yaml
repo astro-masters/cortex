@@ -7,6 +7,8 @@ volumes:
   cortex_postgres:
   cortex_redis:
   cortex_rabbitmq:
+  cortex_mercure_data:
+  cortex_mercure_config:
 
 services:
   # ──────────────────────────────────────────────
@@ -95,6 +97,25 @@ services:
     networks:
       - cortex_net
 
+  # Relay transactional outbox в RabbitMQ
+  outbox_relay:
+    image: ${API_BASE_DEV_IMAGE}
+    profiles: [cortex]
+    container_name: cortex_outbox_relay
+    restart: unless-stopped
+    working_dir: /var/www/api
+    command: ["php", "bin/console", "app:outbox:publish", "--watch"]
+    volumes:
+      - ./api:/var/www/api
+    env_file: .env
+    depends_on:
+      api:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - cortex_net
+
   # ──────────────────────────────────────────────
   # PostgreSQL 17
   # ──────────────────────────────────────────────
@@ -152,6 +173,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST}
     volumes:
       - cortex_rabbitmq:/var/lib/rabbitmq
     networks:
@@ -167,6 +189,37 @@ services:
       - "traefik.http.routers.rabbitmq.entrypoints=websecure"
       - "traefik.http.routers.rabbitmq.tls=true"
       - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
+
+  # Mercure — приватные SSE-события прогресса фоновых задач
+  mercure:
+    image: dunglas/mercure:v2.11.6
+    profiles: [cortex]
+    container_name: cortex_mercure
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ':80'
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
+      MERCURE_TRUSTED_ISSUERS: ${MERCURE_ISSUER}
+      MERCURE_EXTRA_DIRECTIVES: |
+        cors_origins https://${TRAEFIK_FRONT_HOST}
+        resource_identifier ${MERCURE_PUBLIC_URL}
+    volumes:
+      - cortex_mercure_data:/data
+      - cortex_mercure_config:/config
+    networks:
+      - cortex_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mercure.rule=Host(`${TRAEFIK_MERCURE_HOST}`)"
+      - "traefik.http.routers.mercure.entrypoints=websecure"
+      - "traefik.http.routers.mercure.tls=true"
+      - "traefik.http.services.mercure.loadbalancer.server.port=80"
 
   # ──────────────────────────────────────────────
   # Mailpit — локальный SMTP + Web UI

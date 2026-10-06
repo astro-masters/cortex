@@ -1,0 +1,36 @@
+framework:
+    messenger:
+        failure_transport: failed_internal
+
+        transports:
+            async_internal:
+                dsn: '%env(RABBITMQ_DSN)%'
+                options:
+                    exchange:
+                        name: cortex.internal
+                    queues:
+                        async_internal: ~
+                retry_strategy:
+                    max_retries: 0
+            failed_internal:
+                dsn: '%env(RABBITMQ_DSN)%'
+                options:
+                    exchange:
+                        name: cortex.failed
+                    queues:
+                        failed_internal: ~
+
+        buses:
+            messenger.bus.default:
+                middleware:
+                    - Cortex\Module\BackgroundTask\Infrastructure\Messenger\TrackedTaskMiddleware
+
+        routing:
+            'Cortex\Shared\Application\Message\AsyncMessageInterface': async_internal
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async_internal: 'in-memory://'
+                failed_internal: 'in-memory://'

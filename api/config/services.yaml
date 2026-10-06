@@ -19,5 +19,10 @@ services:
     Cortex\:
         resource: '../src/'
 
+    Egulias\EmailValidator\EmailValidator: ~
+
+    Cortex\Shared\Application\Task\TaskProgressReporterInterface:
+        alias: Cortex\Module\BackgroundTask\Application\Service\TaskProgressReporter
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

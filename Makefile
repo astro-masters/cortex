@@ -57,8 +57,8 @@ bash-postgres: ## Войти в контейнер postgres (sh)
 
 db: ## Открыть psql в контейнере postgres
 	docker exec -it cortex_postgres psql \
-		-U $${POSTGRES_USER:-teplo-art-user} \
-		-d $${POSTGRES_DB:-teplo-art}
+		-U $${POSTGRES_USER:-cortex-user} \
+		-d $${POSTGRES_DB:-cortex-db}
 # ─────────────────────────────────────────────────────────────────
 rr: ## Мягкий рестарт RoadRunner (без остановки php-воркеров)
 	docker exec cortex_api rr reset
@@ -66,3 +66,6 @@ rr: ## Мягкий рестарт RoadRunner (без остановки php-в�
 restart-worker:
 	$(COMPOSE) down worker_internal && \
 	$(COMPOSE) up -d worker_internal
+
+phpstan: ## Запустить PHPStan для API
+	docker exec cortex_api sh -lc 'cd /var/www/api && vendor/bin/phpstan analyse'

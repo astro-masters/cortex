@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Module\Identity\Api\Controller;
+
+use Cortex\Module\Identity\Api\Dto\ChangePasswordRequest;
+use Cortex\Module\Identity\Application\Exception\IdentityException;
+use Cortex\Module\Identity\Application\Service\RefreshSessionManager;
+use Cortex\Module\Identity\Application\Service\UserManager;
+use Cortex\Module\Identity\Application\Service\UserResourceFactory;
+use Cortex\Module\Identity\Domain\Entity\User;
+use Cortex\Module\Identity\Domain\Enum\UserStatus;
+use Cortex\Module\Identity\Infrastructure\Security\AuthCookieManager;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Attribute\Route;
+
+#[Route('/auth')]
+final class AuthController extends AbstractController
+{
+    public function __construct(
+        private readonly RefreshSessionManager $refreshSessions,
+        private readonly AuthCookieManager $cookies,
+        private readonly JWTTokenManagerInterface $jwtManager,
+        private readonly UserResourceFactory $resources,
+    ) {
+    }
+
+    #[Route('/refresh', name: 'Identity.AuthRefresh', methods: ['POST'])]
+    public function refresh(Request $request): JsonResponse
+    {
+        $token = $request->cookies->get(AuthCookieManager::REFRESH_COOKIE);
+        $rotated = is_string($token)
+            ? $this->refreshSessions->rotate($token, $request->headers->get('User-Agent'), $request->getClientIp())
+            : null;
+        if ($rotated === null || $rotated['user']->getStatus() !== UserStatus::Active) {
+            $response = $this->json(['type' => 'invalid_refresh_token', 'status' => 401, 'detail' => 'Сессия истекла.'], 401);
+            $this->cookies->clear($response);
+            return $response;
+        }
+
+        $response = $this->json(['user' => $this->resources->create($rotated['user'])]);
+        $this->cookies->setAccess($response, $this->jwtManager->create($rotated['user']));
+        $this->cookies->setRefresh($response, $rotated['token']);
+        32
+            |> random_bytes(...)
+            |> base64_encode(...)
+            |> (fn($x) => strtr($x, '+/', '-_'))
+            |> (fn($x) => rtrim($x, '='))
+            |> (fn($x) => $this->cookies->setCsrf($response, $x));
+
+        return $response;
+    }
+
+    #[Route('/logout', name: 'Identity.Logout', methods: ['POST'])]
+    public function logout(Request $request): JsonResponse
+    {
+        $token = $request->cookies->get(AuthCookieManager::REFRESH_COOKIE);
+        if (is_string($token)) {
+            $this->refreshSessions->revoke($token);
+        }
+        $response = $this->json(null, Response::HTTP_NO_CONTENT);
+        $this->cookies->clear($response);
+
+        return $response;
+    }
+
+    #[Route('/logout-all', name: 'Identity.LogoutAll', methods: ['POST'])]
+    public function logoutAll(): JsonResponse
+    {
+        $user = $this->currentUser();
+        $this->refreshSessions->revokeAll($user);
+        $response = $this->json(null, Response::HTTP_NO_CONTENT);
+        $this->cookies->clear($response);
+
+        return $response;
+    }
+
+    #[Route('/me', name: 'Identity.Me', methods: ['GET'])]
+    public function me(): JsonResponse
+    {
+        return $this->json(['user' => $this->resources->create($this->currentUser())]);
+    }
+
+    #[Route('/change-password', name: 'Identity.ChangePassword', methods: ['POST'])]
+    public function changePassword(
+        #[MapRequestPayload] ChangePasswordRequest $payload,
+        UserPasswordHasherInterface $passwordHasher,
+        UserManager $users,
+    ): JsonResponse {
+        $user = $this->currentUser();
+        if (!$passwordHasher->isPasswordValid($user, $payload->currentPassword)) {
+            throw new IdentityException('Текущий пароль указан неверно.', 422, 'invalid_current_password');
+        }
+        $users->changePassword($user, $payload->newPassword);
+        $response = $this->json(null, Response::HTTP_NO_CONTENT);
+        $this->cookies->clear($response);
+
+        return $response;
+    }
+
+    private function currentUser(): User
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw new IdentityException('Требуется авторизация.', 401, 'authentication_required');
+        }
+
+        return $user;
+    }
+}
