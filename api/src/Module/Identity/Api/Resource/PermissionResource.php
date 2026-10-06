@@ -17,11 +17,13 @@ use Cortex\Module\Identity\Api\State\PermissionProvider;
             uriTemplate: '/permissions',
             paginationEnabled: false,
             security: "is_granted('role.view')",
+            name: 'Identity.Permission.Collection',
             provider: PermissionProvider::class,
         ),
         new Get(
             uriTemplate: '/permissions/{code}',
             security: "is_granted('role.view')",
+            name: 'Identity.Permission.Detail',
             provider: PermissionProvider::class,
         ),
     ],

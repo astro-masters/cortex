@@ -19,4 +19,6 @@ enum PermissionCode: string
     case SettingsUpdate = 'settings.update';
     case AuditView = 'audit.view';
     case WorkActCancel = 'work.act.cancel';
+    case BackgroundTaskViewAll = 'background_task.view_all';
+    case BackgroundTaskRetry = 'background_task.retry';
 }

@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 use function Laravel\Prompts\info;
 
-#[AsCommand(name: 'app:rbac:sync', description: 'Синхронизировать системные роли и разрешения')]
+#[AsCommand(name: 'identity:rbac:sync', description: 'Синхронизировать системные роли и разрешения')]
 final class SyncRbacCommand extends Command
 {
     public function __construct(private readonly PermissionRegistry $permissions)

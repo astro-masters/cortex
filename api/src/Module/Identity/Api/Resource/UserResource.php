@@ -27,6 +27,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             paginationMaximumItemsPerPage: 200,
             paginationClientItemsPerPage: true,
             security: "is_granted('user.view')",
+            name: 'Identity.User.Collection',
             provider: UserProvider::class,
             parameters: [
                 'query' => new QueryParameter(description: 'Поиск по ФИО, email или телефону'),
@@ -37,6 +38,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             uriTemplate: '/users/{id}',
             requirements: ['id' => '[0-9a-fA-F-]{36}'],
             security: "is_granted('user.view')",
+            name: 'Identity.User.Detail',
             provider: UserProvider::class,
         ),
         new Post(
@@ -44,7 +46,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             status: 201,
             security: "is_granted('user.create')",
             input: CreateUserRequest::class,
-            name: 'user_create',
+            name: 'Identity.User.Create',
             processor: UserProcessor::class,
         ),
         new Patch(
@@ -53,7 +55,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             security: "is_granted('user.update')",
             input: UpdateUserRequest::class,
             read: false,
-            name: 'user_update',
+            name: 'Identity.User.Update',
             processor: UserProcessor::class,
         ),
         new Put(
@@ -62,7 +64,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             security: "is_granted('user.assign_roles')",
             input: AssignRolesRequest::class,
             read: false,
-            name: 'user_assign_roles',
+            name: 'Identity.User.AssignRoles',
             processor: UserProcessor::class,
         ),
         new Post(
@@ -72,7 +74,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             security: "is_granted('user.block')",
             input: false,
             read: false,
-            name: 'user_block',
+            name: 'Identity.User.Block',
             processor: UserProcessor::class,
         ),
         new Post(
@@ -82,7 +84,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             security: "is_granted('user.block')",
             input: false,
             read: false,
-            name: 'user_unblock',
+            name: 'Identity.User.Unblock',
             processor: UserProcessor::class,
         ),
     ],

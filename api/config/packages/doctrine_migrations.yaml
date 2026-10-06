@@ -1,4 +1,5 @@
 doctrine_migrations:
+    connection: migrations
     migrations_paths:
         # Namespace миграций не пересекается с кодом приложения.
         # as migrations classes should NOT be autoloaded

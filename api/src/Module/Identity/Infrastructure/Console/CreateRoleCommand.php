@@ -19,7 +19,7 @@ use function Laravel\Prompts\info;
 use function Laravel\Prompts\multiselect;
 use function Laravel\Prompts\text;
 
-#[AsCommand(name: 'app:role:create', description: 'Создать роль')]
+#[AsCommand(name: 'identity:role:create', description: 'Создать роль')]
 final class CreateRoleCommand extends Command
 {
     public function __construct(

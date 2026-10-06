@@ -28,6 +28,8 @@ final readonly class PermissionRegistry
         PermissionCode::SettingsUpdate->value => ['name' => 'Изменение настроек', 'module' => 'settings'],
         PermissionCode::AuditView->value => ['name' => 'Просмотр аудита', 'module' => 'audit'],
         PermissionCode::WorkActCancel->value => ['name' => 'Отмена проведённого акта работ', 'module' => 'work'],
+        PermissionCode::BackgroundTaskViewAll->value => ['name' => 'Просмотр всех фоновых задач', 'module' => 'background_task'],
+        PermissionCode::BackgroundTaskRetry->value => ['name' => 'Повтор фоновых задач', 'module' => 'background_task'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */

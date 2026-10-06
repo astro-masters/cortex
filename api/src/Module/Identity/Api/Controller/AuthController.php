@@ -32,7 +32,7 @@ final class AuthController extends AbstractController
     ) {
     }
 
-    #[Route('/refresh', name: 'auth_refresh', methods: ['POST'])]
+    #[Route('/refresh', name: 'Identity.AuthRefresh', methods: ['POST'])]
     public function refresh(Request $request): JsonResponse
     {
         $token = $request->cookies->get(AuthCookieManager::REFRESH_COOKIE);
@@ -58,7 +58,7 @@ final class AuthController extends AbstractController
         return $response;
     }
 
-    #[Route('/logout', name: 'auth_logout', methods: ['POST'])]
+    #[Route('/logout', name: 'Identity.Logout', methods: ['POST'])]
     public function logout(Request $request): JsonResponse
     {
         $token = $request->cookies->get(AuthCookieManager::REFRESH_COOKIE);
@@ -71,7 +71,7 @@ final class AuthController extends AbstractController
         return $response;
     }
 
-    #[Route('/logout-all', name: 'auth_logout_all', methods: ['POST'])]
+    #[Route('/logout-all', name: 'Identity.LogoutAll', methods: ['POST'])]
     public function logoutAll(): JsonResponse
     {
         $user = $this->currentUser();
@@ -82,13 +82,13 @@ final class AuthController extends AbstractController
         return $response;
     }
 
-    #[Route('/me', name: 'auth_me', methods: ['GET'])]
+    #[Route('/me', name: 'Identity.Me', methods: ['GET'])]
     public function me(): JsonResponse
     {
         return $this->json(['user' => $this->resources->create($this->currentUser())]);
     }
 
-    #[Route('/change-password', name: 'auth_change_password', methods: ['POST'])]
+    #[Route('/change-password', name: 'Identity.ChangePassword', methods: ['POST'])]
     public function changePassword(
         #[MapRequestPayload] ChangePasswordRequest $payload,
         UserPasswordHasherInterface $passwordHasher,

@@ -22,12 +22,14 @@ use Cortex\Module\Identity\Api\State\RoleProvider;
             uriTemplate: '/roles',
             paginationEnabled: false,
             security: "is_granted('role.view')",
+            name: 'Identity.Role.Collection',
             provider: RoleProvider::class,
         ),
         new Get(
             uriTemplate: '/roles/{id}',
             requirements: ['id' => '[0-9a-fA-F-]{36}'],
             security: "is_granted('role.view')",
+            name: 'Identity.Role.Detail',
             provider: RoleProvider::class,
         ),
         new Post(
@@ -35,7 +37,7 @@ use Cortex\Module\Identity\Api\State\RoleProvider;
             status: 201,
             security: "is_granted('role.create')",
             input: RoleRequest::class,
-            name: 'role_create',
+            name: 'Identity.Role.Create',
             processor: RoleProcessor::class,
         ),
         new Patch(
@@ -44,7 +46,7 @@ use Cortex\Module\Identity\Api\State\RoleProvider;
             security: "is_granted('role.update')",
             input: RoleRequest::class,
             read: false,
-            name: 'role_update',
+            name: 'Identity.Role.Update',
             processor: RoleProcessor::class,
         ),
         new Delete(
@@ -55,7 +57,7 @@ use Cortex\Module\Identity\Api\State\RoleProvider;
             input: false,
             output: false,
             read: false,
-            name: 'role_delete',
+            name: 'Identity.Role.Delete',
             processor: RoleProcessor::class,
         ),
     ],

@@ -20,7 +20,7 @@ use function Laravel\Prompts\multiselect;
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 
-#[AsCommand(name: 'app:user:create', description: 'Создать пользователя')]
+#[AsCommand(name: 'identity:user:create', description: 'Создать пользователя')]
 final class CreateUserCommand extends Command
 {
     public function __construct(

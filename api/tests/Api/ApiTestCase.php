@@ -26,6 +26,7 @@ abstract class ApiTestCase extends BaseApiTestCase
         parent::setUp();
 
         $this->client = static::createClient(defaultOptions: [
+            'base_uri' => 'https://localhost',
             'headers' => ['accept' => 'application/json'],
         ]);
         $this->client->disableReboot();
