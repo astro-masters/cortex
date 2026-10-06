@@ -63,3 +63,4 @@ gen
 
 *.env*
 /files/*
+.codex
