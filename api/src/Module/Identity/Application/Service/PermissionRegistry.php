@@ -10,6 +10,7 @@ use Cortex\Module\Identity\Domain\Enum\PermissionCode;
 use Cortex\Module\Identity\Infrastructure\Doctrine\PermissionRepository;
 use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use LogicException;
 
 final readonly class PermissionRegistry
 {
@@ -30,6 +31,9 @@ final readonly class PermissionRegistry
         PermissionCode::WorkActCancel->value => ['name' => 'Отмена проведённого акта работ', 'module' => 'work'],
         PermissionCode::BackgroundTaskViewAll->value => ['name' => 'Просмотр всех фоновых задач', 'module' => 'background_task'],
         PermissionCode::BackgroundTaskRetry->value => ['name' => 'Повтор фоновых задач', 'module' => 'background_task'],
+        PermissionCode::FileView->value => ['name' => 'Просмотр и скачивание файлов', 'module' => 'file_storage'],
+        PermissionCode::FileUpload->value => ['name' => 'Загрузка файлов', 'module' => 'file_storage'],
+        PermissionCode::FileDelete->value => ['name' => 'Удаление файлов', 'module' => 'file_storage'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */
@@ -88,7 +92,14 @@ final readonly class PermissionRegistry
 
             $codes = $definition['permissions'] === '*' ? array_keys(self::DEFINITIONS) : $definition['permissions'];
             $role->replacePermissions(array_map(
-                static fn (string $permissionCode): Permission => $permissionEntities[$permissionCode],
+                static function (string $permissionCode) use ($permissionEntities): Permission {
+                    $permission = $permissionEntities[$permissionCode] ?? null;
+                    if (!$permission instanceof Permission) {
+                        throw new LogicException(sprintf('Разрешение %s отсутствует в реестре.', $permissionCode));
+                    }
+
+                    return $permission;
+                },
                 $codes,
             ));
         }

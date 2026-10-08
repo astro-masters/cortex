@@ -7,6 +7,10 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    env(FILE_STORAGE_SOURCE): files.storage.local
+    env(S3_ENDPOINT): http://minio:9000
+    env(S3_REGION): us-east-1
+    env(S3_BUCKET): cortex-files
 
 services:
     # default configuration for services in *this* file
@@ -24,5 +28,43 @@ services:
     Cortex\Shared\Application\Task\TaskProgressReporterInterface:
         alias: Cortex\Module\BackgroundTask\Application\Service\TaskProgressReporter
 
+    Aws\S3\S3Client:
+        arguments:
+            -
+                version: latest
+                region: '%env(S3_REGION)%'
+                endpoint: '%env(S3_ENDPOINT)%'
+                use_path_style_endpoint: true
+                credentials:
+                    key: '%env(S3_ACCESS_KEY)%'
+                    secret: '%env(S3_SECRET_KEY)%'
+
+    Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface:
+        alias: Cortex\Module\FileStorage\Infrastructure\Flysystem\FlysystemObjectStorage
+
+    Cortex\Module\FileStorage\Application\Contract\StoredFileReaderInterface:
+        alias: Cortex\Module\FileStorage\Application\Service\StoredFileService
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        Aws\S3\S3Client:
+            arguments:
+                -
+                    version: latest
+                    region: us-east-1
+                    endpoint: http://minio:9000
+                    use_path_style_endpoint: true
+                    credentials:
+                        key: test
+                        secret: test-secret
+
+        Cortex\Module\FileStorage\Application\Service\StoredFileService:
+            autowire: true
+            public: true
+
+        Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface:
+            alias: Cortex\Module\FileStorage\Infrastructure\Flysystem\FlysystemObjectStorage
+            public: true

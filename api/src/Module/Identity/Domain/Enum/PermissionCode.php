@@ -21,4 +21,7 @@ enum PermissionCode: string
     case WorkActCancel = 'work.act.cancel';
     case BackgroundTaskViewAll = 'background_task.view_all';
     case BackgroundTaskRetry = 'background_task.retry';
+    case FileView = 'file.view';
+    case FileUpload = 'file.upload';
+    case FileDelete = 'file.delete';
 }
