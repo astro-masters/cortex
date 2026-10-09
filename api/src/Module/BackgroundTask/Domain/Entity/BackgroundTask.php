@@ -14,6 +14,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use DomainException;
+use SortDirection;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity(repositoryClass: BackgroundTaskRepository::class)]
@@ -94,7 +95,7 @@ class BackgroundTask
 
     /** @var Collection<int, BackgroundTaskAttempt> */
     #[ORM\OneToMany(targetEntity: BackgroundTaskAttempt::class, mappedBy: 'task', cascade: ['persist'], orphanRemoval: true)]
-    #[ORM\OrderBy(['number' => 'ASC'])]
+    #[ORM\OrderBy(['number' => SortDirection::Ascending])]
     private Collection $attempts;
 
     public function __construct(

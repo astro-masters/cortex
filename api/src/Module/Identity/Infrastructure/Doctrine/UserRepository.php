@@ -8,6 +8,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 use Symfony\Component\Uid\Uuid;
 
 /** @extends ServiceEntityRepository<User> */
@@ -41,7 +42,7 @@ final class UserRepository extends ServiceEntityRepository
     public function search(?string $query, int $page, int $perPage): array
     {
         $qb = $this->createQueryBuilder('u')
-            ->orderBy('u.fio', 'ASC')
+            ->orderBy('u.fio', SortDirection::Ascending)
             ->setFirstResult(($page - 1) * $perPage)
             ->setMaxResults($perPage);
 
