@@ -1,0 +1,75 @@
+monolog:
+    channels:
+        - deprecation
+        - worker
+
+    handlers:
+        errors_stderr:
+            type: stream
+            path: php://stderr
+            level: error
+            formatter: monolog.formatter.json
+            channels: ['!doctrine', '!request', '!deprecation']
+        worker:
+            type: rotating_file
+            path: '%kernel.logs_dir%/worker.log'
+            level: info
+            max_files: 30
+            filename_format: '{filename}.{date}'
+            date_format: 'Y-m-d'
+            channels: [worker]
+
+when@dev:
+    monolog:
+        handlers:
+            main:
+                type: rotating_file
+                path: '%kernel.logs_dir%/%env(default:kernel.environment:LOG_FILE_PREFIX)%.log'
+                level: debug
+                max_files: 30
+                filename_format: '{filename}.{date}'
+                date_format: 'Y-m-d'
+                channels: ['!doctrine', '!request', '!worker', '!event']
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ['!event', '!doctrine', '!request', '!worker', '!console']
+
+when@test:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ['!doctrine', '!request', '!worker', '!event']
+            nested:
+                type: rotating_file
+                path: '%kernel.logs_dir%/%env(default:kernel.environment:LOG_FILE_PREFIX)%.log'
+                level: debug
+                max_files: 30
+                filename_format: '{filename}.{date}'
+                date_format: 'Y-m-d'
+
+when@prod:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ['!doctrine', '!request', '!worker', '!deprecation']
+                buffer_size: 50
+            nested:
+                type: rotating_file
+                path: '%kernel.logs_dir%/%env(default:kernel.environment:LOG_FILE_PREFIX)%.log'
+                level: debug
+                max_files: 30
+                filename_format: '{filename}.{date}'
+                date_format: 'Y-m-d'
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ['!event', '!doctrine', '!request', '!worker']

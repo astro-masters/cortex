@@ -97,6 +97,7 @@ services:
       - ./api:/var/www/api
     env_file: .env
     environment:
+      LOG_FILE_PREFIX: worker
       MESSENGER_LOG_LEVEL: info
       S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
       S3_REGION: ${S3_REGION:-us-east-1}
@@ -119,7 +120,7 @@ services:
     container_name: cortex_outbox_relay
     restart: unless-stopped
     working_dir: /var/www/api
-    command: ["php", "bin/console", "app:outbox:publish", "--watch"]
+    command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
     volumes:
       - ./api:/var/www/api
     env_file: .env
