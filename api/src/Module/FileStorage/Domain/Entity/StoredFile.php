@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Module\FileStorage\Domain\Entity;
 
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -37,8 +38,8 @@ class StoredFile
     #[ORM\Column(name: 'uploaded_by_id', type: 'uuid')]
     private Uuid $uploadedById;
 
-    #[ORM\Column(name: 'created_at', type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
     public function __construct(
         string $originalName,
@@ -48,7 +49,7 @@ class StoredFile
         Uuid $uploadedById,
     ) {
         $this->id = Uuid::v7();
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->objectKey = sprintf(
             '%s/%s',
             $this->createdAt->format('Y/m/d'),
@@ -96,7 +97,7 @@ class StoredFile
         return $this->uploadedById;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }

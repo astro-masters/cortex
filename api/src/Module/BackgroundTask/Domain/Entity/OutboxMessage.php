@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
-use Carbon\CarbonImmutable;
+use DateInterval;
+use DateTimeImmutable;
+use DateTimeZone;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\OutboxMessageRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -30,27 +32,27 @@ class OutboxMessage
     #[ORM\Column(name: 'last_error', length: 1000, nullable: true)]
     private ?string $lastError = null;
 
-    #[ORM\Column(name: 'available_at', type: 'carbon_immutable')]
-    private CarbonImmutable $availableAt;
+    #[ORM\Column(name: 'available_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $availableAt;
 
-    #[ORM\Column(name: 'created_at', type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(name: 'published_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $publishedAt = null;
+    #[ORM\Column(name: 'published_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $publishedAt = null;
 
     public function __construct(string $messageClass, string $payload)
     {
         $this->id = Uuid::v7();
         $this->messageClass = $messageClass;
         $this->payload = $payload;
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->availableAt = $this->createdAt;
     }
 
     public function markPublished(): void
     {
-        $this->publishedAt = CarbonImmutable::now('UTC');
+        $this->publishedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->lastError = null;
     }
 
@@ -59,7 +61,7 @@ class OutboxMessage
         ++$this->deliveryAttempts;
         $this->lastError = mb_substr($error, 0, 1000);
         $delay = min(300, 2 ** min($this->deliveryAttempts, 8));
-        $this->availableAt = CarbonImmutable::now('UTC')->addSeconds($delay);
+        $this->availableAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->add(new DateInterval('PT'.$delay.'S'));
     }
 
     public function getId(): Uuid
@@ -87,17 +89,17 @@ class OutboxMessage
         return $this->lastError;
     }
 
-    public function getAvailableAt(): CarbonImmutable
+    public function getAvailableAt(): DateTimeImmutable
     {
         return $this->availableAt;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function getPublishedAt(): ?CarbonImmutable
+    public function getPublishedAt(): ?DateTimeImmutable
     {
         return $this->publishedAt;
     }

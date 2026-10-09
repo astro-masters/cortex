@@ -29,9 +29,9 @@ final class UserResourceFactory
             $user->getStatus()->value,
             array_values(array_filter($user->getRoles(), static fn (string $role): bool => $role !== 'ROLE_USER')),
             $permissions,
-            $user->getLastLoginAt()?->toIso8601String(),
-            $user->getCreatedAt()->toIso8601String(),
-            $user->getUpdatedAt()->toIso8601String(),
+            $user->getLastLoginAt()?->format(DATE_ATOM),
+            $user->getCreatedAt()->format(DATE_ATOM),
+            $user->getUpdatedAt()->format(DATE_ATOM),
         );
     }
 }

@@ -5,16 +5,10 @@ parameters:
 doctrine:
     dbal:
         default_connection: default
-        types:
-            carbon_immutable: Cortex\Infrastructure\Doctrine\Types\CarbonImmutableType
         connections:
             default:
                 url: '%env(resolve:DATABASE_URL)%'
-                mapping_types:
-                    timestamp: carbon_immutable
                 profiling_collect_backtrace: '%kernel.debug%'
-            migrations:
-                url: '%env(resolve:DATABASE_URL)%'
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
@@ -35,8 +29,6 @@ when@test:
             # В CI задайте отдельный URL с именем БД test_<POSTGRES_DB>.
             connections:
                 default:
-                    url: '%env(resolve:TEST_DATABASE_URL)%'
-                migrations:
                     url: '%env(resolve:TEST_DATABASE_URL)%'
 
 when@prod:

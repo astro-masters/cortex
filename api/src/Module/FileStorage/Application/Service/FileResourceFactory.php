@@ -18,7 +18,7 @@ class FileResourceFactory
             $file->getSize(),
             $file->getChecksumSha256(),
             $file->getUploadedById()->toRfc4122(),
-            $file->getCreatedAt()->toIso8601String(),
+            $file->getCreatedAt()->format(DATE_ATOM),
         );
     }
 }

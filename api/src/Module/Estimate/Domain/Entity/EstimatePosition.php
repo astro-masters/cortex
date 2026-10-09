@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Module\Estimate\Domain\Entity;
+
+use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+#[ORM\Table(name: 'estimate_position')]
+#[ORM\UniqueConstraint(name: 'uniq_estimate_position_code', columns: ['version_id', 'external_code'])]
+class EstimatePosition
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column(type: 'bigint')]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne(targetEntity: EstimateVersion::class)]
+    #[ORM\JoinColumn(name: 'version_id', nullable: false, onDelete: 'CASCADE')]
+    private EstimateVersion $version;
+
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(name: 'parent_id', nullable: true, onDelete: 'CASCADE')]
+    private ?self $parent;
+
+    #[ORM\Column(name: 'sort_order')]
+    private int $sortOrder;
+
+    #[ORM\Column(enumType: EstimateImportRowType::class)]
+    private EstimateImportRowType $type;
+
+    #[ORM\Column(name: 'external_code', length: 100)]
+    private string $externalCode;
+
+    #[ORM\Column(length: 2000)]
+    private string $name;
+
+    #[ORM\Column(name: 'unit_name', length: 100, nullable: true)]
+    private ?string $unit;
+
+    #[ORM\Column(type: 'decimal', precision: 18, scale: 4, nullable: true)]
+    private ?string $quantity;
+
+    #[ORM\Column(name: 'material_unit_price', type: 'decimal', precision: 18, scale: 2, nullable: true)]
+    private ?string $materialUnitPrice;
+
+    #[ORM\Column(name: 'work_unit_price', type: 'decimal', precision: 18, scale: 2, nullable: true)]
+    private ?string $workUnitPrice;
+
+    #[ORM\Column(name: 'material_total', type: 'decimal', precision: 18, scale: 2, nullable: true)]
+    private ?string $materialTotal;
+
+    #[ORM\Column(name: 'work_total', type: 'decimal', precision: 18, scale: 2, nullable: true)]
+    private ?string $workTotal;
+
+    #[ORM\Column(name: 'total', type: 'decimal', precision: 18, scale: 2, nullable: true)]
+    private ?string $total;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $note;
+
+    public function __construct(EstimateVersion $version, ?self $parent, EstimateImportRow $row)
+    {
+        $this->version = $version;
+        $this->parent = $parent;
+        $this->sortOrder = $row->getSortOrder();
+        $this->type = $row->getType();
+        $this->externalCode = $row->getExternalCode();
+        $this->name = $row->getName();
+        $this->unit = $row->getUnit();
+        $this->quantity = $row->getQuantity();
+        $this->materialUnitPrice = $row->getMaterialUnitPrice();
+        $this->workUnitPrice = $row->getWorkUnitPrice();
+        $this->materialTotal = $row->getMaterialTotal();
+        $this->workTotal = $row->getWorkTotal();
+        $this->total = $row->getTotal();
+        $this->note = $row->getNote();
+    }
+
+    public function getSortOrder(): int
+    {
+        return $this->sortOrder;
+    }
+
+    public function getType(): EstimateImportRowType
+    {
+        return $this->type;
+    }
+
+    public function getExternalCode(): string
+    {
+        return $this->externalCode;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getUnit(): ?string
+    {
+        return $this->unit;
+    }
+
+    public function getQuantity(): ?string
+    {
+        return $this->quantity;
+    }
+
+    public function getMaterialUnitPrice(): ?string
+    {
+        return $this->materialUnitPrice;
+    }
+
+    public function getWorkUnitPrice(): ?string
+    {
+        return $this->workUnitPrice;
+    }
+
+    public function getMaterialTotal(): ?string
+    {
+        return $this->materialTotal;
+    }
+
+    public function getWorkTotal(): ?string
+    {
+        return $this->workTotal;
+    }
+
+    public function getTotal(): ?string
+    {
+        return $this->total;
+    }
+
+    public function getNote(): ?string
+    {
+        return $this->note;
+    }
+
+    public function getId(): int
+    {
+        if ($this->id === null) {
+            throw new \LogicException('Идентификатор позиции сметы доступен только после сохранения.');
+        }
+
+        return $this->id;
+    }
+
+    public function getVersion(): EstimateVersion
+    {
+        return $this->version;
+    }
+
+    public function getParent(): ?EstimatePosition
+    {
+        return $this->parent;
+    }
+}

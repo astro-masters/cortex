@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskState;
 use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\BackgroundTaskRepository;
@@ -75,17 +76,17 @@ class BackgroundTask
     #[ORM\Column(name: 'error_message', length: 1000, nullable: true)]
     private ?string $errorMessage = null;
 
-    #[ORM\Column(name: 'created_at', type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(name: 'started_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $startedAt = null;
+    #[ORM\Column(name: 'started_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $startedAt = null;
 
-    #[ORM\Column(name: 'heartbeat_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $heartbeatAt = null;
+    #[ORM\Column(name: 'heartbeat_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $heartbeatAt = null;
 
-    #[ORM\Column(name: 'finished_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $finishedAt = null;
+    #[ORM\Column(name: 'finished_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $finishedAt = null;
 
     #[ORM\Version]
     #[ORM\Column(type: 'integer')]
@@ -109,7 +110,7 @@ class BackgroundTask
         $this->requestedBy = $requestedBy;
         $this->resourceType = $resourceType;
         $this->resourceId = $resourceId;
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->attempts = new ArrayCollection();
     }
 
@@ -131,7 +132,7 @@ class BackgroundTask
             throw new DomainException('Запустить можно только задачу в очереди.');
         }
 
-        $now = CarbonImmutable::now('UTC');
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->state = BackgroundTaskState::Running;
         $this->stage = 'running';
         $this->startedAt ??= $now;
@@ -161,7 +162,7 @@ class BackgroundTask
         $this->progressUnit = $unit;
         $this->messageCode = $messageCode;
         $this->messageParameters = $messageParameters;
-        $this->heartbeatAt = CarbonImmutable::now('UTC');
+        $this->heartbeatAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     /** @param array<string, scalar|null> $messageParameters */
@@ -175,7 +176,7 @@ class BackgroundTask
         $this->stage = $stage;
         $this->messageCode = $messageCode;
         $this->messageParameters = $messageParameters;
-        $this->heartbeatAt = CarbonImmutable::now('UTC');
+        $this->heartbeatAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function succeed(?string $resultType = null, ?Uuid $resultId = null): void
@@ -184,7 +185,7 @@ class BackgroundTask
             throw new DomainException('Завершить можно только выполняемую задачу.');
         }
 
-        $now = CarbonImmutable::now('UTC');
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->state = BackgroundTaskState::Succeeded;
         $this->stage = 'completed';
         $this->resultType = $resultType;
@@ -199,7 +200,7 @@ class BackgroundTask
             throw new DomainException('Текущую задачу нельзя завершить с ошибкой.');
         }
 
-        $now = CarbonImmutable::now('UTC');
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->state = BackgroundTaskState::Failed;
         $this->stage = 'failed';
         $this->errorCode = $errorCode;
@@ -324,22 +325,22 @@ class BackgroundTask
         return $this->errorMessage;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function getStartedAt(): ?CarbonImmutable
+    public function getStartedAt(): ?DateTimeImmutable
     {
         return $this->startedAt;
     }
 
-    public function getHeartbeatAt(): ?CarbonImmutable
+    public function getHeartbeatAt(): ?DateTimeImmutable
     {
         return $this->heartbeatAt;
     }
 
-    public function getFinishedAt(): ?CarbonImmutable
+    public function getFinishedAt(): ?DateTimeImmutable
     {
         return $this->finishedAt;
     }

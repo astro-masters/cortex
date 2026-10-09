@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Cortex\Module\Identity\Infrastructure\Doctrine\RefreshSessionRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -25,11 +26,11 @@ class RefreshSession
     #[ORM\Column(name: 'token_hash', length: 64, unique: true)]
     private string $tokenHash;
 
-    #[ORM\Column(name: 'expires_at', type: 'carbon_immutable')]
-    private CarbonImmutable $expiresAt;
+    #[ORM\Column(name: 'expires_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $expiresAt;
 
-    #[ORM\Column(name: 'revoked_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $revokedAt = null;
+    #[ORM\Column(name: 'revoked_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $revokedAt = null;
 
     #[ORM\Column(name: 'replaced_by_id', type: 'uuid', nullable: true)]
     private ?Uuid $replacedById = null;
@@ -40,16 +41,16 @@ class RefreshSession
     #[ORM\Column(name: 'ip_address', length: 45, nullable: true)]
     private ?string $ipAddress;
 
-    #[ORM\Column(name: 'last_used_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $lastUsedAt = null;
+    #[ORM\Column(name: 'last_used_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $lastUsedAt = null;
 
-    #[ORM\Column(type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
     public function __construct(
         User $user,
         string $tokenHash,
-        CarbonImmutable $expiresAt,
+        DateTimeImmutable $expiresAt,
         ?string $userAgent,
         ?string $ipAddress,
     ) {
@@ -59,7 +60,7 @@ class RefreshSession
         $this->expiresAt = $expiresAt;
         $this->userAgent = $userAgent;
         $this->ipAddress = $ipAddress;
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function getId(): Uuid
@@ -72,9 +73,9 @@ class RefreshSession
         return $this->user;
     }
 
-    public function isActive(CarbonImmutable $now): bool
+    public function isActive(DateTimeImmutable $now): bool
     {
-        return $this->revokedAt === null && $this->expiresAt->isAfter($now);
+        return $this->revokedAt === null && $this->expiresAt > $now;
     }
 
     public function isRevoked(): bool
@@ -87,7 +88,7 @@ class RefreshSession
         if ($this->revokedAt !== null) {
             return;
         }
-        $this->revokedAt = CarbonImmutable::now('UTC');
+        $this->revokedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->replacedById = $replacedById;
         $this->lastUsedAt = $this->revokedAt;
     }
@@ -104,24 +105,24 @@ class RefreshSession
         return $this;
     }
 
-    public function getExpiresAt(): CarbonImmutable
+    public function getExpiresAt(): DateTimeImmutable
     {
         return $this->expiresAt;
     }
 
-    public function setExpiresAt(CarbonImmutable $expiresAt): RefreshSession
+    public function setExpiresAt(DateTimeImmutable $expiresAt): RefreshSession
     {
         $this->expiresAt = $expiresAt;
 
         return $this;
     }
 
-    public function getRevokedAt(): ?CarbonImmutable
+    public function getRevokedAt(): ?DateTimeImmutable
     {
         return $this->revokedAt;
     }
 
-    public function setRevokedAt(?CarbonImmutable $revokedAt): RefreshSession
+    public function setRevokedAt(?DateTimeImmutable $revokedAt): RefreshSession
     {
         $this->revokedAt = $revokedAt;
 
@@ -164,24 +165,24 @@ class RefreshSession
         return $this;
     }
 
-    public function getLastUsedAt(): ?CarbonImmutable
+    public function getLastUsedAt(): ?DateTimeImmutable
     {
         return $this->lastUsedAt;
     }
 
-    public function setLastUsedAt(?CarbonImmutable $lastUsedAt): RefreshSession
+    public function setLastUsedAt(?DateTimeImmutable $lastUsedAt): RefreshSession
     {
         $this->lastUsedAt = $lastUsedAt;
 
         return $this;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(CarbonImmutable $createdAt): RefreshSession
+    public function setCreatedAt(DateTimeImmutable $createdAt): RefreshSession
     {
         $this->createdAt = $createdAt;
 

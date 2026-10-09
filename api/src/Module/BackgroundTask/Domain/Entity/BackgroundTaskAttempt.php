@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskAttemptState;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\BackgroundTaskAttemptRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -40,14 +41,14 @@ class BackgroundTaskAttempt
     #[ORM\Column(name: 'error_message', length: 1000, nullable: true)]
     private ?string $errorMessage = null;
 
-    #[ORM\Column(name: 'created_at', type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(name: 'started_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $startedAt = null;
+    #[ORM\Column(name: 'started_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $startedAt = null;
 
-    #[ORM\Column(name: 'finished_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $finishedAt = null;
+    #[ORM\Column(name: 'finished_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $finishedAt = null;
 
     public function __construct(BackgroundTask $task, int $number, Uuid $messageId)
     {
@@ -55,7 +56,7 @@ class BackgroundTaskAttempt
         $this->task = $task;
         $this->number = $number;
         $this->messageId = $messageId;
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function start(): void
@@ -64,7 +65,7 @@ class BackgroundTaskAttempt
             throw new DomainException('Запустить можно только попытку в очереди.');
         }
         $this->state = BackgroundTaskAttemptState::Running;
-        $this->startedAt = CarbonImmutable::now('UTC');
+        $this->startedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function succeed(): void
@@ -73,7 +74,7 @@ class BackgroundTaskAttempt
             throw new DomainException('Завершить можно только выполняемую попытку.');
         }
         $this->state = BackgroundTaskAttemptState::Succeeded;
-        $this->finishedAt = CarbonImmutable::now('UTC');
+        $this->finishedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function fail(string $errorCode, string $errorMessage): void
@@ -84,7 +85,7 @@ class BackgroundTaskAttempt
         $this->state = BackgroundTaskAttemptState::Failed;
         $this->errorCode = $errorCode;
         $this->errorMessage = $errorMessage;
-        $this->finishedAt = CarbonImmutable::now('UTC');
+        $this->finishedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function getId(): Uuid
@@ -122,17 +123,17 @@ class BackgroundTaskAttempt
         return $this->errorMessage;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function getStartedAt(): ?CarbonImmutable
+    public function getStartedAt(): ?DateTimeImmutable
     {
         return $this->startedAt;
     }
 
-    public function getFinishedAt(): ?CarbonImmutable
+    public function getFinishedAt(): ?DateTimeImmutable
     {
         return $this->finishedAt;
     }

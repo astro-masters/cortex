@@ -20,7 +20,7 @@ final class OutboxMessageTest extends TestCase
 
         self::assertSame(1, $message->getDeliveryAttempts());
         self::assertSame('RabbitMQ недоступен.', $message->getLastError());
-        self::assertTrue($message->getAvailableAt()->isAfter($availableAt));
+        self::assertTrue($message->getAvailableAt() > $availableAt);
         self::assertNull($message->getPublishedAt());
     }
 

@@ -24,4 +24,6 @@ enum PermissionCode: string
     case FileView = 'file.view';
     case FileUpload = 'file.upload';
     case FileDelete = 'file.delete';
+    case EstimateView = 'estimate.view';
+    case EstimateImport = 'estimate.import';
 }

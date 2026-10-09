@@ -34,6 +34,8 @@ final readonly class PermissionRegistry
         PermissionCode::FileView->value => ['name' => 'Просмотр и скачивание файлов', 'module' => 'file_storage'],
         PermissionCode::FileUpload->value => ['name' => 'Загрузка файлов', 'module' => 'file_storage'],
         PermissionCode::FileDelete->value => ['name' => 'Удаление файлов', 'module' => 'file_storage'],
+        PermissionCode::EstimateView->value => ['name' => 'Просмотр смет', 'module' => 'estimate'],
+        PermissionCode::EstimateImport->value => ['name' => 'Импорт смет', 'module' => 'estimate'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */
@@ -41,7 +43,7 @@ final readonly class PermissionRegistry
         'ROLE_ADMIN' => ['name' => 'Администратор', 'permissions' => '*'],
         'ROLE_PROJECT_MANAGER' => [
             'name' => 'Руководитель проекта',
-            'permissions' => [PermissionCode::UserView->value, PermissionCode::RoleView->value, PermissionCode::WorkActCancel->value],
+            'permissions' => [PermissionCode::UserView->value, PermissionCode::RoleView->value, PermissionCode::WorkActCancel->value, PermissionCode::EstimateView->value, PermissionCode::EstimateImport->value],
         ],
         'ROLE_PROCUREMENT' => ['name' => 'Снабженец', 'permissions' => []],
         'ROLE_WAREHOUSE' => ['name' => 'Кладовщик', 'permissions' => []],
