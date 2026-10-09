@@ -22,6 +22,17 @@ monolog:
 when@dev:
     monolog:
         handlers:
+            buggregator:
+                type: whatfailuregroup
+                members: [buggregator_socket]
+                channels: ['!doctrine', '!request', '!event', '!deprecation']
+            buggregator_socket:
+                type: socket
+                connection_string: 'tcp://buggregator:9913'
+                connection_timeout: 0.2
+                timeout: 0.2
+                formatter: monolog.formatter.json
+                nested: true
             main:
                 type: rotating_file
                 path: '%kernel.logs_dir%/%env(default:kernel.environment:LOG_FILE_PREFIX)%.log'
