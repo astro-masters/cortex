@@ -1,0 +1,52 @@
+$colors: (
+  bg: #f5f0e6,
+  nav: #081b21,
+  nav-border: #22444a,
+  nav-active: #102f37,
+  nav-text: #f3ead8,
+  nav-muted: #78918f,
+  nav-link: #b8c6c3,
+  surface: #e8e3d9,
+  surface-raised: #fcfaf5,
+  surface-2: #dcd6c9,
+  surface-3: #d0c9b9,
+  text: #081b21,
+  text-2: #3a4549,
+  muted: #6b7579,
+  border: #c4beb3,
+  border-strong: #8a847a,
+  sand: #d9b978,
+  "green": #66b58c,
+  green-ink: #24633f,
+  "red": #e07a70,
+  red-ink: #9d352f,
+  amber: #d7a850,
+  "blue": #67a7b2,
+  "white": #fcfaf5
+);
+
+$spacing: (
+  1: 4px,
+  2: 8px,
+  3: 12px,
+  4: 16px,
+  5: 20px,
+  6: 24px,
+  8: 32px
+);
+
+$radii: (
+  sm: 5px,
+  md: 8px,
+  lg: 12px,
+  xl: 16px
+);
+
+$font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+$font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+$shadow-box: 0 2px 8px #081b2122, 0 10px 24px #081b210d;
+$shadow-control: 0 1px 3px #081b2128, 0 0 0 1px #081b2114;
+$row-height: 34px;
+$control-height: 32px;
+$sidebar-width: 248px;
+$ease: cubic-bezier(.2, .8, .2, 1);

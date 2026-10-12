@@ -1,0 +1,67 @@
+@use "variables" as *;
+@import "@fontsource/ibm-plex-sans/cyrillic-400.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/cyrillic-500.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/cyrillic-600.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-400.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
+:root {
+  @each $name, $value in $colors {
+    --cx-#{$name}: #{$value};
+  }
+
+  @each $name, $value in $spacing {
+    --cx-space-#{$name}: #{$value};
+  }
+
+  @each $name, $value in $radii {
+    --cx-radius-#{$name}: #{$value};
+  }
+
+  --cx-font-ui: #{$font-ui};
+  --cx-font-mono: #{$font-mono};
+  --cx-shadow-box: #{$shadow-box};
+  --cx-shadow-control: #{$shadow-control};
+  --cx-row-height: #{$row-height};
+  --cx-control-height: #{$control-height};
+  --cx-sidebar-width: #{$sidebar-width};
+  --cx-ease: #{$ease};
+
+  --ui-primary: var(--cx-sand);
+  --ui-bg: var(--cx-bg);
+  --ui-text: var(--cx-text);
+  --ui-border: var(--cx-border);
+  --ui-radius: var(--cx-radius-md);
+}
+
+html {
+  font-family: var(--cx-font-ui);
+  background: var(--cx-bg);
+  color: var(--cx-text);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a[href],
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cx-text);
+  outline-offset: 2px;
+}

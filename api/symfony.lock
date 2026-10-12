@@ -13,6 +13,9 @@
             "src/ApiResource/.gitignore"
         ]
     },
+    "astromasters/dynamic-form": {
+        "version": "dev-main"
+    },
     "doctrine/deprecations": {
         "version": "1.1",
         "recipe": {

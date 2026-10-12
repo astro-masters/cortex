@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f4ad8dc2b9e3e9ff749d2457bd560016",
+    "content-hash": "367268f4d5bc620bab10262af8ee7d0b",
     "packages": [
         {
             "name": "api-platform/doctrine-common",
@@ -1167,6 +1167,36 @@
                 "source": "https://github.com/api-platform/validator/tree/v5.0.2"
             },
             "time": "2026-09-22T15:21:18+00:00"
+        },
+        {
+            "name": "astromasters/dynamic-form",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "packages/AstroMasters/DynamicForm",
+                "reference": "77c1647070844710dcf368104b55a7c1cd737f97"
+            },
+            "require": {
+                "doctrine/doctrine-bundle": "^3.0",
+                "doctrine/doctrine-migrations-bundle": "^4.0",
+                "doctrine/orm": "^3.0",
+                "php": "^8.5",
+                "symfony/framework-bundle": "^8.0",
+                "symfony/uid": "^8.0"
+            },
+            "type": "symfony-bundle",
+            "autoload": {
+                "psr-4": {
+                    "AstroMasters\\DynamicForm\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Динамические формы для Symfony",
+            "transport-options": {
+                "relative": true
+            }
         },
         {
             "name": "aws/aws-crt-php",
@@ -13456,7 +13486,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "astromasters/dynamic-form": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

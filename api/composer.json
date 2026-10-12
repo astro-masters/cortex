@@ -10,6 +10,7 @@
         "ext-iconv": "*",
         "api-platform/doctrine-orm": "^5.0",
         "api-platform/symfony": "^5.0",
+        "astromasters/dynamic-form": "dev-main",
         "doctrine/doctrine-bundle": "^3.3",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.7.4",
@@ -59,6 +60,17 @@
         "symfony/stopwatch": "8.1.*",
         "symfony/web-profiler-bundle": "8.1.*"
     },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/AstroMasters/DynamicForm",
+            "options": {
+                "versions": {
+                    "astromasters/dynamic-form": "dev-main"
+                }
+            }
+        }
+    ],
     "config": {
         "allow-plugins": {
             "php-http/discovery": true,

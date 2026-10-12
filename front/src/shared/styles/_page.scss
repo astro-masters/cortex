@@ -1,0 +1,47 @@
+.page__heading {
+  margin-bottom: 20px;
+
+  h1 {
+    margin: 7px 0 6px;
+    font-size: 26px;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--cx-text-2);
+  }
+}
+
+.page__eyebrow {
+  color: var(--cx-green-ink);
+  font: 11px var(--cx-font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.empty-state {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--cx-radius-lg);
+  background: var(--cx-surface);
+  box-shadow: var(--cx-shadow-box);
+  text-align: center;
+
+  &__icon {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 6px;
+    color: var(--cx-green-ink);
+  }
+
+  span {
+    color: var(--cx-text-2);
+    font-size: 13px;
+  }
+}

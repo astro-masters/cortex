@@ -1,0 +1,1 @@
+export { nuxtUiFormRenderers } from './registry'
