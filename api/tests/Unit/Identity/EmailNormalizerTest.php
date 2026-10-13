@@ -13,11 +13,6 @@ final class EmailNormalizerTest extends TestCase
 {
     private EmailNormalizer $normalizer;
 
-    protected function setUp(): void
-    {
-        $this->normalizer = new EmailNormalizer(new EmailValidator());
-    }
-
     public function testNormalizesCaseAndSpaces(): void
     {
         self::assertSame('user@example.com', $this->normalizer->normalize('  User@Example.COM  '));
@@ -29,5 +24,10 @@ final class EmailNormalizerTest extends TestCase
         $this->expectExceptionMessage('Указан некорректный email.');
 
         $this->normalizer->normalize('совсем не email');
+    }
+
+    protected function setUp(): void
+    {
+        $this->normalizer = new EmailNormalizer(new EmailValidator());
     }
 }

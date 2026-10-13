@@ -9,12 +9,6 @@ use Symfony\Component\BrowserKit\Cookie;
 
 final class AuthenticationTest extends IdentityApiTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->synchronizeRbac();
-    }
-
     public function testProtectedEndpointRequiresAuthentication(): void
     {
         $response = $this->get('/auth/me');
@@ -76,19 +70,27 @@ final class AuthenticationTest extends IdentityApiTestCase
 
     public function testInvalidJwtCookieIsRejected(): void
     {
-        $this->client->getCookieJar()->set(new Cookie(
-            AuthCookieManager::ACCESS_COOKIE,
-            'invalid-jwt',
-            path: '/',
-            domain: 'localhost',
-            secure: true,
-            httponly: true,
-            samesite: 'strict',
-        ));
+        $this->client->getCookieJar()->set(
+            new Cookie(
+                AuthCookieManager::ACCESS_COOKIE,
+                'invalid-jwt',
+                path: '/',
+                domain: 'localhost',
+                secure: true,
+                httponly: true,
+                samesite: 'strict',
+            )
+        );
 
         $response = $this->get('/auth/me');
 
         self::assertUnauthorized($response);
         self::assertSame('invalid_token', $response->toArray(false)['type']);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->synchronizeRbac();
     }
 }

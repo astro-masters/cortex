@@ -31,7 +31,7 @@ final class RoleManagerTest extends IdentityFeatureTestCase
         $manager->create($roleCode, 'Первая роль', []);
 
         $exception = $this->identityException(
-            static fn () => $manager->create($roleCode, 'Вторая роль', []),
+            static fn() => $manager->create($roleCode, 'Вторая роль', []),
         );
 
         self::assertSame('role_already_exists', $exception->getType());
@@ -43,12 +43,12 @@ final class RoleManagerTest extends IdentityFeatureTestCase
         $manager = $this->service(RoleManager::class);
 
         $invalidCode = $this->identityException(
-            static fn () => $manager->create('плохая роль', 'Плохая роль', []),
+            static fn() => $manager->create('плохая роль', 'Плохая роль', []),
         );
         self::assertSame('invalid_role_code', $invalidCode->getType());
 
         $unknownPermission = $this->identityException(
-            static fn () => $manager->create(
+            static fn() => $manager->create(
                 'ROLE_UNKNOWN_PERMISSION_'.strtoupper(bin2hex(random_bytes(4))),
                 'Роль',
                 ['unknown.permission'],
@@ -64,11 +64,11 @@ final class RoleManagerTest extends IdentityFeatureTestCase
         $manager = $this->service(RoleManager::class);
 
         $update = $this->identityException(
-            static fn () => $manager->update($role, 'Другой администратор', []),
+            static fn() => $manager->update($role, 'Другой администратор', []),
         );
         self::assertSame('system_role_cannot_be_updated', $update->getType());
 
-        $delete = $this->identityException(static fn () => $manager->delete($role));
+        $delete = $this->identityException(static fn() => $manager->delete($role));
         self::assertSame('system_role_cannot_be_deleted', $delete->getType());
     }
 

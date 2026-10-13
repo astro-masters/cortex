@@ -57,8 +57,9 @@ final class StoredFileServiceTest extends FeatureTestCase
     }
 
     /** @template T of object
-     *  @param class-string<T> $id
-     *  @return T
+     * @param class-string<T> $id
+     *
+     * @return T
      */
     private function service(string $id): object
     {

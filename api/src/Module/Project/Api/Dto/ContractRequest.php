@@ -15,6 +15,9 @@ final readonly class ContractRequest
         #[Assert\NotBlank(message: 'Укажите адрес договора.')]
         #[Assert\Length(max: 1000, maxMessage: 'Адрес не должен быть длиннее 1000 символов.')]
         public string $address,
+        #[Assert\NotBlank(message: 'Укажите заказчика.')]
+        #[Assert\Uuid(message: 'Укажите корректный идентификатор заказчика.')]
+        public ?string $customerId = null,
         #[Assert\Regex(pattern: '/^-?\d{1,3}(?:\.\d{1,6})?$/', message: 'Широта должна быть десятичным числом.')]
         public ?string $latitude = null,
         #[Assert\Regex(pattern: '/^-?\d{1,3}(?:\.\d{1,6})?$/', message: 'Долгота должна быть десятичным числом.')]

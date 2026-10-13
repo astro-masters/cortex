@@ -70,6 +70,16 @@ final class FileStorageApiTest extends IdentityApiTestCase
         }
     }
 
+    private function storage(): ObjectStorageInterface
+    {
+        $storage = static::getContainer()->get(ObjectStorageInterface::class);
+        if (!$storage instanceof ObjectStorageInterface) {
+            throw new LogicException('Объектное хранилище недоступно в тестовом контейнере.');
+        }
+
+        return $storage;
+    }
+
     public function testUploadRequiresCsrfToken(): void
     {
         $this->synchronizeRbac();
@@ -79,6 +89,27 @@ final class FileStorageApiTest extends IdentityApiTestCase
 
         self::assertForbidden($response);
         self::assertSame('invalid_csrf_token', $response->toArray(false)['type']);
+    }
+
+    /** @param array<string, string> $headers */
+    private function upload(string $name, string $content, array $headers): ResponseInterface
+    {
+        $path = tempnam(sys_get_temp_dir(), 'cortex-file-');
+        self::assertIsString($path);
+        file_put_contents($path, $content);
+
+        try {
+            return $this->client->request(Request::METHOD_POST, '/files', [
+                'headers' => $headers,
+                'extra' => [
+                    'files' => [
+                        'file' => new UploadedFile($path, $name, 'text/plain', test: true),
+                    ],
+                ],
+            ]);
+        } finally {
+            unlink($path);
+        }
     }
 
     public function testUploadRequiresPermission(): void
@@ -163,37 +194,6 @@ final class FileStorageApiTest extends IdentityApiTestCase
             self::assertInstanceOf(StoredFile::class, $this->repo(StoredFile::class)->find($id));
         } finally {
             $this->storage()->delete($storedFile->getObjectKey());
-        }
-    }
-
-    private function storage(): ObjectStorageInterface
-    {
-        $storage = static::getContainer()->get(ObjectStorageInterface::class);
-        if (!$storage instanceof ObjectStorageInterface) {
-            throw new LogicException('Объектное хранилище недоступно в тестовом контейнере.');
-        }
-
-        return $storage;
-    }
-
-    /** @param array<string, string> $headers */
-    private function upload(string $name, string $content, array $headers): ResponseInterface
-    {
-        $path = tempnam(sys_get_temp_dir(), 'cortex-file-');
-        self::assertIsString($path);
-        file_put_contents($path, $content);
-
-        try {
-            return $this->client->request(Request::METHOD_POST, '/files', [
-                'headers' => $headers,
-                'extra' => [
-                    'files' => [
-                        'file' => new UploadedFile($path, $name, 'text/plain', test: true),
-                    ],
-                ],
-            ]);
-        } finally {
-            unlink($path);
         }
     }
 }

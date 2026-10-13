@@ -15,12 +15,7 @@ use Symfony\Component\Uid\Uuid;
 
 final class ContractApiTest extends IdentityApiTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->synchronizeRbac();
-        self::assertOk($this->login($this->createUser()));
-    }
+    private string $customerId;
 
     public function testContractLifecycleAndDefaultResponsible(): void
     {
@@ -29,6 +24,7 @@ final class ContractApiTest extends IdentityApiTestCase
         $created = $this->post('/contracts', [
             'number' => 'Д-001',
             'address' => 'Москва, Тверская улица, 1',
+            'customerId' => $this->customerId,
             'latitude' => '55.755800',
             'longitude' => '37.617300',
         ], $this->csrfHeaders());
@@ -36,12 +32,15 @@ final class ContractApiTest extends IdentityApiTestCase
         $contract = $created->toArray();
         self::assertSame($actor->getId()->toRfc4122(), $contract['responsibleId']);
         self::assertSame('Д-001', $contract['number']);
+        self::assertSame($this->customerId, $contract['customerId']);
+        self::assertSame('Заказчик тестов', $contract['customerTitle']);
         self::assertNotEmpty($contract['userCreatedId']);
         $id = $contract['id'];
 
         $updated = $this->put('/contracts/'.$id, [
             'number' => 'Д-001/1',
             'address' => 'Москва, Тверская улица, 2',
+            'customerId' => $this->customerId,
         ], $this->csrfHeaders());
         self::assertOk($updated);
         self::assertSame($actor->getId()->toRfc4122(), $updated->toArray()['responsibleId']);
@@ -56,6 +55,7 @@ final class ContractApiTest extends IdentityApiTestCase
         $incomplete = $this->post('/contracts', [
             'number' => 'Д-002',
             'address' => 'Москва',
+            'customerId' => $this->customerId,
             'latitude' => '55.000000',
         ], $this->csrfHeaders());
         self::assertUnprocessable($incomplete);
@@ -64,6 +64,7 @@ final class ContractApiTest extends IdentityApiTestCase
         $outOfRange = $this->post('/contracts', [
             'number' => 'Д-003',
             'address' => 'Москва',
+            'customerId' => $this->customerId,
             'latitude' => '91.000000',
             'longitude' => '37.000000',
         ], $this->csrfHeaders());
@@ -71,11 +72,49 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertSame('latitude_out_of_range', $outOfRange->toArray(false)['type']);
     }
 
+    public function testCustomerIsRequiredAndDeletedCustomerRemainsVisibleInContract(): void
+    {
+        $missingCustomer = $this->post('/contracts', [
+            'number' => 'Д-006',
+            'address' => 'Москва',
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($missingCustomer);
+
+        $unknownCustomer = $this->post('/contracts', [
+            'number' => 'Д-009',
+            'address' => 'Москва',
+            'customerId' => Uuid::v7()->toRfc4122(),
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($unknownCustomer);
+        self::assertSame('customer_not_found', $unknownCustomer->toArray(false)['type']);
+
+        $created = $this->post('/contracts', [
+            'number' => 'Д-007',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $contractId = $created->toArray()['id'];
+
+        self::assertNoContent($this->delete('/customers/'.$this->customerId, $this->csrfHeaders()));
+        $rejected = $this->post('/contracts', [
+            'number' => 'Д-008',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($rejected);
+        self::assertSame('customer_not_found', $rejected->toArray(false)['type']);
+        $contract = $this->get('/contracts/'.$contractId);
+        self::assertOk($contract);
+        self::assertSame('Заказчик тестов', $contract->toArray()['customerTitle']);
+    }
+
     public function testDocumentAttachmentAndDetachment(): void
     {
         $created = $this->post('/contracts', [
             'number' => 'Д-004',
             'address' => 'Москва',
+            'customerId' => $this->customerId,
         ], $this->csrfHeaders());
         self::assertCreated($created);
         $contractId = $created->toArray()['id'];
@@ -106,10 +145,12 @@ final class ContractApiTest extends IdentityApiTestCase
             self::assertOk($documents);
             self::assertCount(1, $documents->toArray());
 
-            self::assertNoContent($this->delete(
-                '/contracts/'.$contractId.'/documents/'.$attached->toArray()['id'],
-                $this->csrfHeaders(),
-            ));
+            self::assertNoContent(
+                $this->delete(
+                    '/contracts/'.$contractId.'/documents/'.$attached->toArray()['id'],
+                    $this->csrfHeaders(),
+                )
+            );
             self::assertSame([], $this->get('/contracts/'.$contractId.'/documents')->toArray());
         } finally {
             $this->service(ObjectStorageInterface::class)->delete($file->getObjectKey());
@@ -127,6 +168,7 @@ final class ContractApiTest extends IdentityApiTestCase
         $created = $this->post('/contracts', [
             'number' => 'Д-005',
             'address' => 'Москва',
+            'customerId' => $this->customerId,
         ], $this->csrfHeaders());
         self::assertCreated($created);
         $contractId = $created->toArray()['id'];
@@ -154,5 +196,15 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertSame($estimate->getId()->toRfc4122(), $current->toArray()['id']);
         self::assertSame(2, $current->toArray()['currentVersionNumber']);
         self::assertSame($versions[1]->getId()->toRfc4122(), $current->toArray()['currentVersionId']);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->synchronizeRbac();
+        self::assertOk($this->login($this->createUser()));
+        $customer = $this->post('/customers', ['title' => 'Заказчик тестов'], $this->csrfHeaders());
+        self::assertCreated($customer);
+        $this->customerId = $customer->toArray()['id'];
     }
 }

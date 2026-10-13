@@ -16,6 +16,8 @@ final class ContractResourceFactory
         return new ContractResource(
             $contract->getId()->toRfc4122(),
             $contract->getNumber(),
+            $contract->getCustomer()->getId()->toRfc4122(),
+            $contract->getCustomer()->getTitle(),
             $contract->getAddress(),
             $contract->getLatitude(),
             $contract->getLongitude(),

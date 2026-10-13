@@ -55,6 +55,8 @@ final readonly class ContractResource
     public function __construct(
         #[ApiProperty(identifier: true)] public string $id,
         public string $number,
+        public string $customerId,
+        public string $customerTitle,
         public string $address,
         public ?string $latitude,
         public ?string $longitude,

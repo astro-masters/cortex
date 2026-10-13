@@ -19,13 +19,6 @@ trait HasFaker
         $this->fakerGenerator = FakerFactory::create($this->fakerLocale());
     }
 
-    protected function faker(): FakerGenerator
-    {
-        return $this->fakerGenerator ??= FakerFactory::create(
-            $this->fakerLocale(),
-        );
-    }
-
     private function fakerLocale(): string
     {
         $locale = static::getContainer()->getParameter('kernel.default_locale');
@@ -44,5 +37,12 @@ trait HasFaker
             'en' => 'en_US',
             default => $locale,
         };
+    }
+
+    protected function faker(): FakerGenerator
+    {
+        return $this->fakerGenerator ??= FakerFactory::create(
+            $this->fakerLocale(),
+        );
     }
 }

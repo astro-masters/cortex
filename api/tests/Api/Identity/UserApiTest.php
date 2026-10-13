@@ -9,13 +9,6 @@ use Symfony\Component\Uid\Uuid;
 
 final class UserApiTest extends IdentityApiTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->synchronizeRbac();
-        self::assertOk($this->login($this->createUser()));
-    }
-
     public function testUserCrudAndStatusLifecycle(): void
     {
         $suffix = bin2hex(random_bytes(5));
@@ -66,5 +59,12 @@ final class UserApiTest extends IdentityApiTestCase
         $unblocked = $this->post('/users/'.$id.'/unblock', headers: $this->csrfHeaders());
         self::assertOk($unblocked);
         self::assertSame('active', $unblocked->toArray()['status']);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->synchronizeRbac();
+        self::assertOk($this->login($this->createUser()));
     }
 }

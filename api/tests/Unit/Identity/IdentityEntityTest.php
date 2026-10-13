@@ -31,6 +31,17 @@ final class IdentityEntityTest extends TestCase
         self::assertSame(3, $user->getAuthVersion());
     }
 
+    private function user(): User
+    {
+        return new User(
+            'unit@example.com',
+            '+79991234567',
+            'password-hash',
+            'Тестовый Пользователь',
+            'Тестировщик',
+        );
+    }
+
     public function testPasswordChangeInvalidatesExistingTokens(): void
     {
         $user = $this->user();
@@ -58,16 +69,5 @@ final class IdentityEntityTest extends TestCase
 
         self::assertFalse($user->hasPermission('user.view'));
         self::assertTrue($user->hasPermission('user.update'));
-    }
-
-    private function user(): User
-    {
-        return new User(
-            'unit@example.com',
-            '+79991234567',
-            'password-hash',
-            'Тестовый Пользователь',
-            'Тестировщик',
-        );
     }
 }

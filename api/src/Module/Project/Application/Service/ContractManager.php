@@ -11,7 +11,9 @@ use Cortex\Module\Project\Api\Dto\ContractRequest;
 use Cortex\Module\Project\Application\Exception\ProjectException;
 use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Module\Project\Domain\Entity\ContractDocument;
+use Cortex\Module\Project\Domain\Entity\Customer;
 use Cortex\Module\Project\Infrastructure\Doctrine\ContractDocumentRepository;
+use Cortex\Module\Project\Infrastructure\Doctrine\CustomerRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -20,6 +22,7 @@ final readonly class ContractManager
 {
     public function __construct(
         private UserRepository $users,
+        private CustomerRepository $customers,
         private ContractDocumentRepository $documents,
         private StoredFileService $files,
         private EntityManagerInterface $entityManager,
@@ -36,11 +39,54 @@ final readonly class ContractManager
             $data->longitude,
             $this->responsible($data->responsibleId, $actor),
             $actor,
+            $this->customer($data->customerId),
         );
         $this->entityManager->persist($contract);
         $this->entityManager->flush();
 
         return $contract;
+    }
+
+    private function validateCoordinates(ContractRequest $data): void
+    {
+        $latitude = $data->latitude;
+        $longitude = $data->longitude;
+        if (($latitude === null) !== ($longitude === null)) {
+            throw new ProjectException('Укажите обе координаты или не указывайте ни одной.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_incomplete');
+        }
+        if ($latitude === null || $longitude === null) {
+            return;
+        }
+        if (!is_numeric($latitude) || !is_numeric($longitude)) {
+            throw new ProjectException('Координаты должны быть десятичными числами.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_invalid');
+        }
+        if (bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0) {
+            throw new ProjectException('Широта должна быть от -90 до 90.', Response::HTTP_UNPROCESSABLE_ENTITY, 'latitude_out_of_range');
+        }
+        if (bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0) {
+            throw new ProjectException('Долгота должна быть от -180 до 180.', Response::HTTP_UNPROCESSABLE_ENTITY, 'longitude_out_of_range');
+        }
+    }
+
+    private function responsible(?string $id, User $actor): User
+    {
+        if ($id !== null) {
+            return $this->users->findById($id)
+                ?? throw new ProjectException('Ответственный не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'responsible_not_found');
+        }
+
+        if ($actor->hasRole('ROLE_ADMIN')) {
+            return $actor;
+        }
+
+        return $this->users->findOldestActiveAdministrator()
+            ?? throw new ProjectException('Активный администратор не найден.', Response::HTTP_CONFLICT, 'administrator_not_found');
+    }
+
+    private function customer(?string $id): Customer
+    {
+        return ($id === null ? null : $this->customers->findActive($id))
+            ?? throw new ProjectException('Заказчик не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'customer_not_found');
     }
 
     public function update(Contract $contract, ContractRequest $data, User $actor): Contract
@@ -53,6 +99,7 @@ final readonly class ContractManager
             $data->longitude,
             $data->responsibleId === null ? $contract->getResponsible() : $this->responsible($data->responsibleId, $actor),
             $actor,
+            $this->customer($data->customerId),
         );
         $this->entityManager->flush();
 
@@ -85,41 +132,5 @@ final readonly class ContractManager
     {
         $this->entityManager->remove($document);
         $this->entityManager->flush();
-    }
-
-    private function responsible(?string $id, User $actor): User
-    {
-        if ($id !== null) {
-            return $this->users->findById($id)
-                ?? throw new ProjectException('Ответственный не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'responsible_not_found');
-        }
-
-        if ($actor->hasRole('ROLE_ADMIN')) {
-            return $actor;
-        }
-
-        return $this->users->findOldestActiveAdministrator()
-            ?? throw new ProjectException('Активный администратор не найден.', Response::HTTP_CONFLICT, 'administrator_not_found');
-    }
-
-    private function validateCoordinates(ContractRequest $data): void
-    {
-        $latitude = $data->latitude;
-        $longitude = $data->longitude;
-        if (($latitude === null) !== ($longitude === null)) {
-            throw new ProjectException('Укажите обе координаты или не указывайте ни одной.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_incomplete');
-        }
-        if ($latitude === null || $longitude === null) {
-            return;
-        }
-        if (!is_numeric($latitude) || !is_numeric($longitude)) {
-            throw new ProjectException('Координаты должны быть десятичными числами.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_invalid');
-        }
-        if (bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0) {
-            throw new ProjectException('Широта должна быть от -90 до 90.', Response::HTTP_UNPROCESSABLE_ENTITY, 'latitude_out_of_range');
-        }
-        if (bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0) {
-            throw new ProjectException('Долгота должна быть от -180 до 180.', Response::HTTP_UNPROCESSABLE_ENTITY, 'longitude_out_of_range');
-        }
     }
 }

@@ -22,6 +22,10 @@ class Contract
     #[ORM\Column(length: 255)]
     private string $number;
 
+    #[ORM\ManyToOne(targetEntity: Customer::class)]
+    #[ORM\JoinColumn(name: 'customer_id', nullable: false, onDelete: 'RESTRICT')]
+    private Customer $customer;
+
     #[ORM\Column(length: 1000)]
     private string $address;
 
@@ -59,6 +63,7 @@ class Contract
         ?string $longitude,
         User $responsible,
         User $actor,
+        Customer $customer,
     ) {
         $this->id = Uuid::v7();
         $this->number = $number;
@@ -66,6 +71,7 @@ class Contract
         $this->latitude = $latitude;
         $this->longitude = $longitude;
         $this->responsible = $responsible;
+        $this->customer = $customer;
         $this->userCreated = $actor;
         $this->userUpdated = $actor;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -80,6 +86,11 @@ class Contract
     public function getNumber(): string
     {
         return $this->number;
+    }
+
+    public function getCustomer(): Customer
+    {
+        return $this->customer;
     }
 
     public function getAddress(): string
@@ -134,12 +145,14 @@ class Contract
         ?string $longitude,
         User $responsible,
         User $actor,
+        Customer $customer,
     ): void {
         $this->number = $number;
         $this->address = $address;
         $this->latitude = $latitude;
         $this->longitude = $longitude;
         $this->responsible = $responsible;
+        $this->customer = $customer;
         $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->userUpdated = $actor;
     }

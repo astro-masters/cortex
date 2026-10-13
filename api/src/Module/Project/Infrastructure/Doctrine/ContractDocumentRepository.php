@@ -32,13 +32,13 @@ final class ContractDocumentRepository extends ServiceEntityRepository
     public function hasFile(Contract $contract, Uuid $fileId): bool
     {
         return $this->createQueryBuilder('document')
-            ->select('COUNT(document.id)')
-            ->join('document.file', 'file')
-            ->where('document.contract = :contract')
-            ->andWhere('file.id = :fileId')
-            ->setParameter('contract', $contract)
-            ->setParameter('fileId', $fileId)
-            ->getQuery()
-            ->getSingleScalarResult() > 0;
+                ->select('COUNT(document.id)')
+                ->join('document.file', 'file')
+                ->where('document.contract = :contract')
+                ->andWhere('file.id = :fileId')
+                ->setParameter('contract', $contract)
+                ->setParameter('fileId', $fileId)
+                ->getQuery()
+                ->getSingleScalarResult() > 0;
     }
 }

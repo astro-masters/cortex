@@ -20,7 +20,7 @@ final class RefreshSessionManagerTest extends IdentityFeatureTestCase
 
         self::assertNotSame($created['token'], $created['session']->getTokenHash());
         self::assertSame(hash('sha256', $created['token']), $created['session']->getTokenHash());
-        self::assertSame(512, mb_strlen((string) $created['session']->getUserAgent()));
+        self::assertSame(512, mb_strlen((string)$created['session']->getUserAgent()));
         self::assertSame('127.0.0.1', $created['session']->getIpAddress());
         self::assertSame(
             $created['session'],

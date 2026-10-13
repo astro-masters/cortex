@@ -26,21 +26,22 @@ trait HasAppTestCase
         if (method_exists($this, 'setUpFaker')) {
             $this->setUpFaker();
         }
+    }
 
+    private function doctrine(): ManagerRegistry
+    {
+        $doctrine = static::getContainer()->get(ManagerRegistry::class);
+
+        if (!$doctrine instanceof ManagerRegistry) {
+            throw new LogicException('ManagerRegistry не найден в тестовом контейнере.');
+        }
+
+        return $doctrine;
     }
 
     protected function tearDownApplication(): void
     {
         $this->entityManager = null;
-    }
-
-    protected function em(): EntityManagerInterface
-    {
-        if (!$this->entityManager instanceof EntityManagerInterface) {
-            throw new LogicException('EntityManager недоступен: проверьте вызов parent::setUp().');
-        }
-
-        return $this->entityManager;
     }
 
     /**
@@ -55,14 +56,12 @@ trait HasAppTestCase
         return $this->em()->getRepository($entityClass);
     }
 
-    private function doctrine(): ManagerRegistry
+    protected function em(): EntityManagerInterface
     {
-        $doctrine = static::getContainer()->get(ManagerRegistry::class);
-
-        if (!$doctrine instanceof ManagerRegistry) {
-            throw new LogicException('ManagerRegistry не найден в тестовом контейнере.');
+        if (!$this->entityManager instanceof EntityManagerInterface) {
+            throw new LogicException('EntityManager недоступен: проверьте вызов parent::setUp().');
         }
 
-        return $doctrine;
+        return $this->entityManager;
     }
 }
