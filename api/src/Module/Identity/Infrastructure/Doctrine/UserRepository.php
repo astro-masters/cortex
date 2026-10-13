@@ -77,4 +77,19 @@ final class UserRepository extends ServiceEntityRepository
             ->getQuery()
             ->getSingleScalarResult();
     }
+
+    public function findOldestActiveAdministrator(): ?User
+    {
+        return $this->createQueryBuilder('u')
+            ->innerJoin('u.roles', 'role')
+            ->andWhere('role.code = :roleCode')
+            ->andWhere('u.status = :status')
+            ->setParameter('roleCode', 'ROLE_ADMIN')
+            ->setParameter('status', UserStatus::Active)
+            ->orderBy('u.createdAt', SortDirection::Ascending)
+            ->addOrderBy('u.id', SortDirection::Ascending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 }

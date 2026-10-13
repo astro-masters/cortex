@@ -13,6 +13,9 @@
             "src/ApiResource/.gitignore"
         ]
     },
+    "astro-masters/dadata-bundle": {
+        "version": "v1.0.0"
+    },
     "astromasters/dynamic-form": {
         "version": "dev-main"
     },

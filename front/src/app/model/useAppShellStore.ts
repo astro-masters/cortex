@@ -2,7 +2,7 @@ import { acceptHMRUpdate, defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 
 export const useAppShellStore = defineStore('app-shell', () => {
-    const sidebarOpen = shallowRef(false)
+    const sidebarOpen = shallowRef(true)
 
     function toggleSidebar(): void {
         sidebarOpen.value = !sidebarOpen.value

@@ -7,6 +7,7 @@ namespace Cortex\Module\Estimate\Domain\Entity;
 use DateTimeImmutable;
 use DateTimeZone;
 use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateRepository;
+use Cortex\Module\Project\Domain\Entity\Contract;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
@@ -20,6 +21,10 @@ class Estimate
 
     #[ORM\Column(length: 255)]
     private string $name;
+
+    #[ORM\OneToOne(targetEntity: Contract::class)]
+    #[ORM\JoinColumn(name: 'contract_id', unique: true, nullable: true, onDelete: 'RESTRICT')]
+    private ?Contract $contract = null;
 
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
@@ -39,6 +44,20 @@ class Estimate
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function getContract(): ?Contract
+    {
+        return $this->contract;
+    }
+
+    public function assignTo(Contract $contract): void
+    {
+        if ($this->contract !== null && $this->contract !== $contract) {
+            throw new \DomainException('Смету нельзя перенести в другой договор.');
+        }
+
+        $this->contract = $contract;
     }
 
     public function getCreatedAt(): DateTimeImmutable

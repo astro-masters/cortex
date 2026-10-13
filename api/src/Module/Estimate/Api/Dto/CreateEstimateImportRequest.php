@@ -16,6 +16,8 @@ final readonly class CreateEstimateImportRequest
         public ?string $estimateId = null,
         #[Assert\Length(max: 255)]
         public ?string $name = null,
+        #[Assert\Uuid]
+        public ?string $contractId = null,
     ) {
     }
 }

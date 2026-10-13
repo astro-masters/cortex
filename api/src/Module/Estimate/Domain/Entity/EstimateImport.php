@@ -9,6 +9,7 @@ use DateTimeZone;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportState;
 use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateImportRepository;
 use Cortex\Module\Identity\Domain\Entity\User;
+use Cortex\Module\Project\Domain\Entity\Contract;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
@@ -24,6 +25,10 @@ class EstimateImport
     #[ORM\ManyToOne(targetEntity: Estimate::class)]
     #[ORM\JoinColumn(name: 'estimate_id', nullable: true, onDelete: 'RESTRICT')]
     private ?Estimate $estimate;
+
+    #[ORM\ManyToOne(targetEntity: Contract::class)]
+    #[ORM\JoinColumn(name: 'contract_id', nullable: true, onDelete: 'RESTRICT')]
+    private ?Contract $contract = null;
 
     #[ORM\Column(name: 'file_id', type: 'uuid')]
     private Uuid $fileId;
@@ -59,10 +64,11 @@ class EstimateImport
     #[ORM\Column(name: 'published_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $publishedAt = null;
 
-    public function __construct(?Estimate $estimate, Uuid $fileId, string $fileChecksumSha256, ?string $name, User $requestedBy)
+    public function __construct(?Estimate $estimate, Uuid $fileId, string $fileChecksumSha256, ?string $name, User $requestedBy, ?Contract $contract = null)
     {
         $this->id = Uuid::v7();
         $this->estimate = $estimate;
+        $this->contract = $contract;
         $this->fileId = $fileId;
         $this->fileChecksumSha256 = $fileChecksumSha256;
         $this->name = $name;
@@ -111,6 +117,11 @@ class EstimateImport
     public function getEstimate(): ?Estimate
     {
         return $this->estimate;
+    }
+
+    public function getContract(): ?Contract
+    {
+        return $this->contract;
     }
 
     public function getFileId(): Uuid

@@ -36,6 +36,10 @@ final readonly class PermissionRegistry
         PermissionCode::FileDelete->value => ['name' => 'Удаление файлов', 'module' => 'file_storage'],
         PermissionCode::EstimateView->value => ['name' => 'Просмотр смет', 'module' => 'estimate'],
         PermissionCode::EstimateImport->value => ['name' => 'Импорт смет', 'module' => 'estimate'],
+        PermissionCode::ProjectView->value => ['name' => 'Просмотр договоров', 'module' => 'project'],
+        PermissionCode::ProjectCreate->value => ['name' => 'Создание договоров', 'module' => 'project'],
+        PermissionCode::ProjectUpdate->value => ['name' => 'Редактирование договоров и документации', 'module' => 'project'],
+        PermissionCode::ProjectDelete->value => ['name' => 'Удаление договоров', 'module' => 'project'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */
@@ -43,7 +47,7 @@ final readonly class PermissionRegistry
         'ROLE_ADMIN' => ['name' => 'Администратор', 'permissions' => '*'],
         'ROLE_PROJECT_MANAGER' => [
             'name' => 'Руководитель проекта',
-            'permissions' => [PermissionCode::UserView->value, PermissionCode::RoleView->value, PermissionCode::WorkActCancel->value, PermissionCode::EstimateView->value, PermissionCode::EstimateImport->value],
+            'permissions' => [PermissionCode::UserView->value, PermissionCode::RoleView->value, PermissionCode::WorkActCancel->value, PermissionCode::EstimateView->value, PermissionCode::EstimateImport->value, PermissionCode::FileView->value, PermissionCode::FileUpload->value, PermissionCode::ProjectView->value, PermissionCode::ProjectCreate->value, PermissionCode::ProjectUpdate->value, PermissionCode::ProjectDelete->value],
         ],
         'ROLE_PROCUREMENT' => ['name' => 'Снабженец', 'permissions' => []],
         'ROLE_WAREHOUSE' => ['name' => 'Кладовщик', 'permissions' => []],

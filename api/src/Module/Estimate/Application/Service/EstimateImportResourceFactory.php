@@ -16,6 +16,7 @@ class EstimateImportResourceFactory
             $import->getState()->value,
             $import->getFileId()->toRfc4122(),
             $import->getEstimate()?->getId()->toRfc4122(),
+            $import->getContract()?->getId()->toRfc4122() ?? $import->getEstimate()?->getContract()?->getId()->toRfc4122(),
             $import->getTaskId()->toRfc4122(),
             $import->getRowsCount(),
             $import->getErrorsCount(),

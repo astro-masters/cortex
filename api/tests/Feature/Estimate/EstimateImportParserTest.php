@@ -12,6 +12,7 @@ use Cortex\Module\Estimate\Domain\Entity\EstimateImport;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImportRow;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportState;
 use Cortex\Module\Identity\Domain\Entity\User;
+use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Tests\Feature\FeatureTestCase;
 use Cortex\Tests\Traits\DatabaseTransactions;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -25,9 +26,11 @@ final class EstimateImportParserTest extends FeatureTestCase
     public function testBuildsHierarchyRecalculatesSumsAndPreservesExternalCode(): void
     {
         $user = new User('estimate-parser@example.test', '+79990000001', 'hash', 'Тестовый пользователь', 'Инженер');
-        $import = new EstimateImport(null, Uuid::v7(), str_repeat('a', 64), 'Тестовая смета', $user);
+        $contract = new Contract('Д-001', 'Москва', null, null, $user, $user);
+        $import = new EstimateImport(null, Uuid::v7(), str_repeat('a', 64), 'Тестовая смета', $user, $contract);
         $import->assignTask(Uuid::v7());
         $this->em()->persist($user);
+        $this->em()->persist($contract);
         $this->em()->persist($import);
         $this->em()->flush();
 

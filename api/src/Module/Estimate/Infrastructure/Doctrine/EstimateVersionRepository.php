@@ -28,4 +28,9 @@ class EstimateVersionRepository extends ServiceEntityRepository
 
         return (int)$value + 1;
     }
+
+    public function findLatest(Estimate $estimate): ?EstimateVersion
+    {
+        return $this->findOneBy(['estimate' => $estimate], ['number' => 'DESC']);
+    }
 }

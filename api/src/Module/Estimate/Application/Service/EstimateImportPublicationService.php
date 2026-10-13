@@ -15,7 +15,9 @@ use Cortex\Module\Estimate\Domain\Entity\EstimatePosition;
 use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportState;
 use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateImportRowRepository;
+use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateRepository;
 use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateVersionRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -27,7 +29,8 @@ readonly class EstimateImportPublicationService
         private BackgroundTaskRepository $tasks,
         private BackgroundTaskManager $taskManager,
         private EstimateImportRowRepository $rows,
-        private EstimateVersionRepository $versions
+        private EstimateVersionRepository $versions,
+        private EstimateRepository $estimates,
     ) {
     }
 
@@ -58,11 +61,17 @@ readonly class EstimateImportPublicationService
         if ($import->getState() !== EstimateImportState::Publishing) {
             throw new EstimateException('Импорт не ожидает публикации.', Response::HTTP_CONFLICT, 'estimate_import_not_publishing');
         }
-        $estimate = $import->getEstimate();
+        $contract = $import->getContract();
+        if ($contract === null || $contract->getDeletedAt() !== null) {
+            throw new EstimateException('Договор сметы не найден или удалён.', Response::HTTP_CONFLICT, 'estimate_import_contract_unavailable');
+        }
+        $this->entityManager->lock($contract, LockMode::PESSIMISTIC_WRITE);
+        $estimate = $import->getEstimate() ?? $this->estimates->findByContract($contract);
         if (!$estimate instanceof Estimate) {
             $estimate = new Estimate($import->getName() ?? 'Смета');
             $this->entityManager->persist($estimate);
         }
+        $estimate->assignTo($contract);
         $version = new EstimateVersion($estimate, $import, $this->versions->nextNumber($estimate));
         $this->entityManager->persist($version);
         $positions = [];

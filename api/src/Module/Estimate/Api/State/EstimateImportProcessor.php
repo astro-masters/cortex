@@ -41,7 +41,7 @@ readonly class EstimateImportProcessor implements ProcessorInterface
                 throw new LogicException('Некорректные данные создания импорта сметы.');
             }
 
-            return $this->resources->create($this->imports->create($data->fileId, $data->estimateId, $data->name, $user));
+            return $this->resources->create($this->imports->create($data->fileId, $data->estimateId, $data->name, $user, $data->contractId));
         }
         if ($operation->getName() === 'Estimate.ImportConfirm') {
             $id = $uriVariables['id'] ?? null;

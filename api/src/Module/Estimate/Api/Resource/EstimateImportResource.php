@@ -45,6 +45,7 @@ final readonly class EstimateImportResource
         public string $state,
         public string $fileId,
         public ?string $estimateId,
+        public ?string $contractId,
         public string $taskId,
         public int $rowsCount,
         public int $errorsCount,

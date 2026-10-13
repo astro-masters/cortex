@@ -1993,6 +1993,13 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         },
  *     }>,
  * }
+ * @psalm-type VelhronDadataConfig = array{
+ *     token?: scalar|Param|null,
+ *     secret?: scalar|Param|null,
+ *     base_general_url?: scalar|Param|null, // Default: "https://dadata.ru/api/v2"
+ *     base_cleaner_url?: scalar|Param|null, // Default: "https://cleaner.dadata.ru/api/v1/clean"
+ *     base_suggestions_url?: scalar|Param|null, // Default: "https://suggestions.dadata.ru/suggestions/api/4_1/rs"
+ * }
  * @psalm-type ConfigType = array{
  *     imports?: ImportsConfig,
  *     parameters?: ParametersConfig,
@@ -2008,6 +2015,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     mercure?: MercureConfig,
  *     flysystem?: FlysystemConfig,
  *     monolog?: MonologConfig,
+ *     velhron_dadata?: VelhronDadataConfig,
  *     "when@dev"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
@@ -2025,6 +2033,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         mercure?: MercureConfig,
  *         flysystem?: FlysystemConfig,
  *         monolog?: MonologConfig,
+ *         velhron_dadata?: VelhronDadataConfig,
  *     },
  *     "when@prod"?: array{
  *         imports?: ImportsConfig,
@@ -2041,6 +2050,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         mercure?: MercureConfig,
  *         flysystem?: FlysystemConfig,
  *         monolog?: MonologConfig,
+ *         velhron_dadata?: VelhronDadataConfig,
  *     },
  *     "when@test"?: array{
  *         imports?: ImportsConfig,
@@ -2058,6 +2068,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         mercure?: MercureConfig,
  *         flysystem?: FlysystemConfig,
  *         monolog?: MonologConfig,
+ *         velhron_dadata?: VelhronDadataConfig,
  *     },
  *     ...<string, ExtensionType|array{ // extra keys must follow the when@%env% pattern or match an extension alias
  *         imports?: ImportsConfig,

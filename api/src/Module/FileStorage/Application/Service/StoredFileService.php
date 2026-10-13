@@ -9,6 +9,7 @@ use Cortex\Module\FileStorage\Application\Contract\StoredFileReaderInterface;
 use Cortex\Module\FileStorage\Application\Exception\FileStorageException;
 use Cortex\Module\FileStorage\Domain\Entity\StoredFile;
 use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Throwable;
 use Symfony\Component\Uid\Uuid;
@@ -87,14 +88,26 @@ readonly class StoredFileService implements StoredFileReaderInterface
     public function delete(Uuid $fileId): void
     {
         $file = $this->get($fileId);
-        $this->storage->delete($file->getObjectKey());
 
         try {
-            $this->entityManager->remove($file);
-            $this->entityManager->flush();
-        } catch (Throwable $exception) {
+            $this->entityManager->wrapInTransaction(function () use ($file): void {
+                $this->entityManager->remove($file);
+                $this->entityManager->flush();
+                $this->storage->delete($file->getObjectKey());
+            });
+        } catch (ForeignKeyConstraintViolationException $exception) {
             throw new FileStorageException(
-                'Не удалось удалить метаданные файла.',
+                'Файл используется в документации или другом объекте.',
+                409,
+                'file_in_use',
+                $exception,
+            );
+        } catch (Throwable $exception) {
+            if ($exception instanceof FileStorageException) {
+                throw $exception;
+            }
+            throw new FileStorageException(
+                'Не удалось удалить файл.',
                 500,
                 'file_metadata_delete_failed',
                 $exception,

@@ -26,4 +26,8 @@ enum PermissionCode: string
     case FileDelete = 'file.delete';
     case EstimateView = 'estimate.view';
     case EstimateImport = 'estimate.import';
+    case ProjectView = 'project.view';
+    case ProjectCreate = 'project.create';
+    case ProjectUpdate = 'project.update';
+    case ProjectDelete = 'project.delete';
 }
