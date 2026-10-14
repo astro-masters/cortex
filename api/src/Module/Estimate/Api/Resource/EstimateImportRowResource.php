@@ -34,7 +34,21 @@ final readonly class EstimateImportRowResource
         public ?string $materialTotal,
         public ?string $workTotal,
         public ?string $total,
+        public ?string $materialUnitPrice,
+        public ?string $workUnitPrice,
+        public ?string $executionUnitPrice,
+        public ?string $auxiliaryMaterialsUnitPrice,
         public ?string $note,
+        public ?string $accountMethod,
+        public bool $isNominalMaterial,
+        public ?string $metricRate,
+        public ?string $resolvedMetricId,
+        public ?string $catalogProductId,
+        public ?string $catalogProductStatus,
+        public ?string $catalogProductReason,
+        public ?string $catalogMetricRate,
+        public ?string $catalogRateDecision,
+        public ?string $catalogTargetMetricRate,
     ) {
     }
 }

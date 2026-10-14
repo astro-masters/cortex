@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskAttemptState;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\BackgroundTaskAttemptRepository;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\ORM\Mapping as ORM;
 use DomainException;
 use Symfony\Component\Uid\Uuid;

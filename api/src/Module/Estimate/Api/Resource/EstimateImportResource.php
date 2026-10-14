@@ -9,6 +9,8 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Post;
 use Cortex\Module\Estimate\Api\Dto\CreateEstimateImportRequest;
+use Cortex\Module\Estimate\Api\Dto\EstimateImportCatalogResolutionRequest;
+use Cortex\Module\Estimate\Api\State\EstimateImportCatalogResolutionProcessor;
 use Cortex\Module\Estimate\Api\State\EstimateImportProcessor;
 use Cortex\Module\Estimate\Api\State\EstimateImportProvider;
 
@@ -20,6 +22,16 @@ use Cortex\Module\Estimate\Api\State\EstimateImportProvider;
         input: CreateEstimateImportRequest::class,
         name: 'Estimate.ImportCreate',
         processor: EstimateImportProcessor::class
+    ),
+    new Post(
+        uriTemplate: '/estimate-imports/{importId}/catalog-resolutions',
+        uriVariables: ['importId'],
+        requirements: ['importId' => '[0-9a-fA-F-]{36}'],
+        security: "is_granted('estimate.import')",
+        input: EstimateImportCatalogResolutionRequest::class,
+        read: false,
+        name: 'Estimate.ImportCatalogResolution',
+        processor: EstimateImportCatalogResolutionProcessor::class
     ),
     new Get(
         uriTemplate: '/estimate-imports/{id}',

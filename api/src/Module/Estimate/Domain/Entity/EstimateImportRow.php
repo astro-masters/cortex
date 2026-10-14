@@ -44,6 +44,45 @@ class EstimateImportRow
     #[ORM\Column(name: 'unit_name', length: 100, nullable: true)]
     private ?string $unit;
 
+    #[ORM\Column(name: 'account_method', length: 100, nullable: true)]
+    private ?string $accountMethod = null;
+
+    #[ORM\Column(name: 'is_nominal_material', options: ['default' => false])]
+    private bool $isNominalMaterial = false;
+
+    #[ORM\Column(name: 'metric_rate', type: 'decimal', precision: 18, scale: 6, nullable: true)]
+    private ?string $metricRate = null;
+
+    #[ORM\Column(name: 'resolved_metric_id', type: 'bigint', nullable: true)]
+    private ?string $resolvedMetricId = null;
+
+    #[ORM\Column(name: 'catalog_product_id', type: 'bigint', nullable: true)]
+    private ?string $catalogProductId = null;
+
+    #[ORM\Column(name: 'catalog_product_status', length: 20, nullable: true)]
+    private ?string $catalogProductStatus = null;
+
+    #[ORM\Column(name: 'catalog_product_reason', length: 50, nullable: true)]
+    private ?string $catalogProductReason = null;
+
+    #[ORM\Column(name: 'catalog_metric_rate', type: 'decimal', precision: 18, scale: 6, nullable: true)]
+    private ?string $catalogMetricRate = null;
+
+    #[ORM\Column(name: 'catalog_rate_decision', length: 32, nullable: true)]
+    private ?string $catalogRateDecision = null;
+
+    #[ORM\Column(name: 'catalog_target_metric_rate', type: 'decimal', precision: 18, scale: 6, nullable: true)]
+    private ?string $catalogTargetMetricRate = null;
+
+    #[ORM\Column(name: 'catalog_expected_product_id', type: 'bigint', nullable: true)]
+    private ?string $catalogExpectedProductId = null;
+
+    #[ORM\Column(name: 'catalog_expected_metric_id', type: 'bigint', nullable: true)]
+    private ?string $catalogExpectedMetricId = null;
+
+    #[ORM\Column(name: 'catalog_expected_metric_rate', type: 'decimal', precision: 18, scale: 6, nullable: true)]
+    private ?string $catalogExpectedMetricRate = null;
+
     #[ORM\Column(type: 'decimal', precision: 18, scale: 4, nullable: true)]
     private ?string $quantity;
 
@@ -80,7 +119,10 @@ class EstimateImportRow
         ?string $materialTotal,
         ?string $workTotal,
         ?string $total,
-        ?string $note
+        ?string $note,
+        ?string $accountMethod = null,
+        bool $isNominalMaterial = false,
+        ?string $metricRate = null
     ) {
         $this->import = $import;
         $this->parent = $parent;
@@ -97,6 +139,9 @@ class EstimateImportRow
         $this->workTotal = $workTotal;
         $this->total = $total;
         $this->note = $note;
+        $this->accountMethod = $type === EstimateImportRowType::Material ? $accountMethod : null;
+        $this->isNominalMaterial = $type === EstimateImportRowType::Material && $isNominalMaterial;
+        $this->metricRate = $type === EstimateImportRowType::Material ? $metricRate : null;
     }
 
     public function getId(): int
@@ -143,6 +188,109 @@ class EstimateImportRow
         return $this->unit;
     }
 
+    public function getAccountMethod(): ?string
+    {
+        return $this->accountMethod;
+    }
+
+    public function isNominalMaterial(): bool
+    {
+        return $this->isNominalMaterial;
+    }
+
+    public function getMetricRate(): ?string
+    {
+        return $this->metricRate;
+    }
+
+    public function getResolvedMetricId(): ?string
+    {
+        return $this->resolvedMetricId;
+    }
+
+    public function setResolvedMetricId(?string $metricId): void
+    {
+        $this->resolvedMetricId = $metricId;
+    }
+
+    public function getCatalogProductId(): ?string
+    {
+        return $this->catalogProductId;
+    }
+
+    public function getCatalogProductStatus(): ?string
+    {
+        return $this->catalogProductStatus;
+    }
+
+    public function getCatalogProductReason(): ?string
+    {
+        return $this->catalogProductReason;
+    }
+
+    public function getCatalogMetricRate(): ?string
+    {
+        return $this->catalogMetricRate;
+    }
+
+    public function getCatalogRateDecision(): ?string
+    {
+        return $this->catalogRateDecision;
+    }
+
+    public function getCatalogTargetMetricRate(): ?string
+    {
+        return $this->catalogTargetMetricRate;
+    }
+
+    public function getCatalogExpectedProductId(): ?string
+    {
+        return $this->catalogExpectedProductId;
+    }
+
+    public function getCatalogExpectedMetricId(): ?string
+    {
+        return $this->catalogExpectedMetricId;
+    }
+
+    public function getCatalogExpectedMetricRate(): ?string
+    {
+        return $this->catalogExpectedMetricRate;
+    }
+
+    public function setCatalogResolution(string $status, ?string $metricId, ?string $productId, ?string $reason, ?string $catalogMetricRate): void
+    {
+        $this->catalogProductStatus = $status;
+        $this->resolvedMetricId = $metricId;
+        $this->catalogProductId = $productId;
+        $this->catalogProductReason = $reason;
+        $this->catalogMetricRate = $catalogMetricRate;
+        $this->catalogTargetMetricRate = match ($status) {
+            'matched' => $catalogMetricRate,
+            'new' => $this->metricRate,
+            default => null,
+        };
+    }
+
+    public function recordCatalogRateDecision(string $decision, string $productId, string $metricId, string $expectedRate, string $targetRate): void
+    {
+        $this->catalogRateDecision = $decision;
+        $this->catalogExpectedProductId = $productId;
+        $this->catalogExpectedMetricId = $metricId;
+        $this->catalogExpectedMetricRate = $expectedRate;
+        $this->catalogTargetMetricRate = $targetRate;
+        $this->catalogProductStatus = 'matched';
+        $this->catalogProductReason = null;
+    }
+
+    public function clearCatalogRateDecision(): void
+    {
+        $this->catalogRateDecision = null;
+        $this->catalogExpectedProductId = null;
+        $this->catalogExpectedMetricId = null;
+        $this->catalogExpectedMetricRate = null;
+    }
+
     public function getQuantity(): ?string
     {
         return $this->quantity;
@@ -156,6 +304,16 @@ class EstimateImportRow
     public function getWorkUnitPrice(): ?string
     {
         return $this->workUnitPrice;
+    }
+
+    public function getExecutionUnitPrice(): ?string
+    {
+        return $this->type === EstimateImportRowType::Work ? $this->materialUnitPrice : null;
+    }
+
+    public function getAuxiliaryMaterialsUnitPrice(): ?string
+    {
+        return $this->type === EstimateImportRowType::Work ? $this->workUnitPrice : null;
     }
 
     public function getMaterialTotal(): ?string

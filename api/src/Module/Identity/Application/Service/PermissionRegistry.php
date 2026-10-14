@@ -40,6 +40,17 @@ final readonly class PermissionRegistry
         PermissionCode::ProjectCreate->value => ['name' => 'Создание договоров', 'module' => 'project'],
         PermissionCode::ProjectUpdate->value => ['name' => 'Редактирование договоров и документации', 'module' => 'project'],
         PermissionCode::ProjectDelete->value => ['name' => 'Удаление договоров', 'module' => 'project'],
+        PermissionCode::CatalogView->value => ['name' => 'Просмотр каталога', 'module' => 'catalog'],
+        PermissionCode::CatalogCreate->value => ['name' => 'Создание элементов каталога', 'module' => 'catalog'],
+        PermissionCode::CatalogUpdate->value => ['name' => 'Редактирование элементов каталога', 'module' => 'catalog'],
+        PermissionCode::CatalogDelete->value => ['name' => 'Удаление элементов каталога', 'module' => 'catalog'],
+        PermissionCode::WorkView->value => ['name' => 'Просмотр работ сметы', 'module' => 'work'],
+        PermissionCode::InventoryView->value => ['name' => 'Просмотр складов и остатков', 'module' => 'inventory'],
+        PermissionCode::InventoryCreate->value => ['name' => 'Создание складов и черновиков прихода', 'module' => 'inventory'],
+        PermissionCode::InventoryUpdate->value => ['name' => 'Изменение складов и черновиков прихода', 'module' => 'inventory'],
+        PermissionCode::InventoryDelete->value => ['name' => 'Удаление складов и черновиков прихода', 'module' => 'inventory'],
+        PermissionCode::InventoryPost->value => ['name' => 'Проведение прихода', 'module' => 'inventory'],
+        PermissionCode::InventoryReverse->value => ['name' => 'Сторнирование прихода', 'module' => 'inventory'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */
@@ -47,7 +58,19 @@ final readonly class PermissionRegistry
         'ROLE_ADMIN' => ['name' => 'Администратор', 'permissions' => '*'],
         'ROLE_PROJECT_MANAGER' => [
             'name' => 'Руководитель проекта',
-            'permissions' => [PermissionCode::UserView->value, PermissionCode::RoleView->value, PermissionCode::WorkActCancel->value, PermissionCode::EstimateView->value, PermissionCode::EstimateImport->value, PermissionCode::FileView->value, PermissionCode::FileUpload->value, PermissionCode::ProjectView->value, PermissionCode::ProjectCreate->value, PermissionCode::ProjectUpdate->value, PermissionCode::ProjectDelete->value],
+            'permissions' => [
+                PermissionCode::UserView->value,
+                PermissionCode::RoleView->value,
+                PermissionCode::WorkActCancel->value,
+                PermissionCode::EstimateView->value,
+                PermissionCode::EstimateImport->value,
+                PermissionCode::FileView->value,
+                PermissionCode::FileUpload->value,
+                PermissionCode::ProjectView->value,
+                PermissionCode::ProjectCreate->value,
+                PermissionCode::ProjectUpdate->value,
+                PermissionCode::ProjectDelete->value,
+            ],
         ],
         'ROLE_PROCUREMENT' => ['name' => 'Снабженец', 'permissions' => []],
         'ROLE_WAREHOUSE' => ['name' => 'Кладовщик', 'permissions' => []],
@@ -97,17 +120,19 @@ final readonly class PermissionRegistry
             }
 
             $codes = $definition['permissions'] === '*' ? array_keys(self::DEFINITIONS) : $definition['permissions'];
-            $role->replacePermissions(array_map(
-                static function (string $permissionCode) use ($permissionEntities): Permission {
-                    $permission = $permissionEntities[$permissionCode] ?? null;
-                    if (!$permission instanceof Permission) {
-                        throw new LogicException(sprintf('Разрешение %s отсутствует в реестре.', $permissionCode));
-                    }
+            $role->replacePermissions(
+                array_map(
+                    static function (string $permissionCode) use ($permissionEntities): Permission {
+                        $permission = $permissionEntities[$permissionCode] ?? null;
+                        if (!$permission instanceof Permission) {
+                            throw new LogicException(sprintf('Разрешение %s отсутствует в реестре.', $permissionCode));
+                        }
 
-                    return $permission;
-                },
-                $codes,
-            ));
+                        return $permission;
+                    },
+                    $codes,
+                )
+            );
         }
 
         $this->entityManager->flush();

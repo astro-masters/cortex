@@ -43,7 +43,21 @@ readonly class EstimateImportRowProvider implements ProviderInterface
             $row->getMaterialTotal(),
             $row->getWorkTotal(),
             $row->getTotal(),
+            $row->getMaterialUnitPrice(),
+            $row->getWorkUnitPrice(),
+            $row->getExecutionUnitPrice(),
+            $row->getAuxiliaryMaterialsUnitPrice(),
             $row->getNote(),
+            $row->getAccountMethod(),
+            $row->isNominalMaterial(),
+            $row->getMetricRate(),
+            $row->getResolvedMetricId(),
+            $row->getCatalogProductId(),
+            $row->getCatalogProductStatus(),
+            $row->getCatalogProductReason(),
+            $row->getCatalogMetricRate(),
+            $row->getCatalogRateDecision(),
+            $row->getCatalogTargetMetricRate(),
         ), $this->rows->findForImport($import));
     }
 }

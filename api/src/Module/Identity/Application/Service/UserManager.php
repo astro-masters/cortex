@@ -53,49 +53,6 @@ final readonly class UserManager
         return $user;
     }
 
-    /** @param list<string> $roleCodes */
-    public function update(
-        User $user,
-        string $email,
-        string $phone,
-        string $fio,
-        string $workPosition,
-        array $roleCodes,
-    ): void {
-        [$email, $phone] = $this->normalizeContacts($email, $phone);
-        $this->assertContactsAvailable($email, $phone, $user);
-        $this->assertAdminRemains($user, $roleCodes);
-        $user->updateProfile($email, $phone, trim($fio), trim($workPosition));
-        $user->replaceRoles($this->resolveRoles($roleCodes));
-        $this->entityManager->flush();
-    }
-
-    public function changePassword(User $user, string $plainPassword): void
-    {
-        $this->assertPassword($plainPassword);
-        $user->changePassword($this->passwordHasher->hashPassword($user, $plainPassword));
-        $this->refreshSessions->revokeSessions($user);
-    }
-
-    public function block(User $user): void
-    {
-        if ($user->hasRole(self::ADMIN_ROLE) && $this->users->countActiveByRoleCode(self::ADMIN_ROLE) <= 1) {
-            throw new IdentityException(
-                'Нельзя заблокировать последнего активного администратора.',
-                Response::HTTP_CONFLICT,
-                'last_admin_cannot_be_blocked',
-            );
-        }
-        $user->block();
-        $this->refreshSessions->revokeSessions($user);
-    }
-
-    public function activate(User $user): void
-    {
-        $user->activate();
-        $this->entityManager->flush();
-    }
-
     /** @return array{string, string} */
     private function normalizeContacts(string $email, string $phone): array
     {
@@ -125,6 +82,37 @@ final readonly class UserManager
         }
     }
 
+    /** @param list<string> $roleCodes
+     * @return list<Role>
+     */
+    private function resolveRoles(array $roleCodes): array
+    {
+        $roleCodes = array_values(array_unique($roleCodes));
+        $roles = $this->roles->findByCodes($roleCodes);
+        if (count($roles) !== count($roleCodes)) {
+            throw new IdentityException('Одна или несколько ролей не найдены.', Response::HTTP_UNPROCESSABLE_ENTITY, 'role_not_found');
+        }
+
+        return $roles;
+    }
+
+    /** @param list<string> $roleCodes */
+    public function update(
+        User $user,
+        string $email,
+        string $phone,
+        string $fio,
+        string $workPosition,
+        array $roleCodes,
+    ): void {
+        [$email, $phone] = $this->normalizeContacts($email, $phone);
+        $this->assertContactsAvailable($email, $phone, $user);
+        $this->assertAdminRemains($user, $roleCodes);
+        $user->updateProfile($email, $phone, trim($fio), trim($workPosition));
+        $user->replaceRoles($this->resolveRoles($roleCodes));
+        $this->entityManager->flush();
+    }
+
     /** @param list<string> $roleCodes */
     private function assertAdminRemains(User $user, array $roleCodes): void
     {
@@ -141,17 +129,29 @@ final readonly class UserManager
         }
     }
 
-    /** @param list<string> $roleCodes
-     *  @return list<Role>
-     */
-    private function resolveRoles(array $roleCodes): array
+    public function changePassword(User $user, string $plainPassword): void
     {
-        $roleCodes = array_values(array_unique($roleCodes));
-        $roles = $this->roles->findByCodes($roleCodes);
-        if (count($roles) !== count($roleCodes)) {
-            throw new IdentityException('Одна или несколько ролей не найдены.', Response::HTTP_UNPROCESSABLE_ENTITY, 'role_not_found');
-        }
+        $this->assertPassword($plainPassword);
+        $user->changePassword($this->passwordHasher->hashPassword($user, $plainPassword));
+        $this->refreshSessions->revokeSessions($user);
+    }
 
-        return $roles;
+    public function block(User $user): void
+    {
+        if ($user->hasRole(self::ADMIN_ROLE) && $this->users->countActiveByRoleCode(self::ADMIN_ROLE) <= 1) {
+            throw new IdentityException(
+                'Нельзя заблокировать последнего активного администратора.',
+                Response::HTTP_CONFLICT,
+                'last_admin_cannot_be_blocked',
+            );
+        }
+        $user->block();
+        $this->refreshSessions->revokeSessions($user);
+    }
+
+    public function activate(User $user): void
+    {
+        $user->activate();
+        $this->entityManager->flush();
     }
 }

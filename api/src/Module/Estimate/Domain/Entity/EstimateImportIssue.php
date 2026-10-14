@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Cortex\Module\Estimate\Domain\Entity;
 
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportIssueSeverity;
+use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateImportIssueRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: EstimateImportIssueRepository::class)]
 #[ORM\Table(name: 'estimate_import_issue')]
 #[ORM\Index(name: 'idx_estimate_import_issue_import', columns: ['import_id', 'severity'])]
 class EstimateImportIssue

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
+use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\OutboxMessageRepository;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
-use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\OutboxMessageRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 

@@ -22,4 +22,9 @@ class EstimateImportRowRepository extends ServiceEntityRepository
     {
         return $this->findBy(['import' => $import], ['sortOrder' => 'ASC']);
     }
+
+    public function findByIdForImport(string $id, EstimateImport $import): ?EstimateImportRow
+    {
+        return $this->findOneBy(['id' => $id, 'import' => $import]);
+    }
 }

@@ -34,12 +34,15 @@ final readonly class DownloadFileController
             }
         });
         $response->headers->set('Content-Type', $file->getMediaType());
-        $response->headers->set('Content-Length', (string) $file->getSize());
-        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
-            ResponseHeaderBag::DISPOSITION_ATTACHMENT,
-            $file->getOriginalName(),
-            $this->fallbackName($file->getOriginalName()),
-        ));
+        $response->headers->set('Content-Length', (string)$file->getSize());
+        $response->headers->set(
+            'Content-Disposition',
+            HeaderUtils::makeDisposition(
+                ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+                $file->getOriginalName(),
+                $this->fallbackName($file->getOriginalName()),
+            )
+        );
 
         return $response;
     }

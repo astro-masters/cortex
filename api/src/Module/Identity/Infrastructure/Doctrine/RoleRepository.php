@@ -22,7 +22,7 @@ final class RoleRepository extends ServiceEntityRepository
     }
 
     /** @param list<string> $codes
-     *  @return list<Role>
+     * @return list<Role>
      */
     public function findByCodes(array $codes): array
     {

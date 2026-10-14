@@ -62,12 +62,12 @@ final class UserRepository extends ServiceEntityRepository
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        return (int)$qb->getQuery()->getSingleScalarResult();
     }
 
     public function countActiveByRoleCode(string $roleCode): int
     {
-        return (int) $this->createQueryBuilder('u')
+        return (int)$this->createQueryBuilder('u')
             ->select('COUNT(u.id)')
             ->innerJoin('u.roles', 'role')
             ->andWhere('role.code = :roleCode')

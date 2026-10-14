@@ -76,6 +76,24 @@ final readonly class UserProcessor implements ProcessorInterface
         return $user;
     }
 
+    /** @return list<string> */
+    private function roleCodes(User $user): array
+    {
+        return array_values(array_filter($user->getRoles(), static fn(string $role): bool => $role !== 'ROLE_USER'));
+    }
+
+    /** @param array<string, mixed> $uriVariables */
+    private function findUser(array $uriVariables): User
+    {
+        $id = $uriVariables['id'] ?? null;
+        $user = is_string($id) ? $this->users->findById($id) : null;
+        if ($user === null) {
+            throw new IdentityException('Пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
+        }
+
+        return $user;
+    }
+
     private function assignRoles(User $user, mixed $data): User
     {
         if (!$data instanceof AssignRolesRequest) {
@@ -112,23 +130,5 @@ final readonly class UserProcessor implements ProcessorInterface
         $this->manager->activate($user);
 
         return $user;
-    }
-
-    /** @param array<string, mixed> $uriVariables */
-    private function findUser(array $uriVariables): User
-    {
-        $id = $uriVariables['id'] ?? null;
-        $user = is_string($id) ? $this->users->findById($id) : null;
-        if ($user === null) {
-            throw new IdentityException('Пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
-        }
-
-        return $user;
-    }
-
-    /** @return list<string> */
-    private function roleCodes(User $user): array
-    {
-        return array_values(array_filter($user->getRoles(), static fn (string $role): bool => $role !== 'ROLE_USER'));
     }
 }

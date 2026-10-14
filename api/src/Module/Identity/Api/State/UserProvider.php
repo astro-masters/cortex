@@ -30,7 +30,7 @@ final readonly class UserProvider implements ProviderInterface
                 ? $request->query->getInt('itemsPerPage', $request->query->getInt('perPage', 32))
                 : 32;
             $itemsPerPage = min(200, max(1, $itemsPerPage));
-            $query = $request instanceof Request ? trim((string) $request->query->get('query', '')) ?: null : null;
+            $query = $request instanceof Request ? trim((string)$request->query->get('query', '')) ? : null : null;
 
             return new UserPaginator(
                 array_map($this->resources->create(...), $this->users->search($query, $page, $itemsPerPage)),

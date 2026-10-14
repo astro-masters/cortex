@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Domain\Entity;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskState;
 use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\BackgroundTaskRepository;
 use Cortex\Module\Identity\Domain\Entity\User;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;

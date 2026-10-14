@@ -8,13 +8,13 @@ use Cortex\Module\FileStorage\Application\Exception\FileStorageException;
 use Cortex\Module\FileStorage\Application\Service\FileResourceFactory;
 use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Identity\Domain\Entity\User;
-use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
-use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints as Assert;
 

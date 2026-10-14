@@ -11,8 +11,8 @@ use Cortex\Module\FileStorage\Domain\Entity\StoredFile;
 use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
-use Throwable;
 use Symfony\Component\Uid\Uuid;
+use Throwable;
 
 readonly class StoredFileService implements StoredFileReaderInterface
 {
@@ -70,19 +70,17 @@ readonly class StoredFileService implements StoredFileReaderInterface
         return $file;
     }
 
-    public function get(Uuid $fileId): StoredFile
+    private function normalizeOriginalName(string $originalName): string
     {
-        $file = $this->files->find($fileId);
-        if (!$file instanceof StoredFile) {
-            throw new FileStorageException('Файл не найден.', 404, 'file_not_found');
+        $name = $originalName
+                |> trim(...)
+                |> (fn($x) => str_replace('\\', '/', $x))
+                |> basename(...);
+        if ($name === '' || $name === '.' || $name === '..') {
+            throw new FileStorageException('Укажите корректное имя файла.', 422, 'file_name_invalid');
         }
 
-        return $file;
-    }
-
-    public function openStream(Uuid $fileId): mixed
-    {
-        return $this->storage->readStream($this->get($fileId)->getObjectKey());
+        return mb_substr($name, 0, 255);
     }
 
     public function delete(Uuid $fileId): void
@@ -115,16 +113,18 @@ readonly class StoredFileService implements StoredFileReaderInterface
         }
     }
 
-    private function normalizeOriginalName(string $originalName): string
+    public function get(Uuid $fileId): StoredFile
     {
-        $name = $originalName
-                |> trim(...)
-                |> (fn($x) => str_replace('\\', '/', $x))
-                |> basename(...);
-        if ($name === '' || $name === '.' || $name === '..') {
-            throw new FileStorageException('Укажите корректное имя файла.', 422, 'file_name_invalid');
+        $file = $this->files->find($fileId);
+        if (!$file instanceof StoredFile) {
+            throw new FileStorageException('Файл не найден.', 404, 'file_not_found');
         }
 
-        return mb_substr($name, 0, 255);
+        return $file;
+    }
+
+    public function openStream(Uuid $fileId): mixed
+    {
+        return $this->storage->readStream($this->get($fileId)->getObjectKey());
     }
 }

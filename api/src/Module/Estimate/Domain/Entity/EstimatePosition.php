@@ -40,6 +40,15 @@ class EstimatePosition
     #[ORM\Column(name: 'unit_name', length: 100, nullable: true)]
     private ?string $unit;
 
+    #[ORM\Column(name: 'account_method', length: 100, nullable: true)]
+    private ?string $accountMethod;
+
+    #[ORM\Column(name: 'is_nominal_material', options: ['default' => false])]
+    private bool $isNominalMaterial;
+
+    #[ORM\Column(name: 'metric_rate', type: 'decimal', precision: 18, scale: 6, nullable: true)]
+    private ?string $metricRate;
+
     #[ORM\Column(type: 'decimal', precision: 18, scale: 4, nullable: true)]
     private ?string $quantity;
 
@@ -70,6 +79,9 @@ class EstimatePosition
         $this->externalCode = $row->getExternalCode();
         $this->name = $row->getName();
         $this->unit = $row->getUnit();
+        $this->accountMethod = $row->getAccountMethod();
+        $this->isNominalMaterial = $row->isNominalMaterial();
+        $this->metricRate = $row->getMetricRate();
         $this->quantity = $row->getQuantity();
         $this->materialUnitPrice = $row->getMaterialUnitPrice();
         $this->workUnitPrice = $row->getWorkUnitPrice();
@@ -102,6 +114,21 @@ class EstimatePosition
     public function getUnit(): ?string
     {
         return $this->unit;
+    }
+
+    public function getAccountMethod(): ?string
+    {
+        return $this->accountMethod;
+    }
+
+    public function isNominalMaterial(): bool
+    {
+        return $this->isNominalMaterial;
+    }
+
+    public function getMetricRate(): ?string
+    {
+        return $this->metricRate;
     }
 
     public function getQuantity(): ?string
@@ -137,6 +164,16 @@ class EstimatePosition
     public function getNote(): ?string
     {
         return $this->note;
+    }
+
+    public function getExecutionUnitPrice(): ?string
+    {
+        return $this->type === EstimateImportRowType::Work ? $this->materialUnitPrice : null;
+    }
+
+    public function getAuxiliaryMaterialsUnitPrice(): ?string
+    {
+        return $this->type === EstimateImportRowType::Work ? $this->workUnitPrice : null;
     }
 
     public function getId(): int

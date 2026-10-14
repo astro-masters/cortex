@@ -41,20 +41,22 @@ final readonly class BackgroundTaskResourceFactory
             $task->getStartedAt()?->format(DATE_ATOM),
             $task->getHeartbeatAt()?->format(DATE_ATOM),
             $task->getFinishedAt()?->format(DATE_ATOM),
-            array_values(array_map(
-                static fn (BackgroundTaskAttempt $attempt): array => [
-                    'id' => $attempt->getId()->toRfc4122(),
-                    'number' => $attempt->getNumber(),
-                    'messageId' => $attempt->getMessageId()->toRfc4122(),
-                    'state' => $attempt->getState()->value,
-                    'errorCode' => $attempt->getErrorCode(),
-                    'errorMessage' => $attempt->getErrorMessage(),
-                    'createdAt' => $attempt->getCreatedAt()->format(DATE_ATOM),
-                    'startedAt' => $attempt->getStartedAt()?->format(DATE_ATOM),
-                    'finishedAt' => $attempt->getFinishedAt()?->format(DATE_ATOM),
-                ],
-                $task->getAttempts()->toArray(),
-            )),
+            array_values(
+                array_map(
+                    static fn(BackgroundTaskAttempt $attempt): array => [
+                        'id' => $attempt->getId()->toRfc4122(),
+                        'number' => $attempt->getNumber(),
+                        'messageId' => $attempt->getMessageId()->toRfc4122(),
+                        'state' => $attempt->getState()->value,
+                        'errorCode' => $attempt->getErrorCode(),
+                        'errorMessage' => $attempt->getErrorMessage(),
+                        'createdAt' => $attempt->getCreatedAt()->format(DATE_ATOM),
+                        'startedAt' => $attempt->getStartedAt()?->format(DATE_ATOM),
+                        'finishedAt' => $attempt->getFinishedAt()?->format(DATE_ATOM),
+                    ],
+                    $task->getAttempts()->toArray(),
+                )
+            ),
         );
     }
 }

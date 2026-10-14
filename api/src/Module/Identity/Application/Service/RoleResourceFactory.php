@@ -17,10 +17,12 @@ final class RoleResourceFactory
             $role->getCode(),
             $role->getName(),
             $role->isSystem(),
-            array_values(array_map(
-                static fn (Permission $permission): string => $permission->getCode(),
-                $role->getPermissions()->toArray(),
-            )),
+            array_values(
+                array_map(
+                    static fn(Permission $permission): string => $permission->getCode(),
+                    $role->getPermissions()->toArray(),
+                )
+            ),
         );
     }
 }

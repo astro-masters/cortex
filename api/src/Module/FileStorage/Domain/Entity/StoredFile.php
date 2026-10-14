@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Module\FileStorage\Domain\Entity;
 
+use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
 use DateTimeImmutable;
 use DateTimeZone;
-use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;

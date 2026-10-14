@@ -19,6 +19,19 @@ final class AuthCookieManager
         $response->headers->setCookie($this->cookie(self::ACCESS_COOKIE, $jwt, 900, '/', true));
     }
 
+    private function cookie(string $name, string $value, int $ttl, string $path, bool $httpOnly): Cookie
+    {
+        return Cookie::create(
+            name: $name,
+            value: $value,
+            expire: time() + $ttl,
+            path: $path,
+            secure: true,
+            httpOnly: $httpOnly,
+            sameSite: Cookie::SAMESITE_STRICT,
+        );
+    }
+
     public function setRefresh(Response $response, string $token): void
     {
         $response->headers->setCookie($this->cookie(self::REFRESH_COOKIE, $token, self::REFRESH_TTL, '/auth/refresh', true));
@@ -34,18 +47,5 @@ final class AuthCookieManager
         foreach ([self::ACCESS_COOKIE => '/', self::REFRESH_COOKIE => '/auth/refresh', self::CSRF_COOKIE => '/'] as $name => $path) {
             $response->headers->clearCookie($name, $path, null, true, true, Cookie::SAMESITE_STRICT);
         }
-    }
-
-    private function cookie(string $name, string $value, int $ttl, string $path, bool $httpOnly): Cookie
-    {
-        return Cookie::create(
-            name: $name,
-            value: $value,
-            expire: time() + $ttl,
-            path: $path,
-            secure: true,
-            httpOnly: $httpOnly,
-            sameSite: Cookie::SAMESITE_STRICT,
-        );
     }
 }

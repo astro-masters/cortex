@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Estimate\Application\Service;
 
+use Cortex\Module\Catalog\Application\Contract\CatalogProductResolutionInterface;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImport;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImportIssue;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImportRow;
@@ -15,8 +16,10 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 readonly class EstimateImportParser
 {
-    public function __construct(private EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private CatalogProductResolutionInterface $catalog,
+    ) {
     }
 
     /** @param resource $stream */
@@ -102,6 +105,56 @@ readonly class EstimateImportParser
                 );
                 $errors += $rowErrors;
                 $warnings += $rowWarnings;
+                $accountMethod = null;
+                $isNominalMaterial = false;
+                $metricRate = null;
+                $catalogResolution = null;
+                $resolvedMetricId = null;
+                if ($type === EstimateImportRowType::Material) {
+                    $accountMethod = $this->nullableText($sheet, 'E'.$row);
+                    if ($accountMethod !== null && mb_strlen($accountMethod) > 100) {
+                        $this->issue($import, $row, 'E', EstimateImportIssueSeverity::Error, 'estimate_import_account_method_too_long');
+                        ++$errors;
+                    }
+                    $nominalMarker = mb_strtolower($this->text($sheet, 'F'.$row), 'UTF-8');
+                    if ($nominalMarker !== '') {
+                        if ($nominalMarker === 'x' || $nominalMarker === 'х') {
+                            $isNominalMaterial = true;
+                        } else {
+                            $this->issue($import, $row, 'F', EstimateImportIssueSeverity::Error, 'estimate_import_nominal_marker_invalid');
+                            ++$errors;
+                        }
+                    }
+                    $sourceMetricRate = $this->decimal($sheet, 'G'.$row);
+                    $sourceRateText = $this->text($sheet, 'G'.$row);
+                    if ($sourceRateText !== '' && ($sourceMetricRate === null || !$this->isMetricRate($sourceMetricRate))) {
+                        $this->issue($import, $row, 'G', EstimateImportIssueSeverity::Error, 'estimate_import_metric_rate_invalid');
+                        ++$errors;
+                    } elseif ($sourceMetricRate !== null) {
+                        $metricRate = bcadd($sourceMetricRate, '0', 6);
+                    }
+                    $catalogResolution = $this->catalog->resolve($name, $this->nullableText($sheet, 'D'.$row), $metricRate);
+                    if ($catalogResolution->status->value === 'unit_unknown') {
+                        $this->issue($import, $row, 'D', EstimateImportIssueSeverity::Error, 'catalog_unit_unknown');
+                        ++$errors;
+                    } elseif ($catalogResolution->status->value === 'deleted') {
+                        $this->issue($import, $row, 'C', EstimateImportIssueSeverity::Error, 'catalog_product_deleted');
+                        ++$errors;
+                    } elseif ($catalogResolution->status->value === 'conflict') {
+                        $column = $catalogResolution->reason === 'metric_rate_conflict' ? 'G' : 'D';
+                        $this->issue($import, $row, $column, EstimateImportIssueSeverity::Error, 'catalog_'.$catalogResolution->reason);
+                        ++$errors;
+                    } elseif ($catalogResolution->status->value === 'new' && $metricRate === null) {
+                        $this->issue($import, $row, 'G', EstimateImportIssueSeverity::Error, 'catalog_metric_rate_required');
+                        ++$errors;
+                    }
+                } elseif ($type === EstimateImportRowType::Work) {
+                    $resolvedMetricId = $this->catalog->resolveMetricId($this->nullableText($sheet, 'D'.$row));
+                    if ($resolvedMetricId === null) {
+                        $this->issue($import, $row, 'D', EstimateImportIssueSeverity::Error, 'catalog_unit_unknown');
+                        ++$errors;
+                    }
+                }
                 $entity = new EstimateImportRow(
                     $import,
                     $parent,
@@ -118,15 +171,29 @@ readonly class EstimateImportParser
                     $workTotal,
                     $total,
                     $this->nullableText($sheet, 'O'.$row),
+                    $accountMethod,
+                    $isNominalMaterial,
+                    $metricRate,
                 );
+                if ($catalogResolution !== null) {
+                    $entity->setCatalogResolution(
+                        $catalogResolution->status->value,
+                        $catalogResolution->unitId,
+                        $catalogResolution->productId,
+                        $catalogResolution->reason,
+                        $catalogResolution->catalogMetricRate,
+                    );
+                } elseif ($type === EstimateImportRowType::Work) {
+                    $entity->setResolvedMetricId($resolvedMetricId);
+                }
                 $this->entityManager->persist($entity);
                 if ($type === EstimateImportRowType::Group) {
                     $currentGroup = $entity;
                     $currentWork = null;
-                    $groups[(string) spl_object_id($entity)] = ['row' => $entity, 'material' => '0.00', 'work' => '0.00'];
+                    $groups[(string)spl_object_id($entity)] = ['row' => $entity, 'material' => '0.00', 'work' => '0.00'];
                 } elseif ($type === EstimateImportRowType::Work) {
                     $currentWork = $entity;
-                    $groupId = (string) spl_object_id($currentGroup);
+                    $groupId = (string)spl_object_id($currentGroup);
                     $group = $groups[$groupId] ?? null;
                     if ($group === null) {
                         throw new \LogicException('Группа работы не найдена при расчёте итогов.');
@@ -279,5 +346,10 @@ readonly class EstimateImportParser
         $value = $this->text($sheet, $coordinate);
 
         return $value === '' ? null : $value;
+    }
+
+    private function isMetricRate(string $value): bool
+    {
+        return preg_match('/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/', $value) === 1;
     }
 }

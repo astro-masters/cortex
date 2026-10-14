@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Cortex\Module\FileStorage\Api\Resource;
 
-use ArrayObject;
-use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
-use ApiPlatform\OpenApi\Model\RequestBody;
-use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use ApiPlatform\OpenApi\Model\RequestBody;
+use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
+use ArrayObject;
 use Cortex\Module\FileStorage\Api\Controller\DeleteFileController;
 use Cortex\Module\FileStorage\Api\Controller\DownloadFileController;
 use Cortex\Module\FileStorage\Api\Controller\UploadFileController;

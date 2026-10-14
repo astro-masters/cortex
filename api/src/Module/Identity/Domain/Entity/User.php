@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -190,6 +190,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->touch();
     }
 
+    private function touch(): void
+    {
+        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
+
     public function updateProfile(string $email, string $phone, string $fio, string $workPosition): void
     {
         $this->email = $email;
@@ -246,10 +251,5 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function eraseCredentials(): void
     {
-    }
-
-    private function touch(): void
-    {
-        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 }

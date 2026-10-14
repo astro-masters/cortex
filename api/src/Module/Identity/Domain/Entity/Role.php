@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
+use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
 use DateTimeImmutable;
 use DateTimeZone;
-use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -56,11 +56,6 @@ class Role
         return $this->id;
     }
 
-    public function getCode(): string
-    {
-        return $this->code;
-    }
-
     public function getName(): string
     {
         return $this->name;
@@ -102,6 +97,11 @@ class Role
         }
 
         return false;
+    }
+
+    public function getCode(): string
+    {
+        return $this->code;
     }
 
     public function getCreatedAt(): DateTimeImmutable

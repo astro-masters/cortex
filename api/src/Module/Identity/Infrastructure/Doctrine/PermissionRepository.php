@@ -22,7 +22,7 @@ final class PermissionRepository extends ServiceEntityRepository
     }
 
     /** @param list<string> $codes
-     *  @return list<Permission>
+     * @return list<Permission>
      */
     public function findByCodes(array $codes): array
     {

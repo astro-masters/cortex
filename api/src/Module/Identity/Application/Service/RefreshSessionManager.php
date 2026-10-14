@@ -18,22 +18,6 @@ final readonly class RefreshSessionManager
     ) {
     }
 
-    /** @return array{session: RefreshSession, token: string} */
-    public function create(User $user, ?string $userAgent, ?string $ipAddress): array
-    {
-        $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
-        $session = new RefreshSession(
-            $user,
-            hash('sha256', $token),
-            CarbonImmutable::now('UTC')->addSeconds(2_592_000),
-            $userAgent !== null ? mb_substr($userAgent, 0, 512) : null,
-            $ipAddress,
-        );
-        $this->entityManager->persist($session);
-
-        return ['session' => $session, 'token' => $token];
-    }
-
     /** @return array{user: User, token: string}|null */
     public function rotate(string $token, ?string $userAgent, ?string $ipAddress): ?array
     {
@@ -65,15 +49,6 @@ final readonly class RefreshSessionManager
         return ['user' => $user, 'token' => $created['token']];
     }
 
-    public function revoke(string $token): void
-    {
-        $session = $this->sessions->findByToken($token);
-        if ($session !== null) {
-            $session->revoke();
-            $this->entityManager->flush();
-        }
-    }
-
     public function revokeAll(User $user): void
     {
         $user->revokeTokens();
@@ -89,5 +64,30 @@ final readonly class RefreshSessionManager
     public function flush(): void
     {
         $this->entityManager->flush();
+    }
+
+    public function revoke(string $token): void
+    {
+        $session = $this->sessions->findByToken($token);
+        if ($session !== null) {
+            $session->revoke();
+            $this->entityManager->flush();
+        }
+    }
+
+    /** @return array{session: RefreshSession, token: string} */
+    public function create(User $user, ?string $userAgent, ?string $ipAddress): array
+    {
+        $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+        $session = new RefreshSession(
+            $user,
+            hash('sha256', $token),
+            CarbonImmutable::now('UTC')->addSeconds(2_592_000),
+            $userAgent !== null ? mb_substr($userAgent, 0, 512) : null,
+            $ipAddress,
+        );
+        $this->entityManager->persist($session);
+
+        return ['session' => $session, 'token' => $token];
     }
 }

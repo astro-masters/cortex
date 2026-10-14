@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
+use Cortex\Module\Identity\Infrastructure\Doctrine\RefreshSessionRepository;
 use DateTimeImmutable;
 use DateTimeZone;
-use Cortex\Module\Identity\Infrastructure\Doctrine\RefreshSessionRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 

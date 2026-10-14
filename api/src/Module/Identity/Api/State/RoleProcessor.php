@@ -47,21 +47,6 @@ final readonly class RoleProcessor implements ProcessorInterface
         return $this->resources->create($this->manager->create($request->code, $request->name, $request->permissions));
     }
 
-    private function update(Role $role, mixed $data): RoleResource
-    {
-        $request = $this->roleRequest($data);
-        $this->manager->update($role, $request->name, $request->permissions);
-
-        return $this->resources->create($role);
-    }
-
-    private function delete(Role $role): null
-    {
-        $this->manager->delete($role);
-
-        return null;
-    }
-
     private function roleRequest(mixed $data): RoleRequest
     {
         if (!$data instanceof RoleRequest) {
@@ -69,6 +54,14 @@ final readonly class RoleProcessor implements ProcessorInterface
         }
 
         return $data;
+    }
+
+    private function update(Role $role, mixed $data): RoleResource
+    {
+        $request = $this->roleRequest($data);
+        $this->manager->update($role, $request->name, $request->permissions);
+
+        return $this->resources->create($role);
     }
 
     /** @param array<string, mixed> $uriVariables */
@@ -81,5 +74,12 @@ final readonly class RoleProcessor implements ProcessorInterface
         }
 
         return $role;
+    }
+
+    private function delete(Role $role): null
+    {
+        $this->manager->delete($role);
+
+        return null;
     }
 }

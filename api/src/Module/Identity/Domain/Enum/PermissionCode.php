@@ -30,4 +30,15 @@ enum PermissionCode: string
     case ProjectCreate = 'project.create';
     case ProjectUpdate = 'project.update';
     case ProjectDelete = 'project.delete';
+    case CatalogView = 'catalog.view';
+    case CatalogCreate = 'catalog.create';
+    case CatalogUpdate = 'catalog.update';
+    case CatalogDelete = 'catalog.delete';
+    case WorkView = 'work.view';
+    case InventoryView = 'inventory.view';
+    case InventoryCreate = 'inventory.create';
+    case InventoryUpdate = 'inventory.update';
+    case InventoryDelete = 'inventory.delete';
+    case InventoryPost = 'inventory.post';
+    case InventoryReverse = 'inventory.reverse';
 }
