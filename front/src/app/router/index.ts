@@ -9,7 +9,7 @@ import { RouteNames } from "@/app/router/RouteNames";
 
 type RouteModule = { default: RouteRecordRaw[] }
 
-const modules = import.meta.glob<RouteModule>('../modules/*/router/routes/index.ts', { eager: true })
+const modules = import.meta.glob<RouteModule>('../../modules/*/router/routes/index.ts', { eager: true })
 
 export const createAppRouter = (pinia: Pinia, apiClient: ApiClient = client) => {
     const router = createRouter({
@@ -39,7 +39,7 @@ export const createAppRouter = (pinia: Pinia, apiClient: ApiClient = client) => 
 
     for (const path of Object.keys(modules).sort()) {
         for (const route of modules[path]?.default ?? []) {
-            router.addRoute('main', route)
+            router.addRoute(RouteNames.HOME, route)
         }
     }
 

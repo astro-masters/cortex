@@ -24,6 +24,8 @@ final readonly class ContractRequest
         public ?string $longitude = null,
         #[Assert\Uuid(message: 'Укажите корректный идентификатор ответственного.')]
         public ?string $responsibleId = null,
+        #[Assert\Length(max: 5000, maxMessage: 'Описание не должно быть длиннее 5000 символов.')]
+        public ?string $description = null,
     ) {
     }
 }

@@ -29,6 +29,9 @@ class Contract
     #[ORM\Column(length: 1000)]
     private string $address;
 
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $description = null;
+
     #[ORM\Column(type: 'decimal', precision: 9, scale: 6, nullable: true)]
     private ?string $latitude;
 
@@ -64,6 +67,7 @@ class Contract
         User $responsible,
         User $actor,
         Customer $customer,
+        ?string $description = null,
     ) {
         $this->id = Uuid::v7();
         $this->number = $number;
@@ -72,6 +76,7 @@ class Contract
         $this->longitude = $longitude;
         $this->responsible = $responsible;
         $this->customer = $customer;
+        $this->description = $description;
         $this->userCreated = $actor;
         $this->userUpdated = $actor;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -96,6 +101,11 @@ class Contract
     public function getAddress(): string
     {
         return $this->address;
+    }
+
+    public function getDescription(): ?string
+    {
+        return $this->description;
     }
 
     public function getLatitude(): ?string
@@ -146,6 +156,7 @@ class Contract
         User $responsible,
         User $actor,
         Customer $customer,
+        ?string $description = null,
     ): void {
         $this->number = $number;
         $this->address = $address;
@@ -153,6 +164,7 @@ class Contract
         $this->longitude = $longitude;
         $this->responsible = $responsible;
         $this->customer = $customer;
+        $this->description = $description;
         $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->userUpdated = $actor;
     }

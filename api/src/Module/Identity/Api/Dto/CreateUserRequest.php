@@ -16,8 +16,6 @@ final readonly class CreateUserRequest
         #[Assert\NotBlank(message: 'Укажите телефон.')]
         #[Assert\Length(max: 32, maxMessage: 'Телефон указан в некорректном формате.')]
         public string $phone,
-        #[Assert\Length(min: 12, minMessage: 'Пароль должен содержать не менее 12 символов.')]
-        public string $password,
         #[Assert\NotBlank(message: 'Укажите ФИО.')]
         #[Assert\Length(max: 255, maxMessage: 'ФИО не должно быть длиннее 255 символов.')]
         public string $fio,
@@ -27,6 +25,8 @@ final readonly class CreateUserRequest
         #[Assert\All([new Assert\Type('string')])]
         #[Assert\Count(min: 1, minMessage: 'Выберите хотя бы одну роль.')]
         public array $roles,
+        #[Assert\Length(min: 12, minMessage: 'Пароль должен содержать не менее 12 символов.')]
+        public ?string $password = null,
     ) {
     }
 }

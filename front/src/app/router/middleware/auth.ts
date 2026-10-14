@@ -7,7 +7,9 @@ export const authMiddleware: RouteMiddleware = async (_from, to, pinia, client) 
 
     try {
         await session.loadCurrentUser(client)
-        return true
+        if (typeof document === 'undefined' || hasCsrfCookie()) {
+            return true
+        }
     } catch (error) {
         if (!isAppApiError(error) || error.type !== 'unauthorized') {
             throw error
@@ -25,4 +27,8 @@ export const authMiddleware: RouteMiddleware = async (_from, to, pinia, client) 
         session.clear()
         return { name: 'login', query: { redirect: to.fullPath } }
     }
+}
+
+function hasCsrfCookie(): boolean {
+    return document.cookie.split(';').some(cookie => cookie.trim().startsWith('cortex_csrf='))
 }

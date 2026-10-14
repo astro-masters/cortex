@@ -49,6 +49,7 @@ final class ContractApiTest extends IdentityApiTestCase
             'customerId' => $this->customerId,
             'latitude' => '55.755800',
             'longitude' => '37.617300',
+            'description' => '  Первичное описание  ',
         ], $this->csrfHeaders());
         self::assertCreated($created);
         $contract = $created->toArray();
@@ -56,6 +57,7 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertSame('Д-001', $contract['number']);
         self::assertSame($this->customerId, $contract['customerId']);
         self::assertSame('Заказчик тестов', $contract['customerTitle']);
+        self::assertSame('Первичное описание', $contract['description']);
         self::assertNotEmpty($contract['userCreatedId']);
         $id = $contract['id'];
 
@@ -67,6 +69,24 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertOk($updated);
         self::assertSame($actor->getId()->toRfc4122(), $updated->toArray()['responsibleId']);
         self::assertNull($updated->toArray()['latitude']);
+        self::assertNull($updated->toArray()['description'], 'PUT без description очищает ранее сохранённое описание.');
+
+        $emptyDescription = $this->post('/contracts', [
+            'number' => 'Д-001/2',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'description' => '   ',
+        ], $this->csrfHeaders());
+        self::assertCreated($emptyDescription);
+        self::assertNull($emptyDescription->toArray()['description']);
+
+        $tooLongDescription = $this->post('/contracts', [
+            'number' => 'Д-001/3',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'description' => str_repeat('а', 5001),
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($tooLongDescription);
 
         self::assertNoContent($this->delete('/contracts/'.$id, $this->csrfHeaders()));
         self::assertNotFound($this->get('/contracts/'.$id));

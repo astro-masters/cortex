@@ -1,0 +1,114 @@
+<script lang="ts" setup>
+	import { onBeforeUnmount, ref, watch } from 'vue'
+	import { useApiClient } from '../../../shared/api/vue'
+	import type { FormState } from '../../../shared/lib/dynamic-form/core'
+	import { searchUsers, type UserResource } from '../api'
+	import DynamicForm from '../../../shared/ui/DynamicForm.vue'
+
+	const props = defineProps<{
+		form: import('../../../shared/lib/dynamic-form/core').DynamicFormResponse | null
+		state: FormState
+		busy?: boolean
+	}>()
+	const emit = defineEmits<{
+		select: [user: UserResource]
+		createMode: [value: boolean]
+		state: [state: FormState, dirtyFields: string[]]
+	}>()
+	const client = useApiClient()
+	const query = ref('')
+	const matches = ref<UserResource[]>([])
+	const selectedId = ref('')
+	const createNew = ref(false)
+	const loading = ref(false)
+	let debounce: ReturnType<typeof setTimeout> | undefined
+	let request: AbortController | undefined
+
+	watch(query, value => {
+		if (debounce) clearTimeout(debounce)
+		request?.abort()
+		matches.value = []
+		if (value.trim().length < 2) return
+		debounce = setTimeout(() => { void loadMatches(value.trim()) }, 300)
+	})
+	watch(selectedId, value => {
+		const selected = matches.value.find(user => user.id === value)
+		if (selected) emit('select', selected)
+	})
+	watch(createNew, value => emit('createMode', value))
+	onBeforeUnmount(() => {
+		if (debounce) clearTimeout(debounce);
+		request?.abort()
+	})
+
+	async function loadMatches(value: string): Promise<void> {
+		const controller = new AbortController()
+		request = controller
+		loading.value = true
+		try {
+			matches.value = await searchUsers(client, value, controller.signal)
+		} catch (error) {
+			if (!(error instanceof Error && error.name === 'AbortError')) matches.value = []
+		} finally {
+			if (request === controller) loading.value = false
+		}
+	}
+</script>
+
+<template>
+	<div class="responsible-select">
+		<div class="responsible-select__mode">
+			<UButton :disabled="busy" :variant="!createNew ? 'solid' : 'outline'" @click="createNew = false">Выбрать сотрудника</UButton>
+			<UButton :disabled="busy" :variant="createNew ? 'solid' : 'outline'" @click="createNew = true">Создать пользователя</UButton>
+		</div>
+		<div v-if="!createNew" class="responsible-select__search">
+			<UInput v-model="query" :disabled="busy" placeholder="ФИО, email или телефон" />
+			<p v-if="loading" role="status">Ищем пользователей…</p>
+			<select v-model="selectedId" :disabled="busy" aria-label="Ответственный">
+				<option value="">Выберите ответственного</option>
+				<option v-for="user in matches" :key="user.id" :value="user.id">{{ user.fio }} — {{ user.email }}</option>
+			</select>
+		</div>
+		<DynamicForm
+			v-else-if="form"
+			:busy="busy"
+			:definition="form.definition"
+			:state="state"
+			@state="(value, dirty) => emit('state', value, dirty)"
+		/>
+		<p class="responsible-select__hint">Для нового пользователя пароль создаётся сервером; письмо-приглашение сейчас не отправляется.</p>
+	</div>
+</template>
+
+<style lang="scss" scoped>
+	.responsible-select {
+		display: grid;
+		gap: 14px;
+	}
+
+	.responsible-select__mode {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.responsible-select__search {
+		display: grid;
+		gap: 10px;
+	}
+
+	.responsible-select__search select {
+		min-height: 36px;
+		padding: 6px 10px;
+		border: 1px solid var(--cx-border);
+		border-radius: var(--cx-radius-md);
+		background: var(--cx-surface-raised);
+		color: var(--cx-text);
+	}
+
+	.responsible-select__search p, .responsible-select__hint {
+		margin: 0;
+		color: var(--cx-text-2);
+		font-size: 12px;
+	}
+</style>

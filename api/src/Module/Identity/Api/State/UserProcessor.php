@@ -52,7 +52,7 @@ final readonly class UserProcessor implements ProcessorInterface
         return $this->manager->create(
             $data->email,
             $data->phone,
-            $data->password,
+            $data->password ?? bin2hex(random_bytes(24)),
             $data->fio,
             $data->workPosition,
             $data->roles,

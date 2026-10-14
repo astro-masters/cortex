@@ -61,6 +61,32 @@ final class UserApiTest extends IdentityApiTestCase
         self::assertSame('active', $unblocked->toArray()['status']);
     }
 
+    public function testUserPasswordCanBeGeneratedButExplicitInvalidPasswordsAreRejected(): void
+    {
+        $suffix = bin2hex(random_bytes(5));
+        $roleCode = 'ROLE_TEST_GENERATED_'.strtoupper($suffix);
+        $this->service(RoleManager::class)->create($roleCode, 'Тестовый исполнитель', ['user.view']);
+        $payload = [
+            'email' => "generated-{$suffix}@example.com",
+            'phone' => '+79'.random_int(10_000_000, 99_999_999),
+            'fio' => 'Сидоров Сидор Сидорович',
+            'workPosition' => 'Исполнитель',
+            'roles' => [$roleCode],
+        ];
+
+        $created = $this->post('/users', $payload, $this->csrfHeaders());
+        self::assertCreated($created);
+        self::assertArrayNotHasKey('password', $created->toArray());
+
+        foreach (['', 'short'] as $password) {
+            $rejected = $this->post('/users', array_replace($payload, [
+                'email' => "invalid-{$suffix}-".strlen($password).'@example.com',
+                'password' => $password,
+            ]), $this->csrfHeaders());
+            self::assertUnprocessable($rejected);
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

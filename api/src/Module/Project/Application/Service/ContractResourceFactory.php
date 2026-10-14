@@ -26,6 +26,7 @@ class ContractResourceFactory
             $contract->getUpdatedAt()->format(DATE_ATOM),
             $contract->getUserCreated()->getId()->toRfc4122(),
             $contract->getUserUpdated()->getId()->toRfc4122(),
+            $contract->getDescription(),
         );
     }
 

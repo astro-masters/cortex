@@ -40,6 +40,7 @@ readonly class ContractManager
             $this->responsible($data->responsibleId, $actor),
             $actor,
             $this->customer($data->customerId),
+            $this->description($data->description),
         );
         $this->entityManager->persist($contract);
         $this->entityManager->flush();
@@ -89,6 +90,13 @@ readonly class ContractManager
             ?? throw new ProjectException('Заказчик не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'customer_not_found');
     }
 
+    private function description(?string $description): ?string
+    {
+        $description = $description === null ? null : trim($description);
+
+        return $description === '' ? null : $description;
+    }
+
     public function update(Contract $contract, ContractRequest $data, User $actor): Contract
     {
         $this->validateCoordinates($data);
@@ -100,6 +108,7 @@ readonly class ContractManager
             $data->responsibleId === null ? $contract->getResponsible() : $this->responsible($data->responsibleId, $actor),
             $actor,
             $this->customer($data->customerId),
+            $this->description($data->description),
         );
         $this->entityManager->flush();
 

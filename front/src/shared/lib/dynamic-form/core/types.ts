@@ -92,7 +92,7 @@ export interface DynamicFormDefinition {
 export type DynamicFormMode = 'create' | 'edit'
 
 export interface DynamicFormSubmit {
-	method: 'POST' | 'PATCH'
+	method: 'POST' | 'PUT' | 'PATCH'
 	url: string
 }
 

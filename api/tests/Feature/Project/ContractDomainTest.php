@@ -22,10 +22,12 @@ final class ContractDomainTest extends TestCase
         self::assertSame($actor, $contract->getUserCreated());
         self::assertSame($actor, $contract->getUserUpdated());
         self::assertSame($contract->getCreatedAt(), $contract->getUpdatedAt());
+        self::assertNull($contract->getDescription());
 
-        $contract->update('Д-002', 'Санкт-Петербург', null, null, $responsible, $actor, $customer);
+        $contract->update('Д-002', 'Санкт-Петербург', null, null, $responsible, $actor, $customer, 'Примечание');
         self::assertSame('Д-002', $contract->getNumber());
         self::assertNull($contract->getLatitude());
+        self::assertSame('Примечание', $contract->getDescription());
 
         $contract->delete($actor);
         self::assertNotNull($contract->getDeletedAt());
