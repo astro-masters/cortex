@@ -10,5 +10,5 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 #[AutoconfigureTag('catalog.product_usage_checker')]
 interface CatalogProductUsageCheckerInterface
 {
-    public function isUsed(Product $product): bool;
+    public function isUsed(Product $entity): bool;
 }
