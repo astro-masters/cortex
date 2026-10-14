@@ -33,4 +33,20 @@ class EstimatePositionWork
         $this->position = $position;
         $this->work = $work;
     }
+
+    public function getId(): ?string
+    {
+        return $this->id;
+    }
+
+    public function getPosition(): EstimatePosition
+    {
+        return $this->position;
+    }
+
+    public function getWork(): WorkItem
+    {
+        return $this->work;
+    }
+
 }

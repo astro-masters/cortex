@@ -33,4 +33,20 @@ class EstimatePositionProduct
         $this->position = $position;
         $this->product = $product;
     }
+
+    public function getId(): ?string
+    {
+        return $this->id;
+    }
+
+    public function getPosition(): EstimatePosition
+    {
+        return $this->position;
+    }
+
+    public function getProduct(): Product
+    {
+        return $this->product;
+    }
+
 }

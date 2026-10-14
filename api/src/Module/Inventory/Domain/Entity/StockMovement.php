@@ -38,4 +38,36 @@ class StockMovement
         $this->actor = $actor;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
+
+    public function getId(): ?string
+    {
+        return $this->id;
+    }
+
+    public function getDocumentLine(): InventoryDocumentLine
+    {
+        return $this->documentLine;
+    }
+
+    public function getWarehouseProduct(): WarehouseProduct
+    {
+        return $this->warehouseProduct;
+    }
+
+    public function getQuantityDelta(): string
+    {
+        return $this->quantityDelta;
+    }
+
+    public function getCreatedAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getActor(): User
+    {
+        return $this->actor;
+    }
+
+
 }

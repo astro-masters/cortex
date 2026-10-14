@@ -120,4 +120,10 @@ class WorkItem
     {
         return $this->userCreated;
     }
+
+    public function getUserUpdated(): User
+    {
+        return $this->userUpdated;
+    }
+
 }
