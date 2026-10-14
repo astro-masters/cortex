@@ -8,7 +8,7 @@ use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\PermissionCode;
 
-final class BackgroundTaskAccess
+class BackgroundTaskAccess
 {
     public function canView(User $user, BackgroundTask $task): bool
     {

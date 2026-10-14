@@ -12,11 +12,10 @@ use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitAliasRepository
 use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitRepository;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\ProductRepository;
 use Cortex\Module\Identity\Domain\Entity\User;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class CatalogPublicationManager implements CatalogPublicationInterface
+readonly class CatalogPublicationManager implements CatalogPublicationInterface
 {
     public function __construct(
         private MeasurementUnitRepository $units,
@@ -53,23 +52,7 @@ final readonly class CatalogPublicationManager implements CatalogPublicationInte
         $rate = $this->normalizeRate($targetMetricRate);
         $product = $this->products->findByNormalizedTitle($normalized);
         if ($product === null) {
-            $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-            $this->entityManager->getConnection()->executeStatement(
-                'INSERT INTO catalog_product (title, normalized_title, identity_key, metric_id, metric_rate, created_at, updated_at, user_created_id, user_updated_id, deleted_at) '
-                .'VALUES (:title, :normalized, :key, :metric, :rate, :created, :updated, :actor, :actor, NULL) '
-                .'ON CONFLICT (identity_key) DO NOTHING',
-                [
-                    'title' => trim($title),
-                    'normalized' => $normalized,
-                    'key' => $this->normalizer->identityKey($normalized),
-                    'metric' => $unit->getId(),
-                    'rate' => $rate,
-                    'created' => $now,
-                    'updated' => $now,
-                    'actor' => $actor->getId()->toRfc4122(),
-                ],
-                ['created' => Types::DATETIME_IMMUTABLE, 'updated' => Types::DATETIME_IMMUTABLE],
-            );
+            $this->products->insertIfAbsent(trim($title), $normalized, $this->normalizer->identityKey($normalized), $unit, $rate, $actor);
             $product = $this->products->findByNormalizedTitle($normalized);
         }
         if ($product === null) {

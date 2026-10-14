@@ -20,7 +20,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class EstimateImportCatalogResolutionManager
+readonly class EstimateImportCatalogResolutionManager
 {
     public function __construct(
         private CatalogProductResolutionInterface $catalog,

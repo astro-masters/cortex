@@ -12,7 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class TaskProgressReporter implements TaskProgressReporterInterface
+readonly class TaskProgressReporter implements TaskProgressReporterInterface
 {
     public function __construct(
         private BackgroundTaskRepository $tasks,

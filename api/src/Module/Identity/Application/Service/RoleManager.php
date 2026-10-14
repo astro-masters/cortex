@@ -12,7 +12,7 @@ use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class RoleManager
+readonly class RoleManager
 {
     public function __construct(
         private RoleRepository $roles,

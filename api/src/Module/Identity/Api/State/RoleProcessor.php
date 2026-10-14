@@ -30,9 +30,9 @@ final readonly class RoleProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): ?RoleResource
     {
         return match ($operation->getName()) {
-            'role_create' => $this->create($data),
-            'role_update' => $this->update($this->findRole($uriVariables), $data),
-            'role_delete' => $this->delete($this->findRole($uriVariables)),
+            'Identity.Role.Create' => $this->create($data),
+            'Identity.Role.Update' => $this->update($this->findRole($uriVariables), $data),
+            'Identity.Role.Delete' => $this->delete($this->findRole($uriVariables)),
             default => throw new LogicException('Операция роли не поддерживается.'),
         };
     }

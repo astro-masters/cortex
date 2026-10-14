@@ -10,6 +10,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Metadata\Put;
 use Cortex\Module\Project\Api\Dto\ContractRequest;
 use Cortex\Module\Project\Api\State\ContractProcessor;
@@ -18,9 +19,9 @@ use Cortex\Module\Project\Api\State\ContractProvider;
 #[ApiResource(shortName: 'Contract', operations: [
     new GetCollection(
         uriTemplate: '/contracts',
-        paginationEnabled: false,
         security: "is_granted('project.view')",
         provider: ContractProvider::class,
+        parameters: ['itemsPerPage' => new QueryParameter(description: 'Количество элементов на странице, от 1 до 100')],
     ),
     new Get(
         uriTemplate: '/contracts/{id}',

@@ -32,11 +32,11 @@ final readonly class UserProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): UserResource
     {
         $user = match ($operation->getName()) {
-            'user_create' => $this->create($data),
-            'user_update' => $this->update($this->findUser($uriVariables), $data),
-            'user_assign_roles' => $this->assignRoles($this->findUser($uriVariables), $data),
-            'user_block' => $this->block($this->findUser($uriVariables)),
-            'user_unblock' => $this->unblock($this->findUser($uriVariables)),
+            'Identity.User.Create' => $this->create($data),
+            'Identity.User.Update' => $this->update($this->findUser($uriVariables), $data),
+            'Identity.User.AssignRoles' => $this->assignRoles($this->findUser($uriVariables), $data),
+            'Identity.User.Block' => $this->block($this->findUser($uriVariables)),
+            'Identity.User.Unblock' => $this->unblock($this->findUser($uriVariables)),
             default => throw new \LogicException('Операция пользователя не поддерживается.'),
         };
 

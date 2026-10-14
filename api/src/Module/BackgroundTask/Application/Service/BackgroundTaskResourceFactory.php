@@ -9,7 +9,7 @@ use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTaskAttempt;
 use Cortex\Module\BackgroundTask\Infrastructure\Mercure\TaskRealtimePublisher;
 
-final readonly class BackgroundTaskResourceFactory
+readonly class BackgroundTaskResourceFactory
 {
     public function __construct(private TaskRealtimePublisher $realtime)
     {

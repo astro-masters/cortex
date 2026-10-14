@@ -23,6 +23,14 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
         return $this->findOneBy(['requestKey' => $key]);
     }
 
+    public function lockRequestKey(string $key): void
+    {
+        $this->getEntityManager()->getConnection()->executeQuery(
+            'SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))',
+            ['key' => $key],
+        );
+    }
+
     public function findByReversesDocument(InventoryDocument $document): ?InventoryDocument
     {
         return $this->findOneBy(['reversesDocument' => $document]);
@@ -40,9 +48,14 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
     /** @return list<InventoryDocument> */
     public function findPage(int $page, int $size): array
     {
-        return $this->createQueryBuilder('d')->orderBy('d.createdAt', 'DESC')->setFirstResult(($page - 1) * $size)->setMaxResults(
-            $size
-        )->getQuery()->getResult();
+        return $this->createQueryBuilder('d')
+            ->addSelect('warehouse')
+            ->innerJoin('d.warehouse', 'warehouse')
+            ->orderBy('d.createdAt', 'DESC')
+            ->setFirstResult(($page - 1) * $size)
+            ->setMaxResults($size)
+            ->getQuery()
+            ->getResult();
     }
 
     public function countAll(): int

@@ -6,7 +6,7 @@ namespace Cortex\Module\Identity\Application\Service;
 
 use InvalidArgumentException;
 
-final class PhoneNormalizer
+class PhoneNormalizer
 {
     public function normalize(string $phone): string
     {

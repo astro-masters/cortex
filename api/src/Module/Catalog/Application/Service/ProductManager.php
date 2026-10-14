@@ -19,7 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class ProductManager
+readonly class ProductManager
 {
     /** @param iterable<CatalogProductUsageCheckerInterface> $usageCheckers */
     public function __construct(

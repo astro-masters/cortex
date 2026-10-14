@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class InventoryDocumentManager
+readonly class InventoryDocumentManager
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -39,7 +39,7 @@ final readonly class InventoryDocumentManager
 
         return $this->entityManager->wrapInTransaction(function () use ($actor, $date, $number, $key, $file, $warehouse): InventoryDocument {
             if ($key !== null) {
-                $this->entityManager->getConnection()->executeQuery('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', ['key' => $key]);
+                $this->documents->lockRequestKey($key);
                 $existing = $this->documents->findByRequestKey($key);
                 if ($existing !== null) {
                     if ($existing->getWarehouse()->getId() !== $warehouse->getId()

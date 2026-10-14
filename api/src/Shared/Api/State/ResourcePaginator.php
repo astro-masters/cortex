@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cortex\Module\Catalog\Api\State;
+namespace Cortex\Shared\Api\State;
 
 use ApiPlatform\State\Pagination\PaginatorInterface;
 use IteratorAggregate;
 use Traversable;
 
 /**
- * @implements PaginatorInterface<object>
- * @implements IteratorAggregate<mixed, object>
+ * @template T of object
+ * @implements PaginatorInterface<T>
+ * @implements IteratorAggregate<mixed, T>
  */
-final readonly class CatalogPaginator implements PaginatorInterface, IteratorAggregate
+readonly class ResourcePaginator implements PaginatorInterface, IteratorAggregate
 {
-    /** @param list<object> $items */
+    /** @param list<T> $items */
     public function __construct(private array $items, private int $page, private int $size, private int $total)
     {
     }

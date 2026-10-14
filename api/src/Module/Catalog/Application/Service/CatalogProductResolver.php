@@ -15,7 +15,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
-final readonly class CatalogProductResolver implements CatalogProductResolutionInterface
+readonly class CatalogProductResolver implements CatalogProductResolutionInterface
 {
     public function __construct(
         private MeasurementUnitRepository $units,
@@ -60,7 +60,7 @@ final readonly class CatalogProductResolver implements CatalogProductResolutionI
                 'product_unit_conflict'
             );
         }
-        if ($sourceMetricRate !== null && is_numeric($sourceMetricRate) && is_numeric($product->getMetricRate())
+        if (is_numeric($sourceMetricRate) && is_numeric($product->getMetricRate())
             && bccomp($sourceMetricRate, $product->getMetricRate(), 6) !== 0) {
             return new CatalogProductResolution(
                 CatalogMatchStatus::Conflict,

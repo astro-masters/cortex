@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Api\FileStorage;
 
+use Cortex\Module\BackgroundTask\Domain\Entity\OutboxMessage;
 use Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface;
 use Cortex\Module\FileStorage\Application\Exception\FileStorageException;
+use Cortex\Module\FileStorage\Application\Message\DeleteStoredObject;
+use Cortex\Module\FileStorage\Application\MessageHandler\DeleteStoredObjectHandler;
 use Cortex\Module\FileStorage\Domain\Entity\StoredFile;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
 use LogicException;
@@ -58,6 +61,16 @@ final class FileStorageApiTest extends IdentityApiTestCase
 
             self::assertNoContent($this->delete('/files/'.$id, $this->csrfHeaders()));
             self::assertNotFound($this->get('/files/'.$id));
+
+            $outbox = $this->repo(OutboxMessage::class)->findOneBy(['messageClass' => DeleteStoredObject::class]);
+            self::assertInstanceOf(OutboxMessage::class, $outbox);
+            self::assertSame($storedFile->getObjectKey(), json_decode($outbox->getPayload(), true, flags: JSON_THROW_ON_ERROR)['objectKey']);
+            $pendingStream = $this->storage()->readStream($storedFile->getObjectKey());
+            fclose($pendingStream);
+
+            $handler = static::getContainer()->get(DeleteStoredObjectHandler::class);
+            self::assertInstanceOf(DeleteStoredObjectHandler::class, $handler);
+            $handler(new DeleteStoredObject($storedFile->getObjectKey()));
 
             try {
                 $this->storage()->readStream($storedFile->getObjectKey());

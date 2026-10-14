@@ -7,7 +7,7 @@ namespace Cortex\Module\Inventory\Application\Service;
 use Cortex\Module\Inventory\Api\Resource\WarehouseResource;
 use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 
-final readonly class WarehouseResourceFactory
+readonly class WarehouseResourceFactory
 {
     public function create(Warehouse $warehouse): WarehouseResource
     {

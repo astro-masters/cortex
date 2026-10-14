@@ -16,7 +16,7 @@ use Cortex\Module\Project\Infrastructure\Doctrine\CustomerRequisiteRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class CustomerManager
+readonly class CustomerManager
 {
     public function __construct(private CustomerRequisiteRepository $requisites, private EntityManagerInterface $entityManager)
     {

@@ -13,7 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class BackgroundTaskManager
+readonly class BackgroundTaskManager
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

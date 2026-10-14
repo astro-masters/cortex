@@ -6,19 +6,16 @@ namespace Cortex\Module\Estimate\Application\Service;
 
 use Cortex\Module\Catalog\Application\Contract\CatalogProductUsageCheckerInterface;
 use Cortex\Module\Catalog\Domain\Entity\Product;
-use Doctrine\ORM\EntityManagerInterface;
+use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimatePositionProductRepository;
 
-final readonly class EstimatePositionProductUsageChecker implements CatalogProductUsageCheckerInterface
+readonly class EstimatePositionProductUsageChecker implements CatalogProductUsageCheckerInterface
 {
-    public function __construct(private EntityManagerInterface $entityManager)
+    public function __construct(private EstimatePositionProductRepository $positions)
     {
     }
 
-    public function isUsed(Product $product): bool
+    public function isUsed(Product $entity): bool
     {
-        return (int)$this->entityManager->getConnection()->fetchOne(
-                'SELECT COUNT(*) FROM estimate_position_product WHERE product_id = :product',
-                ['product' => $product->getId()],
-            ) > 0;
+        return $this->positions->usesProduct($entity);
     }
 }

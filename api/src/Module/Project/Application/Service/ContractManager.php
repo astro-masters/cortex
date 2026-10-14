@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class ContractManager
+readonly class ContractManager
 {
     public function __construct(
         private UserRepository $users,

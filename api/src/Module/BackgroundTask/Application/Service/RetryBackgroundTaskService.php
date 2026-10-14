@@ -11,7 +11,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class RetryBackgroundTaskService
+readonly class RetryBackgroundTaskService
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

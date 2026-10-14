@@ -18,7 +18,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class InventoryDocumentLineManager
+readonly class InventoryDocumentLineManager
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

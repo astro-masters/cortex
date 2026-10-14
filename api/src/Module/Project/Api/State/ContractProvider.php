@@ -9,6 +9,8 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Project\Application\Service\ContractResourceFactory;
 use Cortex\Module\Project\Infrastructure\Doctrine\ContractRepository;
+use Cortex\Shared\Api\State\ResourcePaginator;
+use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<object> */
 final readonly class ContractProvider implements ProviderInterface
@@ -20,7 +22,16 @@ final readonly class ContractProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
     {
         if ($operation instanceof GetCollection) {
-            return array_map($this->resources->contract(...), $this->contracts->findAllActive());
+            $request = $context['request'] ?? null;
+            $page = $request instanceof Request ? max(1, $request->query->getInt('page', 1)) : 1;
+            $size = $request instanceof Request ? min(100, max(1, $request->query->getInt('itemsPerPage', 30))) : 30;
+
+            return new ResourcePaginator(
+                array_map($this->resources->contract(...), $this->contracts->findPage($page, $size)),
+                $page,
+                $size,
+                $this->contracts->countActive(),
+            );
         }
 
         $id = $uriVariables['id'] ?? null;

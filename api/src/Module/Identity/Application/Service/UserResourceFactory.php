@@ -7,7 +7,7 @@ namespace Cortex\Module\Identity\Application\Service;
 use Cortex\Module\Identity\Api\Resource\UserResource;
 use Cortex\Module\Identity\Domain\Entity\User;
 
-final class UserResourceFactory
+class UserResourceFactory
 {
     public function create(User $user): UserResource
     {

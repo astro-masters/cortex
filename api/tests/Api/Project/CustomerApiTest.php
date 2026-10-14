@@ -13,6 +13,20 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 
 final class CustomerApiTest extends IdentityApiTestCase
 {
+    public function testCustomerCollectionIsPaginated(): void
+    {
+        $first = $this->post('/customers', ['title' => 'Альфа'], $this->csrfHeaders())->toArray();
+        $second = $this->post('/customers', ['title' => 'Бета'], $this->csrfHeaders())->toArray();
+
+        $pageOne = $this->get('/customers?page=1&itemsPerPage=1');
+        $pageTwo = $this->get('/customers?page=2&itemsPerPage=1');
+
+        self::assertOk($pageOne);
+        self::assertOk($pageTwo);
+        self::assertSame([$first['id']], array_column($pageOne->toArray(), 'id'));
+        self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
+    }
+
     public function testCustomerAndRequisiteLifecycle(): void
     {
         $created = $this->post('/customers', ['title' => 'ООО Тест'], $this->csrfHeaders());

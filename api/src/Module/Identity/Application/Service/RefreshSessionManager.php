@@ -10,7 +10,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Infrastructure\Doctrine\RefreshSessionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
-final readonly class RefreshSessionManager
+readonly class RefreshSessionManager
 {
     public function __construct(
         private RefreshSessionRepository $sessions,
@@ -21,7 +21,13 @@ final readonly class RefreshSessionManager
     /** @return array{user: User, token: string}|null */
     public function rotate(string $token, ?string $userAgent, ?string $ipAddress): ?array
     {
-        $current = $this->sessions->findByToken($token);
+        return $this->entityManager->wrapInTransaction(fn(): ?array => $this->rotateLocked($token, $userAgent, $ipAddress));
+    }
+
+    /** @return array{user: User, token: string}|null */
+    private function rotateLocked(string $token, ?string $userAgent, ?string $ipAddress): ?array
+    {
+        $current = $this->sessions->findByTokenForUpdate($token);
         if ($current === null) {
             return null;
         }

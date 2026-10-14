@@ -23,8 +23,26 @@ final class ContractRepository extends ServiceEntityRepository
     }
 
     /** @return list<Contract> */
-    public function findAllActive(): array
+    public function findPage(int $page, int $size): array
     {
-        return $this->findBy(['deletedAt' => null], ['number' => 'ASC']);
+        return $this->createQueryBuilder('contract')
+            ->addSelect('customer')
+            ->innerJoin('contract.customer', 'customer')
+            ->where('contract.deletedAt IS NULL')
+            ->orderBy('contract.number', 'ASC')
+            ->addOrderBy('contract.id', 'ASC')
+            ->setFirstResult(($page - 1) * $size)
+            ->setMaxResults($size)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function countActive(): int
+    {
+        return (int)$this->createQueryBuilder('contract')
+            ->select('COUNT(contract.id)')
+            ->where('contract.deletedAt IS NULL')
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 }

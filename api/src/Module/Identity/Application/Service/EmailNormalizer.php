@@ -8,7 +8,7 @@ use Egulias\EmailValidator\EmailValidator;
 use Egulias\EmailValidator\Validation\NoRFCWarningsValidation;
 use InvalidArgumentException;
 
-final readonly class EmailNormalizer
+readonly class EmailNormalizer
 {
     public function __construct(private EmailValidator $validator)
     {

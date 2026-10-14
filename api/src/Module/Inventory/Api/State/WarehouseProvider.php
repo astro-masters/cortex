@@ -7,7 +7,7 @@ namespace Cortex\Module\Inventory\Api\State;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use Cortex\Module\Catalog\Api\State\CatalogPaginator;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Application\Service\WarehouseResourceFactory;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
@@ -26,7 +26,7 @@ final readonly class WarehouseProvider implements ProviderInterface
             $size = min(100, max(1, (int)($context['filters']['itemsPerPage'] ?? 30)));
             $items = array_map($this->resources->create(...), $this->warehouses->findPage($page, $size));
 
-            return new CatalogPaginator($items, $page, $size, $this->warehouses->countActive());
+            return new ResourcePaginator($items, $page, $size, $this->warehouses->countActive());
         }
         $id = $uriVariables['id'] ?? null;
         $warehouse = is_string($id) && CatalogId::isValid($id) ? $this->warehouses->findActive($id) : null;

@@ -15,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class BackgroundTaskLifecycle
+readonly class BackgroundTaskLifecycle
 {
     public function __construct(
         private BackgroundTaskAttemptRepository $attempts,

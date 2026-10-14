@@ -10,6 +10,7 @@ use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Catalog\Application\Service\CatalogResourceFactory;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitRepository;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<object> */
@@ -26,7 +27,7 @@ final readonly class MeasurementUnitProvider implements ProviderInterface
             $page = $request instanceof Request ? max(1, $request->query->getInt('page', 1)) : 1;
             $size = $request instanceof Request ? min(100, max(1, $request->query->getInt('itemsPerPage', 30))) : 30;
 
-            return new CatalogPaginator(
+            return new ResourcePaginator(
                 array_map($this->resources->unit(...), $this->units->findPage($page, $size)), $page, $size, $this->units->countActive()
             );
         }

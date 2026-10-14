@@ -8,7 +8,7 @@ use Cortex\Module\Identity\Api\Resource\RoleResource;
 use Cortex\Module\Identity\Domain\Entity\Permission;
 use Cortex\Module\Identity\Domain\Entity\Role;
 
-final class RoleResourceFactory
+class RoleResourceFactory
 {
     public function create(Role $role): RoleResource
     {

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Cortex\Module\FileStorage\Application\Service;
 
+use Cortex\Module\BackgroundTask\Application\Service\OutboxPublisher;
 use Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface;
 use Cortex\Module\FileStorage\Application\Contract\StoredFileReaderInterface;
 use Cortex\Module\FileStorage\Application\Exception\FileStorageException;
+use Cortex\Module\FileStorage\Application\Message\DeleteStoredObject;
 use Cortex\Module\FileStorage\Domain\Entity\StoredFile;
 use Cortex\Module\FileStorage\Infrastructure\Doctrine\StoredFileRepository;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -20,6 +22,7 @@ readonly class StoredFileService implements StoredFileReaderInterface
         private ObjectStorageInterface $storage,
         private StoredFileRepository $files,
         private EntityManagerInterface $entityManager,
+        private OutboxPublisher $outbox,
     ) {
     }
 
@@ -90,8 +93,8 @@ readonly class StoredFileService implements StoredFileReaderInterface
         try {
             $this->entityManager->wrapInTransaction(function () use ($file): void {
                 $this->entityManager->remove($file);
+                $this->outbox->enqueue(new DeleteStoredObject($file->getObjectKey()));
                 $this->entityManager->flush();
-                $this->storage->delete($file->getObjectKey());
             });
         } catch (ForeignKeyConstraintViolationException $exception) {
             throw new FileStorageException(

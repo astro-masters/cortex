@@ -17,6 +17,28 @@ final class ContractApiTest extends IdentityApiTestCase
 {
     private string $customerId;
 
+    public function testContractCollectionIsPaginated(): void
+    {
+        $first = $this->post('/contracts', [
+            'number' => 'А-001',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders())->toArray();
+        $second = $this->post('/contracts', [
+            'number' => 'Б-001',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders())->toArray();
+
+        $pageOne = $this->get('/contracts?page=1&itemsPerPage=1');
+        $pageTwo = $this->get('/contracts?page=2&itemsPerPage=1');
+
+        self::assertOk($pageOne);
+        self::assertOk($pageTwo);
+        self::assertSame([$first['id']], array_column($pageOne->toArray(), 'id'));
+        self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
+    }
+
     public function testContractLifecycleAndDefaultResponsible(): void
     {
         $actor = $this->createUser();

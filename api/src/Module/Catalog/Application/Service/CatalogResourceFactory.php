@@ -11,7 +11,7 @@ use Cortex\Module\Catalog\Domain\Entity\MeasurementUnit;
 use Cortex\Module\Catalog\Domain\Entity\MeasurementUnitAlias;
 use Cortex\Module\Catalog\Domain\Entity\Product;
 
-final readonly class CatalogResourceFactory
+readonly class CatalogResourceFactory
 {
     public function unit(MeasurementUnit $unit): MeasurementUnitResource
     {

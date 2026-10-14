@@ -7,7 +7,7 @@ namespace Cortex\Module\Inventory\Application\Service;
 use Cortex\Module\Inventory\Api\Resource\InventoryDocumentResource;
 use Cortex\Module\Inventory\Domain\Entity\InventoryDocument;
 
-final readonly class InventoryDocumentResourceFactory
+readonly class InventoryDocumentResourceFactory
 {
     public function create(InventoryDocument $document): InventoryDocumentResource
     {

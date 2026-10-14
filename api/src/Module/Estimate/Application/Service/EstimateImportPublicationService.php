@@ -86,8 +86,9 @@ readonly class EstimateImportPublicationService
         $estimate->assignTo($contract);
         $version = new EstimateVersion($estimate, $import, $this->versions->nextNumber($estimate));
         $this->entityManager->persist($version);
+        $rows = $this->rows->findForImport($import);
         $positions = [];
-        foreach ($this->rows->findForImport($import) as $row) {
+        foreach ($rows as $row) {
             $parentId = $row->getParent()?->getId();
             $position = new EstimatePosition($version, $parentId === null ? null : ($positions[$parentId] ?? null), $row);
             $positions[$row->getId()] = $position;
@@ -95,7 +96,6 @@ readonly class EstimateImportPublicationService
         }
         $this->entityManager->flush();
 
-        $rows = $this->rows->findForImport($import);
         $materialRows = array_values(array_filter($rows, static fn($row): bool => $row->getType() === EstimateImportRowType::Material));
         usort(
             $materialRows,

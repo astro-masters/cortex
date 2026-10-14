@@ -23,8 +23,24 @@ final class CustomerRepository extends ServiceEntityRepository
     }
 
     /** @return list<Customer> */
-    public function findAllActive(): array
+    public function findPage(int $page, int $size): array
     {
-        return $this->findBy(['deletedAt' => null], ['title' => 'ASC']);
+        return $this->createQueryBuilder('customer')
+            ->where('customer.deletedAt IS NULL')
+            ->orderBy('customer.title', 'ASC')
+            ->addOrderBy('customer.id', 'ASC')
+            ->setFirstResult(($page - 1) * $size)
+            ->setMaxResults($size)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function countActive(): int
+    {
+        return (int)$this->createQueryBuilder('customer')
+            ->select('COUNT(customer.id)')
+            ->where('customer.deletedAt IS NULL')
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 }

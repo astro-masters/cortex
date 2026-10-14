@@ -7,7 +7,7 @@ namespace Cortex\Module\Inventory\Api\State;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use Cortex\Module\Catalog\Api\State\CatalogPaginator;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Application\Service\InventoryDocumentResourceFactory;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\InventoryDocumentRepository;
@@ -25,7 +25,7 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
             $page = max(1, (int)($context['filters']['page'] ?? 1));
             $size = min(100, max(1, (int)($context['filters']['itemsPerPage'] ?? 30)));
 
-            return new CatalogPaginator(
+            return new ResourcePaginator(
                 array_map($this->resources->create(...), $this->documents->findPage($page, $size)),
                 $page,
                 $size,

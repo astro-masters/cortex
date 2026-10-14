@@ -9,7 +9,7 @@ use Cortex\Module\Project\Api\Resource\ContractResource;
 use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Module\Project\Domain\Entity\ContractDocument;
 
-final class ContractResourceFactory
+class ContractResourceFactory
 {
     public function contract(Contract $contract): ContractResource
     {

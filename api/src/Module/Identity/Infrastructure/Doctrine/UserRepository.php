@@ -51,7 +51,20 @@ final class UserRepository extends ServiceEntityRepository
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
-        return $qb->getQuery()->getResult();
+        /** @var list<User> $users */
+        $users = $qb->getQuery()->getResult();
+        if ($users !== []) {
+            $this->createQueryBuilder('u')
+                ->addSelect('role', 'permission')
+                ->leftJoin('u.roles', 'role')
+                ->leftJoin('role.permissions', 'permission')
+                ->andWhere('u IN (:users)')
+                ->setParameter('users', $users)
+                ->getQuery()
+                ->getResult();
+        }
+
+        return $users;
     }
 
     public function countSearch(?string $query): int

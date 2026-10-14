@@ -10,6 +10,7 @@ use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Catalog\Application\Service\CatalogResourceFactory;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\ProductRepository;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<object> */
@@ -31,7 +32,7 @@ final readonly class ProductProvider implements ProviderInterface
             $metricId = preg_match('/^[1-9][0-9]{0,18}$/', $metricId) ? $metricId : null;
             $items = array_map($this->resources->product(...), $this->products->findPage($page, $size, $title, $metricId));
 
-            return new CatalogPaginator($items, $page, $size, $this->products->countSearch($title, $metricId));
+            return new ResourcePaginator($items, $page, $size, $this->products->countSearch($title, $metricId));
         }
         $id = CatalogId::normalizeUriVariable($uriVariables['id'] ?? null);
         if ($id === null) {

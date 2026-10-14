@@ -10,6 +10,7 @@ use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Identity\Api\Resource\UserResource;
 use Cortex\Module\Identity\Application\Service\UserResourceFactory;
 use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<UserResource> */
@@ -32,7 +33,7 @@ final readonly class UserProvider implements ProviderInterface
             $itemsPerPage = min(200, max(1, $itemsPerPage));
             $query = $request instanceof Request ? trim((string)$request->query->get('query', '')) ? : null : null;
 
-            return new UserPaginator(
+            return new ResourcePaginator(
                 array_map($this->resources->create(...), $this->users->search($query, $page, $itemsPerPage)),
                 $page,
                 $itemsPerPage,

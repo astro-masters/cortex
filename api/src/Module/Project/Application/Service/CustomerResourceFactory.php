@@ -9,7 +9,7 @@ use Cortex\Module\Project\Api\Resource\CustomerResource;
 use Cortex\Module\Project\Domain\Entity\Customer;
 use Cortex\Module\Project\Domain\Entity\CustomerRequisite;
 
-final class CustomerResourceFactory
+class CustomerResourceFactory
 {
     public function customer(Customer $customer): CustomerResource
     {

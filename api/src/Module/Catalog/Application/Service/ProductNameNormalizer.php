@@ -6,7 +6,7 @@ namespace Cortex\Module\Catalog\Application\Service;
 
 use InvalidArgumentException;
 
-final class ProductNameNormalizer
+class ProductNameNormalizer
 {
     public function normalize(string $title): string
     {

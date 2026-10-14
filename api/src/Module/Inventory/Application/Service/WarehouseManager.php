@@ -13,7 +13,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class WarehouseManager
+readonly class WarehouseManager
 {
     public function __construct(private EntityManagerInterface $entityManager, private WarehouseProductRepository $warehouseProducts)
     {

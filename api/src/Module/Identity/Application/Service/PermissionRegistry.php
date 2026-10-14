@@ -12,7 +12,7 @@ use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 
-final readonly class PermissionRegistry
+readonly class PermissionRegistry
 {
     /** @var array<string, array{name: string, module: string}> */
     private const array DEFINITIONS = [

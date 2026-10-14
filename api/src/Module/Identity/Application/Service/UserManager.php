@@ -14,7 +14,7 @@ use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
-final readonly class UserManager
+readonly class UserManager
 {
     private const string ADMIN_ROLE = 'ROLE_ADMIN';
 

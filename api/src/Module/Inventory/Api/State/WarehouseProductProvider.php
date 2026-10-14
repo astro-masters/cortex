@@ -6,7 +6,7 @@ namespace Cortex\Module\Inventory\Api\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use Cortex\Module\Catalog\Api\State\CatalogPaginator;
+use Cortex\Shared\Api\State\ResourcePaginator;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Api\Resource\WarehouseProductResource;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
@@ -35,6 +35,6 @@ final readonly class WarehouseProductProvider implements ProviderInterface
             (string)$row['metric_id'], (string)$row['metric_title'], (string)$row['quantity'],
         ), $this->inventory->findWarehouseProducts($warehouse->getId(), $page, $size));
 
-        return new CatalogPaginator($items, $page, $size, $this->inventory->countWarehouseProducts($warehouse->getId()));
+        return new ResourcePaginator($items, $page, $size, $this->inventory->countWarehouseProducts($warehouse->getId()));
     }
 }

@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class MeasurementUnitManager
+readonly class MeasurementUnitManager
 {
     /** @param iterable<CatalogMeasurementUnitUsageCheckerInterface> $usageCheckers */
     public function __construct(

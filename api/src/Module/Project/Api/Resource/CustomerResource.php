@@ -10,13 +10,19 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Metadata\Put;
 use Cortex\Module\Project\Api\Dto\CustomerRequest;
 use Cortex\Module\Project\Api\State\CustomerProcessor;
 use Cortex\Module\Project\Api\State\CustomerProvider;
 
 #[ApiResource(shortName: 'Customer', operations: [
-    new GetCollection(uriTemplate: '/customers', paginationEnabled: false, security: "is_granted('project.view')", provider: CustomerProvider::class),
+    new GetCollection(
+        uriTemplate: '/customers',
+        security: "is_granted('project.view')",
+        provider: CustomerProvider::class,
+        parameters: ['itemsPerPage' => new QueryParameter(description: 'Количество элементов на странице, от 1 до 100')],
+    ),
     new Get(uriTemplate: '/customers/{id}', security: "is_granted('project.view')", provider: CustomerProvider::class),
     new Post(
         uriTemplate: '/customers',

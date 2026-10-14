@@ -8,14 +8,14 @@ use Cortex\Module\Catalog\Application\Contract\CatalogMeasurementUnitUsageChecke
 use Cortex\Module\Catalog\Domain\Entity\MeasurementUnit;
 use Cortex\Module\Work\Infrastructure\Doctrine\WorkItemRepository;
 
-final readonly class WorkMeasurementUnitUsageChecker implements CatalogMeasurementUnitUsageCheckerInterface
+readonly class WorkMeasurementUnitUsageChecker implements CatalogMeasurementUnitUsageCheckerInterface
 {
     public function __construct(private WorkItemRepository $works)
     {
     }
 
-    public function isUsed(MeasurementUnit $unit): bool
+    public function isUsed(MeasurementUnit $entity): bool
     {
-        return $this->works->isUsedByMetric($unit);
+        return $this->works->isUsedByMetric($entity);
     }
 }
