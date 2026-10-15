@@ -133,7 +133,12 @@ readonly class EstimateImportParser
                     } elseif ($sourceMetricRate !== null) {
                         $metricRate = bcadd($sourceMetricRate, '0', 6);
                     }
-                    $catalogResolution = $this->catalog->resolve($name, $this->nullableText($sheet, 'D'.$row), $metricRate);
+                    $catalogResolution = $this->catalog->resolve(
+                        $name,
+                        $this->nullableText($sheet, 'D'.$row),
+                        $metricRate,
+                        $import->getRequestedBy(),
+                    );
                     if ($catalogResolution->status->value === 'unit_unknown') {
                         $this->issue($import, $row, 'D', EstimateImportIssueSeverity::Error, 'catalog_unit_unknown');
                         ++$errors;
@@ -149,7 +154,7 @@ readonly class EstimateImportParser
                         ++$errors;
                     }
                 } elseif ($type === EstimateImportRowType::Work) {
-                    $resolvedMetricId = $this->catalog->resolveMetricId($this->nullableText($sheet, 'D'.$row));
+                    $resolvedMetricId = $this->catalog->resolveMetricId($this->nullableText($sheet, 'D'.$row), $import->getRequestedBy());
                     if ($resolvedMetricId === null) {
                         $this->issue($import, $row, 'D', EstimateImportIssueSeverity::Error, 'catalog_unit_unknown');
                         ++$errors;

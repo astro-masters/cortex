@@ -1,4 +1,4 @@
-import { useToast } from '@nuxt/ui/composables/useToast'
+import { useToast, type Toast } from '@nuxt/ui/composables/useToast'
 import type { ToastProps } from '@nuxt/ui'
 import { isAppApiError } from "@/shared/api";
 
@@ -6,11 +6,15 @@ type ToastColor = NonNullable<ToastProps['color']>
 
 type ToastUi = Partial<Record<'root' | 'title' | 'description' | 'icon' | 'wrapper' | 'actions' | 'progress' | 'close', string>>
 
-interface StyledToastOptions {
+export interface StyledToastOptions {
     title?: string
     description?: string
     color?: ToastColor
     icon?: string
+    duration?: number
+    close?: Toast['close']
+    class?: Toast['class']
+    progress?: Toast['progress']
     ui?: ToastProps['ui']
 }
 
@@ -61,17 +65,29 @@ const toastUiByColor: Partial<Record<ToastColor, ToastUi>> = {
 export const useStyledToast = () => {
     const toast = useToast()
 
-    const add = (options: StyledToastOptions): void => {
+    const styledOptions = (options: StyledToastOptions): ToastProps => {
         const color = options.color ?? 'primary'
         const colorUi = toastUiByColor[color as ToastColor] ?? {}
 
-        toast.add({
+        return {
             ...options,
             ui: {
                 ...colorUi,
                 ...options.ui,
             },
-        } as ToastProps)
+        } as ToastProps
+    }
+
+    const add = (options: StyledToastOptions): Toast['id'] => {
+        return toast.add(styledOptions(options)).id
+    }
+
+    const update = (id: Toast['id'], options: StyledToastOptions): void => {
+        toast.update(id, styledOptions(options))
+    }
+
+    const remove = (id: Toast['id']): void => {
+        toast.remove(id)
     }
 
     const apiError = (e: unknown): void => {
@@ -87,5 +103,5 @@ export const useStyledToast = () => {
         });
     }
 
-    return { add, apiError }
+    return { add, update, remove, apiError }
 }

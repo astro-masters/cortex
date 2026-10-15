@@ -12,4 +12,3 @@ mercure:
                     sub: 'cortex-api'
                     client_id: 'cortex-api'
             protocol_version: '1.0'
-            cookie_name: 'mercureAuthorization'

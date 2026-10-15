@@ -284,7 +284,7 @@ services:
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
       MERCURE_TRUSTED_ISSUERS: ${MERCURE_ISSUER}
       MERCURE_EXTRA_DIRECTIVES: |
-        cors_origins https://${TRAEFIK_FRONT_HOST}
+        cors_origins https://${TRAEFIK_FRONT_HOST} https://${TRAEFIK_FRONT_HOST}:3000
         resource_identifier ${MERCURE_PUBLIC_URL}
     volumes:
       - cortex_mercure_data:/data

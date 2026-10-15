@@ -12,6 +12,7 @@ use Cortex\Module\Estimate\Api\State\EstimateImportRowProvider;
 #[ApiResource(operations: [
     new GetCollection(
         uriTemplate: '/estimate-imports/{importId}/rows',
+        uriVariables: ['importId'],
         requirements: ['importId' => '[0-9a-fA-F-]{36}'],
         paginationEnabled: false,
         security: "is_granted('estimate.view')",

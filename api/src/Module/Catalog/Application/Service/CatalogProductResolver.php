@@ -7,6 +7,8 @@ namespace Cortex\Module\Catalog\Application\Service;
 use Cortex\Module\Catalog\Api\Dto\ProductUpdateRequest;
 use Cortex\Module\Catalog\Application\Contract\CatalogProductResolutionInterface;
 use Cortex\Module\Catalog\Application\Dto\CatalogProductResolution;
+use Cortex\Module\Catalog\Domain\Entity\MeasurementUnit;
+use Cortex\Module\Catalog\Domain\Entity\MeasurementUnitAlias;
 use Cortex\Module\Catalog\Domain\Enum\CatalogMatchStatus;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitAliasRepository;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitRepository;
@@ -27,13 +29,16 @@ readonly class CatalogProductResolver implements CatalogProductResolutionInterfa
     ) {
     }
 
-    public function resolve(string $title, ?string $unitTitle, ?string $sourceMetricRate): CatalogProductResolution
+    public function resolve(string $title, ?string $unitTitle, ?string $sourceMetricRate, ?User $actor = null): CatalogProductResolution
     {
         $normalizedUnit = $unitTitle === null ? null : $this->normalizer->normalize($unitTitle);
         $unit = $normalizedUnit === null || $normalizedUnit === ''
             ? null
             : ($this->units->findActiveByNormalizedTitle($normalizedUnit)
                 ?? $this->aliases->findByNormalizedAlias($normalizedUnit)?->getUnit());
+        if ($unit === null && $actor !== null) {
+            $unit = $this->createUnitFromImport($unitTitle, $normalizedUnit, $actor);
+        }
         if ($unit === null || $unit->getDeletedAt() !== null) {
             return new CatalogProductResolution(CatalogMatchStatus::UnitUnknown, null, null, null, 'unit_unknown');
         }
@@ -74,7 +79,7 @@ readonly class CatalogProductResolver implements CatalogProductResolutionInterfa
         return new CatalogProductResolution(CatalogMatchStatus::Matched, $unit->getId(), (string)$product->getId(), $product->getMetricRate(), null);
     }
 
-    public function resolveMetricId(?string $unitTitle): ?string
+    public function resolveMetricId(?string $unitTitle, ?User $actor = null): ?string
     {
         $normalizedUnit = $unitTitle === null ? '' : $this->normalizer->normalize($unitTitle);
         if ($normalizedUnit === '') {
@@ -82,8 +87,38 @@ readonly class CatalogProductResolver implements CatalogProductResolutionInterfa
         }
         $unit = $this->units->findActiveByNormalizedTitle($normalizedUnit)
             ?? $this->aliases->findByNormalizedAlias($normalizedUnit)?->getUnit();
+        if ($unit === null && $actor !== null) {
+            $unit = $this->createUnitFromImport($unitTitle, $normalizedUnit, $actor);
+        }
 
         return $unit !== null && $unit->getDeletedAt() === null ? $unit->getId() : null;
+    }
+
+    private function createUnitFromImport(?string $title, ?string $normalized, User $actor): ?MeasurementUnit
+    {
+        if ($title === null || $normalized === null || $normalized === '' || mb_strlen($normalized) > 100) {
+            return null;
+        }
+        $alias = $this->aliases->findByNormalizedAlias($normalized);
+        if ($alias !== null) {
+            return $alias->getUnit()->getDeletedAt() === null ? $alias->getUnit() : null;
+        }
+        $title = trim($title);
+        if ($title === '' || mb_strlen($title) > 100) {
+            return null;
+        }
+        $code = 'import_'.substr(hash('sha256', $normalized), 0, 57);
+        $unit = $this->units->findByCode($code);
+        if ($unit !== null) {
+            return $unit->getDeletedAt() === null && $this->normalizer->normalize($unit->getTitle()) === $normalized ? $unit : null;
+        }
+
+        $unit = new MeasurementUnit($code, $title, $actor);
+        $this->entityManager->persist($unit);
+        $this->entityManager->persist(new MeasurementUnitAlias($unit, $normalized));
+        $this->entityManager->flush();
+
+        return $unit;
     }
 
     public function updateMetricRate(string $productId, string $metricId, string $expectedRate, string $targetRate, User $actor): bool

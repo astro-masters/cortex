@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 	import { computed, ref, watch } from 'vue'
-	import { useApiClient } from '../../../shared/api/vue'
+	import { useStyledToast } from '@/app/composable/useStyledToast'
+	import { useApiClient } from '@/shared/api'
 	import StoredFileUpload from '../../../shared/ui/StoredFileUpload.vue'
 	import { type ContractResource, type FileResource, loadContracts } from '../../projects/api'
 	import { useEstimateImport } from '../model/useEstimateImport'
@@ -11,15 +12,40 @@
 	const emit = defineEmits<{ 'update:open': [value: boolean]; published: [] }>()
 	const client = useApiClient()
 	const flow = useEstimateImport()
+	const toast = useStyledToast()
 	const contracts = ref<ContractResource[]>([])
 	const selectedContractId = ref(props.contractId ?? '')
 	const contractLoadError = ref('')
-	const selectedFile = ref<FileResource | null>(null)
+	const selectedFile = ref<FileResource | null>()
 	const uploadError = ref('')
 	const fileUploading = ref(false)
+	const contractOptions = computed(() => contracts.value.map(contract => ({
+		label: `${contract.number} · ${contract.customerTitle}`,
+		value: contract.id,
+	})))
 	const selectedContract = computed(() => contracts.value.find(item => item.id === selectedContractId.value))
 	const canStart = computed(() => Boolean(selectedFile.value?.id && selectedContractId.value && !flow.isLoading))
 	const isPublished = computed(() => flow.activeImport?.state === 'published')
+	let importToastId: string | number | null = null
+	let importToastPhase = ''
+
+	watch(() => [
+		flow.activeImport?.state,
+		flow.activeImport?.rowsCount,
+		flow.activeImport?.errorsCount,
+		flow.activeImport?.warningsCount,
+		flow.task?.state,
+		flow.task?.stage,
+		flow.task?.current,
+		flow.task?.total,
+		flow.currentMessage,
+		flow.isConnected,
+		flow.isReconnecting,
+		flow.isLoading,
+		flow.isConfirming,
+		flow.localStage,
+		flow.error,
+	], showImportToast, { immediate: true })
 
 	watch(() => props.contractId, async value => {
 		if (value) {
@@ -40,16 +66,25 @@
 		}
 	})
 
-	watch(selectedContractId, async value => {
-		if (!value) return
-		const existing = contracts.value.find(item => item.id === value)
-		if (existing) await flow.restore(existing.id)
+	watch(selectedContractId, value => {
+		if (!value || props.contractId) return
+		flow.prepareContract(value)
 	})
 
 	async function beginImport(): Promise<void> {
 		if (!selectedFile.value || !selectedContractId.value) return
 		const currentContract = selectedContract.value
+		showImportToastState('processing', {
+			title: 'Разбор сметы',
+			description: 'Создаём задачу обработки…',
+			color: 'info',
+			icon: 'i-lucide-loader-circle',
+			duration: 0,
+			close: false,
+			progress: false,
+		})
 		await flow.startFromStoredFile(selectedFile.value.id, selectedContractId.value, currentContract?.number ?? props.contractNumber ?? '')
+		showImportToast()
 	}
 
 	function onUpload(file: FileResource): void {
@@ -65,6 +100,96 @@
 		emit('published')
 		close()
 	}
+
+	function showImportToast(): void {
+		const importState = flow.activeImport?.state
+		const taskState = flow.task?.state
+		const isProcessing = flow.localStage === 'uploading'
+			|| flow.localStage === 'loading_preview'
+			|| flow.isConfirming
+			|| flow.localStage === 'queued' && flow.isLoading
+			|| taskState === 'queued'
+			|| taskState === 'running'
+			|| importState === 'queued'
+			|| importState === 'publishing'
+		if (isProcessing) {
+			const isPublishing = importState === 'publishing' || flow.task?.stage === 'publishing'
+			const progress = typeof flow.task?.current === 'number' && typeof flow.task.total === 'number'
+				? `${flow.task.current} из ${flow.task.total} строк`
+				: ''
+			const connection = flow.isReconnecting
+				? 'Восстанавливаем связь с обработкой сметы.'
+				: (flow.task && !flow.isConnected ? 'Связь временно недоступна. Повторяем подключение.' : '')
+			showImportToastState('processing', {
+				title: isPublishing ? 'Публикация версии сметы' : 'Разбор сметы',
+				description: [connection, flow.error, flow.currentMessage, progress].filter(Boolean).join(' · ') || 'Подготавливаем обработку файла…',
+				color: 'info',
+				icon: 'i-lucide-loader-circle',
+				duration: 0,
+				close: false,
+				progress: false,
+			})
+			return
+		}
+
+		if (importState === 'failed' || taskState === 'failed') {
+			showImportToastState('failed', {
+				title: 'Не удалось обработать смету',
+				description: flow.error || flow.currentMessage || 'Проверьте состояние импорта и повторите обработку.',
+				color: 'error',
+				icon: 'i-lucide-circle-x',
+				duration: 7000,
+			})
+			return
+		}
+
+		if (flow.error) {
+			showImportToastState('error', {
+				title: 'Ошибка импорта сметы',
+				description: flow.error,
+				color: 'error',
+				icon: 'i-lucide-circle-x',
+				duration: 7000,
+			})
+			return
+		}
+
+		if (importState === 'published') {
+			showImportToastState('published', {
+				title: 'Версия сметы опубликована',
+				description: `${flow.activeImport?.rowsCount ?? 0} строк добавлено в договор.`,
+				color: 'success',
+				icon: 'i-lucide-circle-check',
+				duration: 7000,
+			})
+			return
+		}
+
+		if (importState === 'preview_ready' || taskState === 'waiting_user') {
+			showImportToastState('preview_ready', {
+				title: 'Разбор сметы завершён',
+				description: `${flow.activeImport?.rowsCount ?? 0} строк · ${flow.activeImport?.errorsCount ?? 0} ошибок · ${flow.activeImport?.warningsCount ?? 0} предупреждений. Предпросмотр готов.`,
+				color: 'success',
+				icon: 'i-lucide-list-checks',
+				duration: 7000,
+			})
+			return
+		}
+
+		if (importToastId !== null) toast.remove(importToastId)
+		importToastId = null
+		importToastPhase = ''
+	}
+
+	function showImportToastState(phase: string, options: Parameters<typeof toast.add>[0]): void {
+		if (importToastPhase === phase) {
+			if (options.duration === 0 && importToastId !== null) toast.update(importToastId, options)
+			return
+		}
+		if (importToastId !== null) toast.remove(importToastId)
+		importToastPhase = phase
+		importToastId = toast.add(options)
+	}
 </script>
 
 <template>
@@ -73,7 +198,7 @@
 		:open="open"
 		:title="'Импорт сметы'"
 		:ui="{ overlay: 'z-40', content: 'z-50 estimate-import-drawer' }"
-		direction="right"
+		direction="bottom"
 		@update:open="emit('update:open', $event)"
 	>
 		<template #content>
@@ -87,25 +212,23 @@
 				</header>
 
 				<div class="estimate-import__body">
-					<label v-if="!contractId" class="estimate-import__contract">
-						<span>Договор</span>
-						<select v-model="selectedContractId">
-							<option value="">Выберите договор</option>
-							<option v-for="contract in contracts" :key="contract.id" :value="contract.id">{{ contract.number }} · {{
-									contract.customerTitle
-								}}
-							</option>
-						</select>
-					</label>
+					<UFormField v-if="!contractId" label="Договор" class="estimate-import__contract">
+						<USelect
+							v-model="selectedContractId"
+							:items="contractOptions"
+							class="w-full"
+							label-key="label"
+							placeholder="Выберите договор"
+							:ui="{ content: 'z-[60]' }"
+							value-key="value"
+						/>
+					</UFormField>
 					<p v-if="contractLoadError" class="estimate-import__error" role="alert">{{ contractLoadError }}</p>
 
 					<template v-if="flow.activeImport">
 						<EstimateImportProgress
-							:connected="flow.isConnected"
 							:import-resource="flow.activeImport"
 							:loading="flow.isLoading"
-							:message="flow.currentMessage"
-							:reconnecting="flow.isReconnecting"
 							:stage="flow.localStage"
 							:task="flow.task"
 						/>
@@ -117,7 +240,6 @@
 							:rows="flow.rows"
 							@resolve-rate="flow.resolveRate"
 						/>
-						<div v-if="flow.error" class="estimate-import__error" role="alert">{{ flow.error }}</div>
 						<div class="estimate-import__actions">
 							<UButton v-if="flow.canConfirm" :disabled="flow.isConfirming" :loading="flow.isConfirming" @click="flow.confirm">Опубликовать новую
 								версию
@@ -142,8 +264,6 @@
 							@uploading="value => { fileUploading = value; flow.setUploading(value) }"
 						/>
 						<p v-if="uploadError" class="estimate-import__error" role="alert">{{ uploadError }}</p>
-						<p v-if="flow.error" class="estimate-import__error" role="alert">{{ flow.error }}</p>
-						<p v-if="selectedFile" class="estimate-import__name">{{ selectedFile.originalName }}</p>
 						<UButton :disabled="!canStart || fileUploading" :loading="flow.isLoading" @click="beginImport">Начать разбор</UButton>
 					</template>
 				</div>
@@ -154,9 +274,12 @@
 
 <style lang="scss">
 	.estimate-import-drawer {
-		width: min(720px, 100vw) !important;
+		width: 100vw !important;
 		max-width: 100vw !important;
+		height: 95dvh !important;
+		max-height: 100dvh !important;
 	}
+
 </style>
 <style lang="scss" scoped>
 	.estimate-import {
@@ -165,6 +288,7 @@
 		height: 100%;
 		background: var(--cx-surface);
 		color: var(--cx-text);
+		width: 100%;
 	}
 
 	.estimate-import__header {

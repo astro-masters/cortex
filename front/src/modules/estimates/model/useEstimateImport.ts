@@ -58,6 +58,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     let connectionTaskId = ''
     let subscriptionRenewing = false
     let subscriptionRenewTimer: ReturnType<typeof setTimeout> | undefined
+    let reconnectAttempt = 0
     let previewRefresh: Promise<void> | null = null
 
     function storageKey(contractId = activeContractId.value): string {
@@ -111,6 +112,11 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
         }
     }
 
+    function prepareContract(contractId: string): void {
+        clearState()
+        activeContractId.value = contractId
+    }
+
     async function startFromStoredFile(storedFileId: string, contractId: string, contractNumber: string): Promise<void> {
         if (activeImport.value && !isTerminal.value) {
             error.value = 'Для этого договора уже выполняется импорт. Откройте его состояние или дождитесь завершения.'
@@ -145,11 +151,12 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
 
     async function connect(id: string): Promise<void> {
         if (typeof window === 'undefined' || connectionTaskId === id && source) return
+        if (connectionTaskId !== id) reconnectAttempt = 0
         closeSource()
         connectionTaskId = id
         const subscription = await createTaskSubscription(client, id)
         const url = new URL(subscription.hub)
-        url.searchParams.append('topic', subscription.topic)
+        url.searchParams.append('match', subscription.topic)
         const eventSource = new EventSource(url, { withCredentials: true })
         source = eventSource
         eventSource.addEventListener('background-task.updated', event => {
@@ -161,15 +168,28 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
             isConnected.value = true
             isReconnecting.value = false
             subscriptionRenewing = false
+            reconnectAttempt = 0
             if (subscriptionRenewTimer) clearTimeout(subscriptionRenewTimer)
-            void refreshSnapshots()
+            subscriptionRenewTimer = undefined
+            void refreshSnapshots().catch(cause => {
+                error.value = messageOf(cause, 'Не удалось обновить состояние импорта.')
+            })
         }
         eventSource.onerror = () => {
+            if (source !== eventSource || connectionTaskId !== id) return
             isConnected.value = false
             isReconnecting.value = true
             if (!subscriptionRenewing) {
                 subscriptionRenewing = true
-                subscriptionRenewTimer = setTimeout(() => { void renewSubscription(id) }, 4000)
+                eventSource.close()
+                source = null
+                const delay = Math.min(5000 * 2 ** reconnectAttempt, 60_000)
+                reconnectAttempt = Math.min(reconnectAttempt + 1, 4)
+                subscriptionRenewTimer = setTimeout(() => {
+                    subscriptionRenewTimer = undefined
+                    subscriptionRenewing = false
+                    void renewSubscription(id)
+                }, delay)
             }
         }
     }
@@ -177,12 +197,20 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     async function renewSubscription(id: string): Promise<void> {
         if (connectionTaskId !== id || isTerminal.value) return
         try {
-            closeSource()
             await connect(id)
-            await refreshSnapshots()
         } catch {
             isReconnecting.value = true
             subscriptionRenewing = false
+            if (connectionTaskId === id && !isTerminal.value && !subscriptionRenewTimer) {
+                subscriptionRenewing = true
+                const delay = Math.min(5000 * 2 ** reconnectAttempt, 60_000)
+                reconnectAttempt = Math.min(reconnectAttempt + 1, 4)
+                subscriptionRenewTimer = setTimeout(() => {
+                    subscriptionRenewTimer = undefined
+                    subscriptionRenewing = false
+                    void renewSubscription(id)
+                }, delay)
+            }
         }
     }
 
@@ -297,8 +325,12 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     }
 
     function reset(): void {
-        closeSource()
         if (typeof sessionStorage !== 'undefined' && activeContractId.value) sessionStorage.removeItem(storageKey())
+        clearState()
+    }
+
+    function clearState(): void {
+        closeSource()
         activeImport.value = null
         task.value = null
         rows.value = []
@@ -312,6 +344,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
         source?.close()
         source = null
         isConnected.value = false
+        subscriptionRenewing = false
         if (subscriptionRenewTimer) clearTimeout(subscriptionRenewTimer)
         subscriptionRenewTimer = undefined
     }
@@ -319,7 +352,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     return {
         activeContractId, activeImport, task, rows, issues, localStage, isLoading, isConfirming,
         isConnected, isReconnecting, error, fileId, importId, taskId, canConfirm, isTerminal, currentMessage,
-        restore, startFromStoredFile, setUploading, confirm, resolveRate, retry, reset, refreshSnapshots,
+        restore, prepareContract, startFromStoredFile, setUploading, confirm, resolveRate, retry, reset, refreshSnapshots,
     }
 })
 

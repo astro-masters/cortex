@@ -6,9 +6,6 @@
 		stage: 'idle' | 'uploading' | 'queued' | 'loading_preview'
 		importResource: EstimateImportResource | null
 		task: BackgroundTaskSnapshot | BackgroundTaskEvent | null
-		message: string
-		connected: boolean
-		reconnecting: boolean
 		loading: boolean
 	}>()
 
@@ -43,7 +40,7 @@
 			{
 				value: 1,
 				title: 'Разбор XLSX',
-				description: props.task?.stage === 'parsing' ? props.message : 'Ожидает фоновой обработки.',
+				description: props.task?.stage === 'parsing' ? 'Разбираем файл и проверяем строки.' : 'Ожидает фоновой обработки.',
 				icon: props.task?.stage === 'parsing' && processing.value ? 'i-lucide-loader-circle' : (preview ? 'i-lucide-circle-check' : 'i-lucide-file-spreadsheet'),
 			},
 			{
@@ -55,7 +52,7 @@
 			{
 				value: 3,
 				title: 'Публикация версии',
-				description: publicationActive ? props.message : (published ? 'Новая версия опубликована.' : 'Начнётся после подтверждения.'),
+				description: publicationActive ? 'Применяем результат к новой версии договора.' : (published ? 'Новая версия опубликована.' : 'Начнётся после подтверждения.'),
 				icon: publicationActive && processing.value ? 'i-lucide-loader-circle' : (published ? 'i-lucide-circle-check' : 'i-lucide-cloud-upload'),
 			},
 		]
@@ -64,14 +61,6 @@
 
 <template>
 	<section aria-label="Состояние импорта сметы" class="estimate-progress">
-		<div aria-live="polite" class="estimate-progress__status">
-			<UIcon v-if="processing" aria-hidden="true" class="estimate-progress__spinner" name="i-lucide-loader-circle" />
-			<strong>{{ message || (stage === 'uploading' ? 'Загружаем файл сметы…' : 'Смета загружена. Ожидаем начала обработки…') }}</strong>
-		</div>
-		<p v-if="reconnecting" class="estimate-progress__reconnecting">Восстанавливаем связь с обработкой сметы…</p>
-		<p v-else-if="task && !connected && task.state !== 'succeeded' && task.state !== 'failed'" class="estimate-progress__reconnecting">
-			Связь с обработкой сметы временно недоступна.
-		</p>
 		<div v-if="progress" class="estimate-progress__meter">
 			<div class="estimate-progress__meter-label"><span>{{ progress.current }} из {{ progress.total }} строк</span><strong>{{
 					progress.percent
@@ -95,27 +84,6 @@
 		border: 1px solid var(--cx-border);
 		border-radius: var(--cx-radius-lg);
 		background: var(--cx-surface-raised);
-
-		&__status {
-			display: flex;
-			align-items: center;
-			gap: 9px;
-			color: var(--cx-text);
-			font-size: 14px;
-			line-height: 1.45;
-		}
-
-		&__spinner {
-			flex: 0 0 auto;
-			color: var(--cx-green-ink);
-			animation: spin 1s linear infinite;
-		}
-
-		&__reconnecting {
-			margin: -8px 0 0;
-			color: var(--cx-text-2);
-			font-size: 12px;
-		}
 
 		&__meter {
 			display: grid;
@@ -148,9 +116,4 @@
 		}
 	}
 
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
 </style>

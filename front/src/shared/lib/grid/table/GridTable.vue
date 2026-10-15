@@ -1,0 +1,223 @@
+<script setup lang="ts" generic="TData extends object">
+	import { computed, h, nextTick, onBeforeUnmount, onMounted, resolveComponent, useTemplateRef, watch } from 'vue'
+	import type { HeaderContext, Row, Table } from '@tanstack/vue-table'
+	import type { TableColumn } from '@nuxt/ui'
+	import { useColumnReorder } from './composable/useColumnReorder'
+	import { useGridTableStorage } from './composable/useGridTableStorage'
+	import type { GridTableColumn } from './types'
+
+	const props = withDefaults(defineProps<{
+		name: string
+		data: TData[]
+		columns: GridTableColumn<TData>[]
+		loading?: boolean
+		empty?: string
+		isDraggableColumn?: boolean
+		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
+		withSelection?: boolean
+	}>(), {
+		loading: false,
+		empty: 'Данные не найдены.',
+		isDraggableColumn: true,
+		withSelection: true,
+	})
+
+	defineSlots<Record<string, (scope: any) => any>>()
+
+	type TableInstance = { tableApi?: Table<TData>; tableRef?: HTMLTableElement }
+	const table = useTemplateRef<TableInstance>('table')
+	const storage = useGridTableStorage(props.name)
+	const columnOrder = storage.columnOrder
+	const sorting = storage.sorting
+	const columnVisibility = storage.columnVisibility
+	const columnReorder = useColumnReorder()
+	const tableApi = computed(() => table.value?.tableApi)
+	let isRestored = false
+
+	const resolvedColumns = computed(() => {
+		const dataColumns = props.columns.map((column) => {
+			const { isSortable, isDraggable, label, ...definition } = column
+			const canSort = isSortable !== false
+			const canDrag = props.isDraggableColumn && isDraggable !== false
+
+			if (typeof column.header === 'function') return { ...definition, enableSorting: canSort } as TableColumn<TData>
+			if (!canSort && !canDrag) return { ...definition, header: label, enableSorting: false } as TableColumn<TData>
+
+			const title = label
+			return {
+				...definition,
+				enableSorting: canSort,
+				header: ({ column: tableColumn }: HeaderContext<TData, unknown>) => h(resolveComponent('UButton'), {
+					label: title,
+					color: 'neutral',
+					variant: 'ghost',
+					class: '-mx-2.5',
+					icon: canSort
+						? tableColumn.getIsSorted() === 'asc'
+							? 'i-lucide-arrow-up-narrow-wide'
+							: tableColumn.getIsSorted() === 'desc'
+								? 'i-lucide-arrow-down-wide-narrow'
+								: 'i-lucide-arrow-up-down'
+						: undefined,
+					trailingIcon: canDrag ? 'i-lucide-grip-vertical' : undefined,
+					'onClick': canSort ? () => tableColumn.toggleSorting(tableColumn.getIsSorted() === 'asc') : undefined,
+					'aria-label': canSort ? `Сортировать по столбцу ${title}` : undefined,
+				}),
+			} as TableColumn<TData>
+		})
+
+		const selectionColumn: TableColumn<TData> = {
+			id: 'select',
+			enableHiding: false,
+			enableSorting: false,
+			header: ({ table: currentTable }) => h(resolveComponent('UCheckbox'), {
+				modelValue: currentTable.getIsSomePageRowsSelected() ? 'indeterminate' : currentTable.getIsAllPageRowsSelected(),
+				'onUpdate:modelValue': (value: boolean | 'indeterminate') => currentTable.toggleAllPageRowsSelected(!!value),
+				'aria-label': 'Выбрать все строки',
+			}),
+			cell: ({ row }) => h(resolveComponent('UCheckbox'), {
+				modelValue: row.getIsSelected(),
+				'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
+				'aria-label': 'Выбрать строку',
+			}),
+		}
+
+		const actionsColumn: TableColumn<TData> = {
+			id: 'actions',
+			enableHiding: false,
+			enableSorting: false,
+			header: ({ table: currentTable }) => h(resolveComponent('UDropdownMenu'), {
+				content: { align: 'start' },
+				arrow: true,
+				items: props.columns.flatMap((column) => {
+					const id = columnId(column)
+					const tableColumn = id ? currentTable.getColumn(id) : undefined
+					if (!id || !tableColumn?.getCanHide()) return []
+					return [{
+						label: column.label,
+						value: id,
+						type: 'checkbox',
+						checked: tableColumn.getIsVisible(),
+						onSelect: (event: Event) => event.preventDefault(),
+						onUpdateChecked: (visible: boolean) => tableColumn.toggleVisibility(visible),
+					}]
+				}),
+				ui: { item: 'cursor-pointer' },
+				'aria-label': 'Настроить видимость столбцов',
+			}, () => h(resolveComponent('UButton'), {
+				icon: 'i-lucide-settings',
+				color: 'neutral',
+				variant: 'ghost',
+				'aria-label': 'Настроить столбцы',
+			})),
+			cell: ({ row }) => h(resolveComponent('UDropdownMenu'), {
+				content: { align: 'start' },
+				arrow: true,
+				items: props.rowActions?.(row) ?? [],
+				ui: { item: 'cursor-pointer' },
+				'aria-label': 'Действия со строкой',
+			}, () => h(resolveComponent('UButton'), {
+				icon: 'i-lucide-ellipsis-vertical',
+				color: 'neutral',
+				variant: 'ghost',
+				'aria-label': 'Открыть действия со строкой',
+			})),
+		}
+
+		return [...(props.withSelection ? [selectionColumn] : []), actionsColumn, ...dataColumns]
+	})
+
+	async function initSortableHeaders(): Promise<void> {
+		columnReorder.destroy()
+		await nextTick()
+
+		const api = tableApi.value
+		const headerRow = table.value?.tableRef?.querySelector('thead tr')
+		if (!api || !(headerRow instanceof HTMLTableRowElement)) return
+
+		columnReorder.init(headerRow, {
+			columnOrder,
+			visibleColumnIds: api.getVisibleLeafColumns().map(column => column.id),
+			isDraggable: id => id !== 'select' && id !== 'actions' && props.isDraggableColumn && props.columns.find(item => columnId(item) === id)?.isDraggable !== false,
+			onReorder: order => { columnOrder.value = order },
+		})
+	}
+
+	function columnId(column: GridTableColumn<TData>): string | undefined {
+		if (typeof column.id === 'string') return column.id
+		return 'accessorKey' in column && typeof column.accessorKey === 'string' ? column.accessorKey : undefined
+	}
+
+	onMounted(async () => {
+		await nextTick()
+		const ids = tableApi.value?.getAllLeafColumns().map(column => column.id) ?? []
+		await storage.restore(ids)
+		isRestored = true
+		await initSortableHeaders()
+	})
+
+	onBeforeUnmount(() => columnReorder.destroy())
+
+	watch(storage.columnOrder, () => {
+		if (isRestored) void initSortableHeaders()
+	}, { deep: true })
+
+	watch(() => props.columns, async () => {
+		if (!isRestored) return
+		const ids = tableApi.value?.getAllLeafColumns().map(column => column.id) ?? []
+		await storage.restore(ids)
+		await initSortableHeaders()
+	}, { deep: true })
+</script>
+
+<template>
+	<div class="grid-table">
+		<UTable
+			ref="table"
+			:data="data"
+			:columns="resolvedColumns"
+			v-model:column-order="columnOrder"
+			v-model:column-visibility="columnVisibility"
+			v-model:sorting="sorting"
+			:loading="loading"
+			:empty="empty"
+			class="grid-table__table"
+		>
+			<template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]="scope">
+				<slot :name="slotName" v-bind="scope" />
+			</template>
+		</UTable>
+	</div>
+</template>
+
+<style scoped lang="scss">
+	.grid-table {
+		overflow: auto;
+		border: 1px solid var(--cx-border);
+		border-radius: var(--cx-radius-lg);
+		background: var(--cx-surface-raised);
+		box-shadow: var(--cx-shadow-box);
+	}
+
+	.grid-table__table {
+		min-width: 680px;
+	}
+
+	:deep(thead th.grid-table-draggable) {
+		padding-right: 1.75rem;
+		cursor: grab;
+	}
+
+	:deep(thead th.grid-table-dragging) {
+		opacity: .5;
+		cursor: grabbing;
+	}
+
+	:deep(thead th.grid-table-drop-before) {
+		border-left: 2px solid var(--cx-green-ink);
+	}
+
+	:deep(thead th.grid-table-drop-after) {
+		border-right: 2px solid var(--cx-green-ink);
+	}
+</style>

@@ -212,7 +212,7 @@
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 12px;
+		font-size: .85rem;
 	}
 
 	th, td {
@@ -248,14 +248,16 @@
 
 	.estimate-preview__name code {
 		color: var(--cx-text-2);
-		font-size: 10px;
+		font-size: .75rem;
 	}
 
 	.estimate-preview__name small, td small {
 		display: block;
 		margin-top: 4px;
 		color: var(--cx-text-2);
-		white-space: nowrap;
+		font-size: .75rem;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.estimate-preview__decisions {

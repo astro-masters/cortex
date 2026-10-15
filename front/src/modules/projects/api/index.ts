@@ -1,5 +1,5 @@
-import type { ApiClient } from '../../../shared/api/core'
-import type { DynamicFormResponse, FormState } from '../../../shared/lib/dynamic-form/core'
+import type { ApiClient } from '@/shared/api'
+import type { DynamicFormResponse, FormState } from '@/shared/lib/dynamic-form'
 import type { ContractDocumentResource, ContractResource, CustomerRequisiteResource, CustomerResource, FileResource, UserResource, } from './types'
 
 export * from './types'

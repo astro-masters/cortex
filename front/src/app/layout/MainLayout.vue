@@ -17,7 +17,8 @@
 	const navigation = [
 		{ to: '/', label: 'Обзор', icon: 'i-lucide-layout-dashboard' },
 		{ to: '/projects', label: 'Проекты', icon: 'i-lucide-building-2' },
-		{ to: '/estimates', label: 'Сметы', icon: 'i-lucide-list-tree' }
+		{ to: '/estimates', label: 'Сметы', icon: 'i-lucide-list-tree' },
+		{ to: '/identity', label: 'Пользователи и доступы', icon: 'i-lucide-shield-check' }
 	]
 
 	function updateMobileMode(event: MediaQueryListEvent): void {
