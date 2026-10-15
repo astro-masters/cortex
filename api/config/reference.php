@@ -131,6 +131,32 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     ...<string, DefinitionType|AliasType|PrototypeType|StackType|ArgumentsType|null>
  * }
  * @psalm-type ExtensionType = array<string, mixed>
+ * @psalm-type BaldinofRoadRunnerConfig = array{
+ *     kernel_reboot?: array{
+ *         strategy?: list<scalar|Param|null>,
+ *         allowed_exceptions?: list<scalar|Param|null>,
+ *         max_jobs?: scalar|Param|null, // Only used when `reboot_kernel.strategy: max_jobs`. Maximum numbers of jobs before kernel reboot // Default: 1000
+ *         max_jobs_dispersion?: scalar|Param|null, // Only used when `reboot_kernel.strategy: max_jobs`. Dispersion persent // Default: 0.2
+ *         memory_threshold_mb?: scalar|Param|null, // Only used when `reboot_kernel.strategy: memory`. Memory threshold in megabytes // Default: 128
+ *     },
+ *     middlewares?: list<scalar|Param|null>,
+ *     interceptors?: list<scalar|Param|null>,
+ *     default_integrations?: bool|Param, // Default: true
+ *     metrics?: array{
+ *         enabled?: bool|Param, // Default: false
+ *         collect?: list<array{ // Default: []
+ *             type?: "counter"|"histogram"|"gauge"|"summary"|Param,
+ *             help?: scalar|Param|null, // Default: null
+ *             namespace?: scalar|Param|null, // Default: null
+ *             subsystem?: scalar|Param|null, // Default: null
+ *             labels?: list<scalar|Param|null>,
+ *             buckets?: list<float|Param>,
+ *         }>,
+ *     },
+ *     kv?: array{
+ *         storages?: list<scalar|Param|null>,
+ *     },
+ * }
  * @psalm-type FrameworkConfig = array{
  *     secret?: scalar|Param|null,
  *     http_method_override?: bool|Param, // Set true to enable support for the '_method' request parameter to determine the intended HTTP method on POST requests. // Default: false
@@ -960,7 +986,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *             token_handler?: Param|string|array{
  *                 id?: scalar|Param|null,
  *                 oidc_user_info?: Param|string|array{
- *                     base_uri?: scalar|Param|null, // Base URI of the userinfo endpoint on the OIDC server, or the OIDC server URI to use the discovery (require "discovery" to be configured).
+ *                     base_uri?: scalar|Param|null, // Base URI of the userinfo endpoint on the OIDC server, or the OIDC server URI to use the discovery (require "discovery" to be configured). The latter must end with a slash when it has a path, as the discovery path is resolved against it as a relative URL.
  *                     discovery?: array{ // Enable the OIDC discovery.
  *                         cache?: array{
  *                             id?: scalar|Param|null, // Cache service id to use to cache the OIDC discovery configuration.
@@ -2039,6 +2065,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
+ *         baldinof_road_runner?: BaldinofRoadRunnerConfig,
  *         framework?: FrameworkConfig,
  *         twig?: TwigConfig,
  *         security?: SecurityConfig,

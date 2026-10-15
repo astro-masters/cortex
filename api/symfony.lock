@@ -19,6 +19,9 @@
     "astromasters/dynamic-form": {
         "version": "dev-main"
     },
+    "baldinof/roadrunner-bundle": {
+        "version": "3.4.0"
+    },
     "doctrine/deprecations": {
         "version": "1.1",
         "recipe": {
