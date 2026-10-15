@@ -1,0 +1,16 @@
+version: "3"
+
+server:
+  command: "php public/index.php"
+  relay: pipes
+  env:
+    - APP_RUNTIME: Baldinof\RoadRunnerBundle\Runtime\Runtime
+
+http:
+  address: 0.0.0.0:8080
+  pool:
+    num_workers: 4
+    max_jobs: 500
+
+logs:
+  mode: production

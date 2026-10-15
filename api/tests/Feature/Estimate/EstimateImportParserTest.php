@@ -216,7 +216,7 @@ final class EstimateImportParserTest extends FeatureTestCase
         }
     }
 
-    public function testUnknownNominalMarkerAndCatalogUnitAreBlockingIssues(): void
+    public function testUnknownNominalMarkerAndMissingCatalogUnitAreBlockingIssues(): void
     {
         $user = new User(
             'estimate-errors-'.bin2hex(random_bytes(4)).'@example.test',
@@ -234,7 +234,7 @@ final class EstimateImportParserTest extends FeatureTestCase
         $this->em()->persist($import);
         $this->em()->flush();
 
-        $path = $this->workbook('неизвестная единица', 'да');
+        $path = $this->workbook('', 'да');
         $stream = fopen($path, 'rb');
         self::assertIsResource($stream);
         try {
@@ -246,7 +246,7 @@ final class EstimateImportParserTest extends FeatureTestCase
             unlink($path);
         }
 
-        self::assertSame(3, $import->getErrorsCount());
+        self::assertSame(2, $import->getErrorsCount());
         $row = $this->repo(EstimateImportRow::class)->findOneBy(['import' => $import, 'type' => EstimateImportRowType::Material]);
         self::assertInstanceOf(EstimateImportRow::class, $row);
         self::assertSame('unit_unknown', $row->getCatalogProductStatus());

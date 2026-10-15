@@ -194,4 +194,52 @@ class EstimatePosition
     {
         return $this->parent;
     }
+
+    public function update(string $name, ?string $unit, ?string $quantity, ?string $materialUnitPrice, ?string $workUnitPrice, ?string $note): void
+    {
+        $this->name = $name;
+        $this->unit = $unit;
+        $this->quantity = $quantity;
+        $this->materialUnitPrice = $materialUnitPrice;
+        $this->workUnitPrice = $workUnitPrice;
+        $this->note = $note;
+
+        if ($quantity === null) {
+            $this->materialTotal = null;
+            $this->workTotal = null;
+            $this->total = null;
+
+            return;
+        }
+
+        $this->materialTotal = $materialUnitPrice === null ? null : self::calculateTotal(self::numeric($quantity), self::numeric($materialUnitPrice));
+        $this->workTotal = $workUnitPrice === null ? null : self::calculateTotal(self::numeric($quantity), self::numeric($workUnitPrice));
+        $materialTotal = $this->materialTotal ?? '0';
+        $workTotal = $this->workTotal ?? '0';
+        $this->total = bcadd(self::numeric($materialTotal), self::numeric($workTotal), 2);
+    }
+
+    public function updateGroupTotals(string $materialTotal, string $workTotal): void
+    {
+        $this->materialTotal = $materialTotal;
+        $this->workTotal = $workTotal;
+        $this->total = bcadd(self::numeric($materialTotal), self::numeric($workTotal), 2);
+    }
+
+    private static function calculateTotal(string $quantity, string $price): string
+    {
+        $rounded = bcmul(self::numeric($quantity), self::numeric($price), 6);
+
+        return bcadd(self::numeric($rounded), $rounded[0] === '-' ? '-0.005' : '0.005', 2);
+    }
+
+    /** @return numeric-string */
+    private static function numeric(string $value): string
+    {
+        if (!is_numeric($value) || preg_match('/^-?\d+(?:\.\d+)?$/D', $value) !== 1) {
+            throw new \InvalidArgumentException('Значение сметы должно быть десятичным числом.');
+        }
+
+        return $value;
+    }
 }

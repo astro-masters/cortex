@@ -12,6 +12,7 @@
         "api-platform/symfony": "^5.0.3",
         "astro-masters/dadata-bundle": ">=1.0.1",
         "astromasters/dynamic-form": "dev-main",
+        "baldinof/roadrunner-bundle": "^3.4",
         "doctrine/doctrine-bundle": "^3.3",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.7.5",

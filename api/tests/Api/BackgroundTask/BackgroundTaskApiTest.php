@@ -9,10 +9,8 @@ use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\Identity\Application\Service\RoleManager;
 use Cortex\Module\Identity\Domain\Entity\User;
-use Cortex\Module\Identity\Infrastructure\Security\AuthCookieManager;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
 use Doctrine\ORM\EntityManagerInterface;
-use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class BackgroundTaskApiTest extends IdentityApiTestCase
@@ -29,7 +27,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
 
         $subscription = $this->post(
             '/background-tasks/'.$task->getId()->toRfc4122().'/subscription',
-            headers: $this->apiHostCsrfHeaders(),
+            headers: $this->csrfHeaders(),
         );
         self::assertOk($subscription);
         self::assertSame(
@@ -51,17 +49,6 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         return $task;
     }
 
-    /** @return array<string, string> */
-    private function apiHostCsrfHeaders(): array
-    {
-        $cookie = $this->client->getCookieJar()->get(AuthCookieManager::CSRF_COOKIE, '/', 'api.cortex.local');
-        if ($cookie === null) {
-            throw new LogicException('CSRF-cookie для api.cortex.local отсутствует.');
-        }
-
-        return ['x-csrf-token' => $cookie->getValue()];
-    }
-
     public function testRetryWithoutModuleFactoryReturnsConflict(): void
     {
         $task = $this->createTask();
@@ -70,7 +57,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
 
         $response = $this->post(
             '/background-tasks/'.$task->getId()->toRfc4122().'/retry',
-            headers: $this->apiHostCsrfHeaders(),
+            headers: $this->csrfHeaders(),
         );
 
         self::assertStatus($response, Response::HTTP_CONFLICT);
@@ -99,7 +86,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         self::assertForbidden(
             $this->post(
                 '/background-tasks/'.$task->getId()->toRfc4122().'/retry',
-                headers: $this->apiHostCsrfHeaders(),
+                headers: $this->csrfHeaders(),
             )
         );
     }
@@ -114,7 +101,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         self::assertNotFound(
             $this->post(
                 '/background-tasks/'.$task->getId()->toRfc4122().'/subscription',
-                headers: $this->apiHostCsrfHeaders(),
+                headers: $this->csrfHeaders(),
             )
         );
     }
@@ -140,10 +127,6 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->client->setDefaultOptions([
-            'base_uri' => 'https://api.cortex.local',
-            'headers' => ['accept' => 'application/json'],
-        ]);
         $this->synchronizeRbac();
         $this->user = $this->createUser();
         self::assertOk($this->login($this->user));

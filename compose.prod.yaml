@@ -1,0 +1,143 @@
+name: cortex_prod
+
+networks:
+  infra:
+    name: ${INFRA_NETWORK:?Укажите сеть Traefik и Mercure}
+    external: true
+  database:
+    internal: true
+
+volumes:
+  postgres_data:
+  file_storage:
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Укажите базу проекта}
+      POSTGRES_USER: ${POSTGRES_USER:?Укажите пользователя БД}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите пароль БД}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - database
+    labels:
+      - traefik.enable=false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    image: ${API_IMAGE:?Укажите образ API}
+    restart: unless-stopped
+    env_file: ./deploy/production.env
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
+      APP_SECRET: ${APP_SECRET:?Укажите APP_SECRET}
+      JWT_PASSPHRASE: ${JWT_PASSPHRASE:?Укажите пароль JWT-ключа}
+      MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?Укажите секрет Mercure}
+      RABBITMQ_DSN: ${RABBITMQ_DSN:?Укажите RabbitMQ DSN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - file_storage:/var/www/api/var/storage/default
+      - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
+    networks:
+      - infra
+      - database
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${INFRA_NETWORK}
+      - traefik.http.routers.cortex-api.rule=Host(`api.cortex.astromasters.ru`)
+      - traefik.http.routers.cortex-api.entrypoints=websecure
+      - traefik.http.routers.cortex-api.tls=true
+      - traefik.http.routers.cortex-api.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
+      - traefik.http.services.cortex-api.loadbalancer.server.port=8080
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health') === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  migrate:
+    image: ${API_IMAGE:?Укажите образ API}
+    profiles: [maintenance]
+    restart: "no"
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
+    env_file: ./deploy/production.env
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
+    volumes:
+      - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
+    networks:
+      - infra
+      - database
+    labels:
+      - traefik.enable=false
+
+  worker_internal:
+    image: ${API_IMAGE:?Укажите образ API}
+    restart: unless-stopped
+    command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
+    env_file: ./deploy/production.env
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
+      LOG_FILE_PREFIX: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - file_storage:/var/www/api/var/storage/default
+      - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
+    networks:
+      - infra
+      - database
+    labels:
+      - traefik.enable=false
+
+  outbox_relay:
+    image: ${API_IMAGE:?Укажите образ API}
+    restart: unless-stopped
+    command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
+    env_file: ./deploy/production.env
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
+      LOG_FILE_PREFIX: outbox
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
+    networks:
+      - infra
+      - database
+    labels:
+      - traefik.enable=false
+
+  front:
+    image: ${FRONT_IMAGE:?Укажите образ фронта}
+    restart: unless-stopped
+    networks:
+      - infra
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${INFRA_NETWORK}
+      - traefik.http.routers.cortex-front.rule=Host(`cortex.astromasters.ru`)
+      - traefik.http.routers.cortex-front.entrypoints=websecure
+      - traefik.http.routers.cortex-front.tls=true
+      - traefik.http.routers.cortex-front.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
+      - traefik.http.services.cortex-front.loadbalancer.server.port=80

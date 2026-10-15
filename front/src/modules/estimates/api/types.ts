@@ -10,6 +10,33 @@ export interface EstimateImportResource {
     warningsCount: number
 }
 
+export interface ContractEstimateResource {
+    id: string
+    contractId: string
+    name: string
+    currentVersionId: string
+    currentVersionNumber: number
+    currentVersionCreatedAt: string
+}
+
+export interface EstimatePosition {
+    id: number
+    versionId: string
+    parentId: number | null
+    sortOrder: number
+    type: 'group' | 'work' | 'material' | string
+    externalCode: string
+    name: string
+    unit: string | null
+    quantity: string | null
+    materialTotal: string | null
+    workTotal: string | null
+    total: string | null
+    materialUnitPrice: string | null
+    workUnitPrice: string | null
+    note: string | null
+}
+
 export interface EstimateImportRow {
     id: number
     parentId: number | null

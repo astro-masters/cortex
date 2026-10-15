@@ -64,3 +64,5 @@ gen
 *.env*
 /files/*
 .codex
+deploy/production.env
+deploy/runtime/

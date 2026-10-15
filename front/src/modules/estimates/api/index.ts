@@ -1,5 +1,5 @@
-import type { ApiClient } from '../../../shared/api/core'
-import type { BackgroundTaskSnapshot, EstimateImportIssue, EstimateImportResource, EstimateImportRow, TaskSubscription, } from './types'
+import type { ApiClient } from '@/shared/api'
+import type { BackgroundTaskSnapshot, ContractEstimateResource, EstimateImportIssue, EstimateImportResource, EstimateImportRow, EstimatePosition, TaskSubscription, } from './types'
 
 export * from './types'
 
@@ -16,6 +16,22 @@ export function getEstimateImport(client: ApiClient, id: string): Promise<Estima
 
 export function getImportRows(client: ApiClient, id: string): Promise<EstimateImportRow[]> {
     return client.get(`/estimate-imports/${id}/rows`)
+}
+
+export function getContractEstimate(client: ApiClient, contractId: string): Promise<ContractEstimateResource> {
+    return client.get(`/contracts/${contractId}/estimate`)
+}
+
+export function getEstimatePositions(client: ApiClient, versionId: string): Promise<EstimatePosition[]> {
+    return client.get(`/estimate-versions/${versionId}/positions`)
+}
+
+export function updateEstimatePosition(
+    client: ApiClient,
+    position: EstimatePosition,
+    payload: Pick<EstimatePosition, 'name' | 'unit' | 'quantity' | 'materialUnitPrice' | 'workUnitPrice' | 'note'>,
+): Promise<EstimatePosition> {
+    return client.put(`/estimate-positions/${position.id}`, payload)
 }
 
 export function getImportIssues(client: ApiClient, id: string): Promise<EstimateImportIssue[]> {

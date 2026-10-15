@@ -8,6 +8,7 @@ use Cortex\Module\Estimate\Domain\Entity\Estimate;
 use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Component\Uid\Uuid;
 
 /** @extends ServiceEntityRepository<EstimateVersion> */
 class EstimateVersionRepository extends ServiceEntityRepository
@@ -32,5 +33,10 @@ class EstimateVersionRepository extends ServiceEntityRepository
     public function findLatest(Estimate $estimate): ?EstimateVersion
     {
         return $this->findOneBy(['estimate' => $estimate], ['number' => 'DESC']);
+    }
+
+    public function findById(string $id): ?EstimateVersion
+    {
+        return Uuid::isValid($id) ? $this->find(Uuid::fromString($id)) : null;
     }
 }

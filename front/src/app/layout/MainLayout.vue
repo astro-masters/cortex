@@ -13,6 +13,8 @@
 	const mobileOpen = shallowRef(false)
 
 	const pageTitle = computed(() => String(route.meta.title ?? 'Cortex'))
+	const isEstimateDetail = computed(() => route.name === 'estimate-detail')
+	const estimateContractNumber = computed(() => String(route.params.contractNumber ?? ''))
 
 	const navigation = [
 		{ to: '/', label: 'Обзор', icon: 'i-lucide-layout-dashboard' },
@@ -159,9 +161,14 @@
 					@click="mobileOpen = true"
 				/>
 				<div class="topbar__path">
-					<span>Cortex</span>
-					<UIcon name="i-lucide-chevron-right" aria-hidden="true" />
-					<strong>{{ pageTitle }}</strong>
+					<template v-if="isEstimateDetail">
+						<span>Cortex</span><UIcon name="i-lucide-chevron-right" aria-hidden="true" />
+						<RouterLink to="/estimates">Сметы</RouterLink><UIcon name="i-lucide-chevron-right" aria-hidden="true" />
+						<strong>{{ estimateContractNumber }}</strong>
+					</template>
+					<template v-else>
+						<span>Cortex</span><UIcon name="i-lucide-chevron-right" aria-hidden="true" /><strong>{{ pageTitle }}</strong>
+					</template>
 				</div>
 			</header>
 
@@ -321,6 +328,9 @@
 				color: var(--cx-text);
 				font-weight: 600;
 			}
+
+			a { color: inherit; text-decoration: none; }
+			a:hover { color: var(--cx-green-ink); }
 		}
 	}
 

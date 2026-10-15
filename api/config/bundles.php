@@ -1,6 +1,7 @@
 <?php
 
 return [
+    Baldinof\RoadRunnerBundle\BaldinofRoadRunnerBundle::class => ['prod' => true],
     AstroMasters\DynamicForm\AstroMastersDynamicFormBundle::class => ['all' => true],
     Symfony\Bundle\FrameworkBundle\FrameworkBundle::class => ['all' => true],
     Symfony\Bundle\TwigBundle\TwigBundle::class => ['all' => true],
