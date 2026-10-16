@@ -19,7 +19,6 @@ volumes:
 
 services:
   postgres:
-    profiles: [cortex]
     container_name: cortex_db
     image: postgres:17-alpine
     restart: unless-stopped
@@ -41,7 +40,6 @@ services:
       retries: 12
 
   api:
-    profiles: [cortex]
     container_name: cortex_api
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
@@ -88,7 +86,6 @@ services:
 
   migrate:
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
-    profiles: [cortex]
     container_name: cortex_migrate
     restart: "no"
     command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
@@ -109,7 +106,6 @@ services:
       - traefik.enable=false
 
   worker_internal:
-    profiles: [cortex]
     container_name: cortex_worker_internal
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
@@ -144,7 +140,6 @@ services:
       - traefik.enable=false
 
   outbox_relay:
-    profiles: [cortex]
     container_name: cortex_outbox_relay
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
@@ -169,7 +164,6 @@ services:
       - traefik.enable=false
 
   front:
-    profiles: [cortex]
     container_name: cortex_front
     image: ${FRONT_IMAGE:-ghcr.io/astro-masters/teplo-front:prod}
     restart: unless-stopped
@@ -186,7 +180,6 @@ services:
       - traefik.http.services.cortex-front.loadbalancer.server.port=80
 
   minio:
-    profiles: [cortex]
     container_name: cortex_minio
     image: chainguard/minio:latest
     restart: unless-stopped
@@ -210,7 +203,6 @@ services:
       - traefik.http.services.cortex-minio.loadbalancer.server.port=9001
 
   minio_init:
-    profiles: [cortex]
     container_name: cortex_minio_init
     image: amazon/aws-cli:latest
     restart: "no"
