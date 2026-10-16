@@ -158,8 +158,9 @@ services:
     volumes:
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
     networks:
-      - infra
       - database
+      - cortex-net
+      - shared-backend
     labels:
       - traefik.enable=false
 
