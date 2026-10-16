@@ -2,6 +2,7 @@ name: CI и публикация
 
 on:
   pull_request:
+    branches: [dev, main]
   push:
     branches: [dev, main]
 
@@ -9,8 +10,27 @@ permissions:
   contents: read
 
 jobs:
-  api:
-    name: API / PHPStan и PHPUnit
+  build:
+    name: Сборка образов API и Front
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Собрать API
+        uses: docker/build-push-action@v7
+        with:
+          context: ./api
+          push: false
+      - name: Собрать Front
+        uses: docker/build-push-action@v7
+        with:
+          context: ./front
+          push: false
+          build-args: VITE_API_BASE_URL=https://api.cortex.astromasters.ru
+
+  api-tests:
+    name: API / PHPUnit
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,10 +84,6 @@ jobs:
         run: |
           # shellcheck disable=SC2016
           php -r '$db = parse_url(getenv("TEST_DATABASE_URL")); if (($db["host"] ?? null) !== "postgres" || ltrim($db["path"] ?? "", "/") !== "cortex_ci" || getenv("DATABASE_URL") !== getenv("TEST_DATABASE_URL")) { fwrite(STDERR, "Неверная тестовая БД\n"); exit(1); }'
-      - name: Проверить зависимости
-        run: composer audit --locked --no-interaction
-      - name: PHPStan
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - name: Создать JWT-ключи только для CI
         run: php bin/console lexik:jwt:generate-keypair --no-interaction
       - name: Применить миграции в отдельную БД CI
@@ -75,30 +91,42 @@ jobs:
       - name: PHPUnit
         run: vendor/bin/phpunit
 
-  front:
-    name: Front / типы и сборка
+  phpstan:
+    name: API / PHPStan
+    needs: api-tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ghcr.io/astro-masters/symfony-rr:8.5-dev
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     defaults:
       run:
-        working-directory: front
+        working-directory: api
+    env:
+      APP_ENV: test
+      APP_SECRET: ci-test-secret
+      DATABASE_URL: postgresql://cortex_ci:cortex_ci@localhost:5432/cortex_ci?serverVersion=17&charset=utf8
+      DADATA_TOKEN: ci-test-token
+      DADATA_SECRET: ci-test-secret
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.11.2
-          run_install: false
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-        env:
-          VITE_API_BASE_URL: https://api.cortex.astromasters.ru
+      - name: Подготовить пустой Symfony env-файл
+        run: touch .env
+      - name: Установить PHP-зависимости
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - name: Проверить зависимости
+        run: composer audit --locked --no-interaction
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-  images:
-    name: Образы GHCR
+  publish:
+    name: Публикация образов GHCR
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [api, front]
+    needs: phpstan
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -111,12 +139,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - name: Опубликовать API
+        uses: docker/build-push-action@v7
         with:
           context: ./api
           push: true
           tags: ghcr.io/astro-masters/cortex-api:${{ github.sha }}
-      - uses: docker/build-push-action@v7
+      - name: Опубликовать Front
+        uses: docker/build-push-action@v7
         with:
           context: ./front
           push: true
@@ -124,9 +154,9 @@ jobs:
           build-args: VITE_API_BASE_URL=https://api.cortex.astromasters.ru
 
   deploy:
-    name: Прод
+    name: Раскатка на production
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: images
+    needs: publish
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -144,13 +174,13 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
-      - name: Передать Compose и выполнить публикацию
+      - name: Передать deploy script и выполнить раскатку
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'mkdir -p /opt/cortex/deploy'
-          scp -o BatchMode=yes compose.prod.yaml deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/cortex/"
+          scp -o BatchMode=yes deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/cortex/deploy/deploy.sh"
           printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "sh /opt/cortex/deploy.sh '$GITHUB_SHA'"
+          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "sh /opt/cortex/deploy/deploy.sh '$GITHUB_SHA'"
