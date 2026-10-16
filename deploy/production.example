@@ -1,6 +1,9 @@
 # Скопировать в deploy/production.env на сервере. Файл содержит секреты и не хранится в Git.
 INFRA_NETWORK=infra_default
 TRAEFIK_CERT_RESOLVER=letsencrypt
+TRAEFIK_FRONT_HOST=cortex.astromasters.ru
+TRAEFIK_API_HOST=api.cortex.astromasters.ru
+TRAEFIK_MINIO_HOST=minio.cortex.astromasters.ru
 
 POSTGRES_DB=cortex
 POSTGRES_USER=cortex
@@ -26,12 +29,14 @@ MERCURE_JWT_SECRET=
 MERCURE_ISSUER=https://api.cortex.astromasters.ru
 TASK_TOPIC_BASE=https://api.cortex.astromasters.ru/background-tasks
 
-FILE_STORAGE_SOURCE=files.storage.local
-S3_ENDPOINT=http://localhost:9000
+FILE_STORAGE_SOURCE=files.storage.s3
+S3_ENDPOINT=http://minio:9000
 S3_REGION=us-east-1
 S3_BUCKET=cortex-files
 S3_ACCESS_KEY=
 S3_SECRET_KEY=
+MINIO_ROOT_USER=
+MINIO_ROOT_PASSWORD=
 
 DADATA_TOKEN=
 DADATA_SECRET=

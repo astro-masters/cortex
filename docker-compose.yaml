@@ -10,6 +10,7 @@ networks:
 volumes:
   postgres_data:
   file_storage:
+  minio_data:
 
 services:
   postgres:
@@ -32,20 +33,26 @@ services:
       retries: 12
 
   api:
-    image: ${API_IMAGE:?Укажите образ API}
+    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
     env_file: ./deploy/production.env
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
-      DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
-      APP_SECRET: ${APP_SECRET:?Укажите APP_SECRET}
-      JWT_PASSPHRASE: ${JWT_PASSPHRASE:?Укажите пароль JWT-ключа}
       MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?Укажите секрет Mercure}
       RABBITMQ_DSN: ${RABBITMQ_DSN:?Укажите RabbitMQ DSN}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+      FILE_STORAGE_SOURCE: ${FILE_STORAGE_SOURCE:-files.storage.s3}
+      CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.cortex.local}
     depends_on:
       postgres:
         condition: service_healthy
+      minio_init:
+        condition: service_completed_successfully
     volumes:
       - file_storage:/var/www/api/var/storage/default
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
@@ -55,7 +62,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=${INFRA_NETWORK}
-      - traefik.http.routers.cortex-api.rule=Host(`api.cortex.astromasters.ru`)
+      - traefik.http.routers.cortex-api.rule=Host(`${TRAEFIK_API_HOST:?Укажите домен API}`)
       - traefik.http.routers.cortex-api.entrypoints=websecure
       - traefik.http.routers.cortex-api.tls=true
       - traefik.http.routers.cortex-api.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
@@ -68,7 +75,7 @@ services:
       start_period: 30s
 
   migrate:
-    image: ${API_IMAGE:?Укажите образ API}
+    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     profiles: [maintenance]
     restart: "no"
     command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
@@ -86,7 +93,7 @@ services:
       - traefik.enable=false
 
   worker_internal:
-    image: ${API_IMAGE:?Укажите образ API}
+    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
     command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
     env_file: ./deploy/production.env
@@ -95,9 +102,17 @@ services:
       APP_DEBUG: "0"
       DATABASE_URL: ${DATABASE_URL:?Укажите DATABASE_URL проекта}
       LOG_FILE_PREFIX: worker
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+      FILE_STORAGE_SOURCE: ${FILE_STORAGE_SOURCE:-files.storage.s3}
     depends_on:
       postgres:
         condition: service_healthy
+      minio_init:
+        condition: service_completed_successfully
     volumes:
       - file_storage:/var/www/api/var/storage/default
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
@@ -108,7 +123,7 @@ services:
       - traefik.enable=false
 
   outbox_relay:
-    image: ${API_IMAGE:?Укажите образ API}
+    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
     command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
     env_file: ./deploy/production.env
@@ -129,15 +144,60 @@ services:
       - traefik.enable=false
 
   front:
-    image: ${FRONT_IMAGE:?Укажите образ фронта}
+    image: ${FRONT_IMAGE:-ghcr.io/astro-masters/teplo-front:prod}
     restart: unless-stopped
     networks:
       - infra
     labels:
       - traefik.enable=true
       - traefik.docker.network=${INFRA_NETWORK}
-      - traefik.http.routers.cortex-front.rule=Host(`cortex.astromasters.ru`)
+      - traefik.http.routers.cortex-front.rule=Host(`${TRAEFIK_FRONT_HOST:?Укажите домен фронтенда}`)
       - traefik.http.routers.cortex-front.entrypoints=websecure
       - traefik.http.routers.cortex-front.tls=true
       - traefik.http.routers.cortex-front.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
       - traefik.http.services.cortex-front.loadbalancer.server.port=80
+
+  minio:
+    image: chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER_REDIRECT_URL: https://${TRAEFIK_MINIO_HOST:?Укажите домен MinIO}
+    volumes:
+      - minio_data:/data
+    networks:
+      - infra
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${INFRA_NETWORK}
+      - traefik.http.routers.cortex-minio.rule=Host(`${TRAEFIK_MINIO_HOST:?Укажите домен MinIO}`)
+      - traefik.http.routers.cortex-minio.entrypoints=websecure
+      - traefik.http.routers.cortex-minio.tls=true
+      - traefik.http.routers.cortex-minio.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
+      - traefik.http.services.cortex-minio.loadbalancer.server.port=9001
+
+  minio_init:
+    image: amazon/aws-cli:latest
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        until aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; do
+          if aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; then
+            break
+          fi
+          sleep 2
+        done
+    networks:
+      - infra
