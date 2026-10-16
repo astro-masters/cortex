@@ -175,12 +175,32 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SERVER_PATH: ${{ secrets.DEPLOY_SERVER_PATH }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
       - uses: actions/checkout@v6
+      - name: Проверить настройки раскатки
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SERVER_PATH DEPLOY_PORT DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "Не задан secret $name для environment production." >&2
+              exit 2
+            fi
+          done
+          if [[ ! "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$DEPLOY_PORT < 1 || 10#$DEPLOY_PORT > 65535 )); then
+            echo 'DEPLOY_PORT должен быть номером порта от 1 до 65535.' >&2
+            exit 2
+          fi
+          if [[ ! "$DEPLOY_SERVER_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]]; then
+            echo 'DEPLOY_SERVER_PATH должен быть абсолютным путём без пробелов.' >&2
+            exit 2
+          fi
       - name: Подготовить SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
@@ -189,12 +209,12 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
       - name: Передать deploy script и выполнить раскатку
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'mkdir -p /opt/projects/cortex/deploy'
-          scp -o BatchMode=yes docker-compose.yaml "$DEPLOY_USER@$DEPLOY_HOST:/opt/projects/cortex/docker-compose.yaml"
-          scp -o BatchMode=yes deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/projects/cortex/deploy/deploy.sh"
-          printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "sh /opt/projects/cortex/deploy/deploy.sh '$GITHUB_SHA'"
+          ssh_opts=(-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT")
+          scp_opts=(-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$HOME/.ssh/id_ed25519" -P "$DEPLOY_PORT")
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_SERVER_PATH/deploy'"
+          scp "${scp_opts[@]}" docker-compose.yaml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_SERVER_PATH/docker-compose.yaml"
+          scp "${scp_opts[@]}" deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_SERVER_PATH/deploy/deploy.sh"
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "sh '$DEPLOY_SERVER_PATH/deploy/deploy.sh' '$GITHUB_SHA'"
