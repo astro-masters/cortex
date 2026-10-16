@@ -20,7 +20,7 @@ cp /opt/projects/cortex/deploy/production.example /opt/projects/cortex/.env
 chmod 600 /opt/projects/cortex/.env
 ```
 
-Заполните `.env` и `api/.env` реальными значениями. `POSTGRES_PASSWORD` и пароль в `DATABASE_URL` должны совпадать; в URL специальные символы пароля кодируются через percent-encoding. Используйте в `DATABASE_URL` хост `cortex_db`, чтобы не попасть в общий PostgreSQL. PostgreSQL поднимается только этим проектом, без опубликованного порта, с отдельным томом `cortex_prod_postgres_data`. Для загрузок используется том `cortex_prod_file_storage`; API и воркер видят одинаковые файлы.
+Заполните `.env` и `api/.env` реальными значениями. `POSTGRES_PASSWORD` и пароль в `DATABASE_URL` должны совпадать; в URL специальные символы пароля кодируются через percent-encoding. Используйте в `DATABASE_URL` хост `cortex_db`, чтобы не попасть в общий PostgreSQL. PostgreSQL публикует порт `5432` для подключения из программ управления БД. В `deploy/postgres/pg_hba.conf` разрешены только адреса `72.56.72.137`, `38.180.194.147`, `155.212.168.57` и `206.223.246.213`; внутренние сети Docker оставлены для сервисов проекта, остальные сетевые подключения отклоняются. В клиенте укажите публичный IP сервера, порт `5432`, базу, пользователя и пароль из `.env`. Дополнительно ограничьте порт `5432/tcp` этими же адресами в firewall панели хостинга. У PostgreSQL остаётся отдельный том `cortex_prod_postgres_data`. Для загрузок используется том `cortex_prod_file_storage`; API и воркер видят одинаковые файлы.
 
 Создайте отдельную RSA-пару в `/opt/projects/cortex/deploy/runtime/jwt/private.pem` и `public.pem`. Укажите пароль приватного ключа как `JWT_PASSPHRASE` и дайте UID 1000 внутри API-контейнера право чтения ключей. Например, с установленным OpenSSL:
 

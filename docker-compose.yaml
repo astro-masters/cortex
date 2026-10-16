@@ -18,7 +18,7 @@ volumes:
   minio_data:
 
 x-api-env-file: &api-env-file
-  - ''.env
+  - .env
   - ./api/.env
 
 x-api-base-environment: &api-base-environment
@@ -48,6 +48,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите пароль БД}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    ports:
+      - "5432:5432"
     networks:
       - database
       - cortex-net
