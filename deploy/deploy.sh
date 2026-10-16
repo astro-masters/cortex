@@ -9,7 +9,7 @@ case "$revision" in
     ;;
 esac
 
-cd /opt/projects/cortex
+cd "$(dirname "$0")/.."
 
 if [ ! -s .env ] || [ ! -s api/.env ] || [ ! -s deploy/runtime/jwt/private.pem ] || [ ! -s deploy/runtime/jwt/public.pem ]; then
   echo 'Отсутствуют .env, api/.env или JWT-ключи в deploy/runtime/jwt.' >&2
