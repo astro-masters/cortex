@@ -1,11 +1,16 @@
 name: cortex_prod
 
 networks:
-  infra:
-    name: ${INFRA_NETWORK:?Укажите сеть Traefik и Mercure}
+  traefik-public:
     external: true
+    name: traefik-public
+  shared-backend:
+      external: true
+      name: shared-backend
   database:
     internal: true
+  cortex-net:
+    name: cortex-net
 
 volumes:
   postgres_data:
@@ -14,6 +19,8 @@ volumes:
 
 services:
   postgres:
+    profiles: [cortex]
+    container_name: cortex_db
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -24,6 +31,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - database
+      - cortex-net
     labels:
       - traefik.enable=false
     healthcheck:
@@ -33,9 +41,13 @@ services:
       retries: 12
 
   api:
+    profiles: [cortex]
+    container_name: cortex_api
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - .env
+      - ./api/.env
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
@@ -55,8 +67,10 @@ services:
       - file_storage:/var/www/api/var/storage/default
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
     networks:
-      - infra
       - database
+      - cortex-net
+      - traefik-public
+      - shared-backend
     labels:
       - traefik.enable=true
       - traefik.docker.network=${INFRA_NETWORK}
@@ -74,10 +88,13 @@ services:
 
   migrate:
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
-    profiles: [maintenance]
+    profiles: [cortex]
+    container_name: cortex_migrate
     restart: "no"
     command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
-    env_file: .env
+    env_file:
+      - .env
+      - ./api/.env
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
@@ -85,16 +102,21 @@ services:
     volumes:
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
     networks:
-      - infra
       - database
+      - cortex-net
+      - shared-backend
     labels:
       - traefik.enable=false
 
   worker_internal:
+    profiles: [cortex]
+    container_name: cortex_worker_internal
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
     command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
-    env_file: .env
+    env_file:
+      - .env
+      - ./api/.env
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
@@ -115,16 +137,21 @@ services:
       - file_storage:/var/www/api/var/storage/default
       - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
     networks:
-      - infra
       - database
+      - cortex-net
+      - shared-backend
     labels:
       - traefik.enable=false
 
   outbox_relay:
+    profiles: [cortex]
+    container_name: cortex_outbox_relay
     image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
     restart: unless-stopped
     command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
-    env_file: .env
+    env_file:
+      - .env
+      - ./api/.env
     environment:
       APP_ENV: prod
       APP_DEBUG: "0"
@@ -142,10 +169,13 @@ services:
       - traefik.enable=false
 
   front:
+    profiles: [cortex]
+    container_name: cortex_front
     image: ${FRONT_IMAGE:-ghcr.io/astro-masters/teplo-front:prod}
     restart: unless-stopped
     networks:
-      - infra
+      - cortex-net
+      - traefik-public
     labels:
       - traefik.enable=true
       - traefik.docker.network=${INFRA_NETWORK}
@@ -156,6 +186,8 @@ services:
       - traefik.http.services.cortex-front.loadbalancer.server.port=80
 
   minio:
+    profiles: [cortex]
+    container_name: cortex_minio
     image: chainguard/minio:latest
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
@@ -166,7 +198,8 @@ services:
     volumes:
       - minio_data:/data
     networks:
-      - infra
+      - cortex-net
+      - traefik-public
     labels:
       - traefik.enable=true
       - traefik.docker.network=${INFRA_NETWORK}
@@ -177,6 +210,8 @@ services:
       - traefik.http.services.cortex-minio.loadbalancer.server.port=9001
 
   minio_init:
+    profiles: [cortex]
+    container_name: cortex_minio_init
     image: amazon/aws-cli:latest
     restart: "no"
     depends_on:
@@ -198,4 +233,5 @@ services:
           sleep 2
         done
     networks:
-      - infra
+      - cortex-net
+      - traefik-public
