@@ -45,6 +45,7 @@ jobs:
       packages: read
     container:
       image: ghcr.io/astro-masters/symfony-rr:8.5-dev
+      options: --user 0:0
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -108,6 +109,7 @@ jobs:
       packages: read
     container:
       image: ghcr.io/astro-masters/symfony-rr:8.5-dev
+      options: --user 0:0
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
