@@ -154,7 +154,7 @@ jobs:
           build-args: VITE_API_BASE_URL=https://api.cortex.astromasters.ru
 
   deploy:
-    name: Раскатка на production
+    name: Раскатка на предпроизводственный сервер
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: publish
     runs-on: ubuntu-latest
@@ -180,7 +180,8 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'mkdir -p /opt/cortex/deploy'
-          scp -o BatchMode=yes deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/cortex/deploy/deploy.sh"
+          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'mkdir -p /opt/projects/cortex/deploy'
+          scp -o BatchMode=yes docker-compose.yaml "$DEPLOY_USER@$DEPLOY_HOST:/opt/projects/cortex/docker-compose.yaml"
+          scp -o BatchMode=yes deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/projects/cortex/deploy/deploy.sh"
           printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
-          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "sh /opt/cortex/deploy/deploy.sh '$GITHUB_SHA'"
+          ssh -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "sh /opt/projects/cortex/deploy/deploy.sh '$GITHUB_SHA'"

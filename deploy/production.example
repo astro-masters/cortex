@@ -1,5 +1,5 @@
-# Скопировать в deploy/production.env на сервере. Файл содержит секреты и не хранится в Git.
-INFRA_NETWORK=infra_default
+# Скопировать в .env на сервере. Файл содержит секреты и не хранится в Git.
+INFRA_NETWORK=traefik-public
 TRAEFIK_CERT_RESOLVER=letsencrypt
 TRAEFIK_FRONT_HOST=cortex.astromasters.ru
 TRAEFIK_API_HOST=api.cortex.astromasters.ru
@@ -8,7 +8,7 @@ TRAEFIK_MINIO_HOST=minio.cortex.astromasters.ru
 POSTGRES_DB=cortex
 POSTGRES_USER=cortex
 POSTGRES_PASSWORD=
-# Пример: postgresql://cortex:password@postgres:5432/cortex?serverVersion=17&charset=utf8
+# Пример: postgresql://cortex:password@cortex_db:5432/cortex?serverVersion=17&charset=utf8
 # Пароль в URL должен быть percent-encoded, если содержит специальные символы.
 DATABASE_URL=
 
@@ -33,6 +33,7 @@ FILE_STORAGE_SOURCE=files.storage.s3
 S3_ENDPOINT=http://minio:9000
 S3_REGION=us-east-1
 S3_BUCKET=cortex-files
+# Если отдельный пользователь MinIO не создан, укажите здесь MINIO_ROOT_USER и MINIO_ROOT_PASSWORD.
 S3_ACCESS_KEY=
 S3_SECRET_KEY=
 MINIO_ROOT_USER=
