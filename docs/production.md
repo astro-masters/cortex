@@ -10,7 +10,7 @@ GitHub Actions проверяет API через PHPStan и PHPUnit на отд�
 docker inspect infra-traefik-1 infra-mercure-1 infra-rabbitmq-1 --format '{{.Name}} {{json .NetworkSettings.Networks}}'
 ```
 
-Укажите её точное имя в `INFRA_NETWORK`. Для Compose проекта `infra` обычное имя — `infra_default`, но его нужно проверить на сервере. У Traefik должен быть Docker provider, entrypoint `websecure` и TLS resolver с именем из `TRAEFIK_CERT_RESOLVER`. DNS имена `cortex.astromasters.ru`, `api.cortex.astromasters.ru`, `mercure.astromasters.ru` должны указывать на этот Traefik. Существующие Traefik и Mercure не входят в `compose.prod.yaml`.
+Укажите её точное имя в `INFRA_NETWORK`. Для Compose проекта `infra` обычное имя — `infra_default`, но его нужно проверить на сервере. У Traefik должен быть Docker provider, entrypoint `websecure` и TLS resolver с именем из `TRAEFIK_CERT_RESOLVER`. DNS имена `cortex.astromasters.ru`, `api.cortex.astromasters.ru`, `mercure.astromasters.ru` должны указывать на этот Traefik. Существующие Traefik и Mercure не входят в `../docker-compose.yaml`.
 
 Перенесите `deploy/production.example` из репозитория в `/opt/cortex/deploy/production.example` на сервер. Затем на сервере:
 
@@ -39,6 +39,6 @@ sudo chown 1000:1000 private.pem public.pem
 
 Создайте environment `production` и секреты `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Последний содержит проверенную строку `known_hosts` сервера; workflow не получает ключ хоста из сети вслепую. SSH-пользователь должен иметь доступ к Docker и запись в `/opt/cortex`. GitHub `GITHUB_TOKEN` используется для публикации и получения образов GHCR; убедитесь, что пакетам разрешён доступ из этого репозитория.
 
-Для первого запуска сначала завершите настройку сервера. Следующий push в `main` после успешных проверок соберёт образы с тегом SHA, передаст `compose.prod.yaml` и `deploy.sh` на сервер, применит миграции и запустит API, воркер, outbox relay, фронт и собственный PostgreSQL. Миграции выполняются только на сервере при публикации; CI применяет их исключительно к временной БД `cortex_ci`. Скрипт не удаляет тома. Перед первым заполнением важными данными настройте резервное копирование PostgreSQL и тома файлов.
+Для первого запуска сначала завершите настройку сервера. Следующий push в `main` после успешных проверок соберёт образы с тегом SHA, передаст `../docker-compose.yaml` и `deploy.sh` на сервер, применит миграции и запустит API, воркер, outbox relay, фронт и собственный PostgreSQL. Миграции выполняются только на сервере при публикации; CI применяет их исключительно к временной БД `cortex_ci`. Скрипт не удаляет тома. Перед первым заполнением важными данными настройте резервное копирование PostgreSQL и тома файлов.
 
 После публикации проверьте `https://api.cortex.astromasters.ru/health`, вход на `https://cortex.astromasters.ru`, загрузку файла и событие через Mercure. Внутреннюю картину контейнеров покажет `docker compose --env-file deploy/production.env -f compose.prod.yaml ps` в `/opt/cortex`.

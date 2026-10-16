@@ -11,8 +11,8 @@ esac
 
 cd /opt/cortex
 
-if [ ! -s deploy/production.env ] || [ ! -s deploy/runtime/jwt/private.pem ] || [ ! -s deploy/runtime/jwt/public.pem ]; then
-  echo 'Отсутствуют production.env или JWT-ключи в /opt/cortex/deploy.' >&2
+if [ ! -s .env ] || [ ! -s api/config/jwt/private.pem ] || [ ! -s api/config/jwt/public.pem ]; then
+  echo 'Отсутствуют production.env или JWT-ключи в api/config/jwt.' >&2
   exit 2
 fi
 
@@ -20,7 +20,7 @@ export API_IMAGE="ghcr.io/astro-masters/cortex-api:$revision"
 export FRONT_IMAGE="ghcr.io/astro-masters/cortex-front:$revision"
 
 compose() {
-  docker compose --env-file deploy/production.env -f compose.prod.yaml "$@"
+  docker compose --env-file .env -f вщслук-compose.yaml "$@"
 }
 
 compose config --quiet
