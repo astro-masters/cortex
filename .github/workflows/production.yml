@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Сборка образов API и Front
+  api-build:
+    name: API / сборка образа
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,6 +29,21 @@ jobs:
         with:
           context: ./api
           push: false
+
+  front-build:
+    name: Front / сборка образа
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Собрать Front
         uses: docker/build-push-action@v7
         with:
@@ -36,9 +51,9 @@ jobs:
           push: false
           build-args: VITE_API_BASE_URL=https://api.cortex.astromasters.ru
 
-  api-tests:
-    name: API / PHPUnit
-    needs: build
+  api-check:
+    name: API check
+    needs: api-build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -99,44 +114,15 @@ jobs:
         run: php bin/console doctrine:migrations:migrate --no-interaction
       - name: PHPUnit
         run: vendor/bin/phpunit
-
-  phpstan:
-    name: API / PHPStan
-    needs: api-tests
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    container:
-      image: ghcr.io/astro-masters/symfony-rr:8.5-dev
-      options: --user 0:0
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-    defaults:
-      run:
-        working-directory: api
-    env:
-      APP_ENV: test
-      APP_SECRET: ci-test-secret
-      DATABASE_URL: postgresql://cortex_ci:cortex_ci@localhost:5432/cortex_ci?serverVersion=17&charset=utf8
-      DADATA_TOKEN: ci-test-token
-      DADATA_SECRET: ci-test-secret
-    steps:
-      - uses: actions/checkout@v6
-      - name: Подготовить пустой Symfony env-файл
-        run: touch .env
-      - name: Установить PHP-зависимости
-        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
       - name: Проверить зависимости
         run: composer audit --locked --no-interaction
       - name: PHPStan
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-  publish:
-    name: Публикация образов GHCR
+  api-publish:
+    name: API / публикация образа
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: phpstan
+    needs: api-check
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -155,6 +141,23 @@ jobs:
           context: ./api
           push: true
           tags: ghcr.io/astro-masters/cortex-api:${{ github.sha }}
+
+  front-publish:
+    name: Front / публикация образа
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [front-build, api-publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Опубликовать Front
         uses: docker/build-push-action@v7
         with:
@@ -166,7 +169,7 @@ jobs:
   deploy:
     name: Раскатка на предпроизводственный сервер
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: publish
+    needs: front-publish
     runs-on: ubuntu-latest
     environment: production
     permissions:
