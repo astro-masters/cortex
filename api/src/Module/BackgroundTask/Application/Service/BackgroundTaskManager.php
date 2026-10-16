@@ -13,7 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class BackgroundTaskManager
+readonly class BackgroundTaskManager
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -32,6 +32,12 @@ final readonly class BackgroundTaskManager
         $this->entityManager->persist($task);
 
         return $task;
+    }
+
+    public function continueAfterConfirmation(BackgroundTask $task, TaskAwareMessageInterface $message): void
+    {
+        $task->continueAfterConfirmation();
+        $this->enqueue($task, $message);
     }
 
     public function enqueue(BackgroundTask $task, TaskAwareMessageInterface $message): void
@@ -53,11 +59,5 @@ final readonly class BackgroundTaskManager
 
         $task->addAttempt(Uuid::fromString($message->messageId()));
         $this->outbox->enqueue($message);
-    }
-
-    public function continueAfterConfirmation(BackgroundTask $task, TaskAwareMessageInterface $message): void
-    {
-        $task->continueAfterConfirmation();
-        $this->enqueue($task, $message);
     }
 }

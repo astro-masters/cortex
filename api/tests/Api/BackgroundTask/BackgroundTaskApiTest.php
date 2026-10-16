@@ -9,27 +9,13 @@ use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\Identity\Application\Service\RoleManager;
 use Cortex\Module\Identity\Domain\Entity\User;
-use Cortex\Module\Identity\Infrastructure\Security\AuthCookieManager;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
 use Doctrine\ORM\EntityManagerInterface;
-use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class BackgroundTaskApiTest extends IdentityApiTestCase
 {
     private User $user;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->client->setDefaultOptions([
-            'base_uri' => 'https://api.cortex.local',
-            'headers' => ['accept' => 'application/json'],
-        ]);
-        $this->synchronizeRbac();
-        $this->user = $this->createUser();
-        self::assertOk($this->login($this->user));
-    }
 
     public function testRequesterCanReadTaskAndCreatePrivateSubscription(): void
     {
@@ -41,7 +27,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
 
         $subscription = $this->post(
             '/background-tasks/'.$task->getId()->toRfc4122().'/subscription',
-            headers: $this->apiHostCsrfHeaders(),
+            headers: $this->csrfHeaders(),
         );
         self::assertOk($subscription);
         self::assertSame(
@@ -49,6 +35,18 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
             $subscription->toArray()['topic'],
         );
         self::assertNotEmpty($subscription->getHeaders(false)['set-cookie'] ?? []);
+    }
+
+    private function createTask(): BackgroundTask
+    {
+        $task = $this->service(BackgroundTaskManager::class)->create(
+            'estimate.import',
+            ConfirmationMode::Required,
+            $this->user,
+        );
+        $this->service(EntityManagerInterface::class)->flush();
+
+        return $task;
     }
 
     public function testRetryWithoutModuleFactoryReturnsConflict(): void
@@ -59,7 +57,7 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
 
         $response = $this->post(
             '/background-tasks/'.$task->getId()->toRfc4122().'/retry',
-            headers: $this->apiHostCsrfHeaders(),
+            headers: $this->csrfHeaders(),
         );
 
         self::assertStatus($response, Response::HTTP_CONFLICT);
@@ -85,10 +83,12 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         $this->client->getCookieJar()->clear();
         self::assertOk($this->login($this->createUser([$roleCode])));
 
-        self::assertForbidden($this->post(
-            '/background-tasks/'.$task->getId()->toRfc4122().'/retry',
-            headers: $this->apiHostCsrfHeaders(),
-        ));
+        self::assertForbidden(
+            $this->post(
+                '/background-tasks/'.$task->getId()->toRfc4122().'/retry',
+                headers: $this->csrfHeaders(),
+            )
+        );
     }
 
     public function testUserCannotCreateSubscriptionForAnotherUsersTask(): void
@@ -98,10 +98,12 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         $this->client->getCookieJar()->clear();
         self::assertOk($this->login($this->createUser(['ROLE_OBSERVER'])));
 
-        self::assertNotFound($this->post(
-            '/background-tasks/'.$task->getId()->toRfc4122().'/subscription',
-            headers: $this->apiHostCsrfHeaders(),
-        ));
+        self::assertNotFound(
+            $this->post(
+                '/background-tasks/'.$task->getId()->toRfc4122().'/subscription',
+                headers: $this->csrfHeaders(),
+            )
+        );
     }
 
     public function testCollectionContainsOnlyTasksRequestedByCurrentUser(): void
@@ -122,26 +124,11 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         self::assertSame([$otherTask->getId()->toRfc4122()], array_column($response->toArray(), 'id'));
     }
 
-    private function createTask(): BackgroundTask
+    protected function setUp(): void
     {
-        $task = $this->service(BackgroundTaskManager::class)->create(
-            'estimate.import',
-            ConfirmationMode::Required,
-            $this->user,
-        );
-        $this->service(EntityManagerInterface::class)->flush();
-
-        return $task;
-    }
-
-    /** @return array<string, string> */
-    private function apiHostCsrfHeaders(): array
-    {
-        $cookie = $this->client->getCookieJar()->get(AuthCookieManager::CSRF_COOKIE, '/', 'api.cortex.local');
-        if ($cookie === null) {
-            throw new LogicException('CSRF-cookie для api.cortex.local отсутствует.');
-        }
-
-        return ['x-csrf-token' => $cookie->getValue()];
+        parent::setUp();
+        $this->synchronizeRbac();
+        $this->user = $this->createUser();
+        self::assertOk($this->login($this->user));
     }
 }

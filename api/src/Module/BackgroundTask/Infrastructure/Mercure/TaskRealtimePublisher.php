@@ -23,27 +23,29 @@ final readonly class TaskRealtimePublisher
     ) {
     }
 
-    public function topic(BackgroundTask $task): string
-    {
-        return rtrim($this->topicBase, '/').'/'.$task->getId()->toRfc4122();
-    }
-
     public function publish(BackgroundTask $task): void
     {
         try {
-            $this->hub->publish(new Update(
-                $this->topic($task),
-                $this->payload($task),
-                true,
-                Uuid::v4()->toRfc4122(),
-                'background-task.updated',
-            ));
+            $this->hub->publish(
+                new Update(
+                    $this->topic($task),
+                    $this->payload($task),
+                    true,
+                    Uuid::v4()->toRfc4122(),
+                    'background-task.updated',
+                )
+            );
         } catch (Throwable $exception) {
             $this->logger->warning('Не удалось опубликовать обновление фоновой задачи в Mercure.', [
                 'taskId' => $task->getId()->toRfc4122(),
                 'exception' => $exception,
             ]);
         }
+    }
+
+    public function topic(BackgroundTask $task): string
+    {
+        return rtrim($this->topicBase, '/').'/'.$task->getId()->toRfc4122();
     }
 
     /** @throws JsonException */

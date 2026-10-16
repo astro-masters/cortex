@@ -32,7 +32,7 @@ $entityManager->flush();
 ```
 
 `OutboxMessage` фиксируется в той же транзакции. Команда
-`app:outbox:publish --watch` передаёт сообщение в RabbitMQ.
+`background-task:outbox:publish --watch` передаёт сообщение в RabbitMQ.
 
 ## Прогресс и подтверждение
 

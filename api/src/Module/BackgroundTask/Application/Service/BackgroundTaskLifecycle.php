@@ -15,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class BackgroundTaskLifecycle
+readonly class BackgroundTaskLifecycle
 {
     public function __construct(
         private BackgroundTaskAttemptRepository $attempts,
@@ -52,6 +52,22 @@ final readonly class BackgroundTaskLifecycle
         return $shouldHandle;
     }
 
+    /** @return array{BackgroundTask, BackgroundTaskAttempt} */
+    private function resolve(TaskAwareMessageInterface $message): array
+    {
+        if (!Uuid::isValid($message->messageId()) || !Uuid::isValid($message->taskId())) {
+            throw new LogicException('Сообщение содержит некорректные идентификаторы фоновой задачи.');
+        }
+
+        $attempt = $this->attempts->findByMessageId(Uuid::fromString($message->messageId()));
+        if (!$attempt instanceof BackgroundTaskAttempt
+            || $attempt->getTask()->getId()->toRfc4122() !== $message->taskId()) {
+            throw new LogicException('Попытка фоновой задачи для сообщения не найдена.');
+        }
+
+        return [$attempt->getTask(), $attempt];
+    }
+
     public function complete(TaskAwareMessageInterface $message): void
     {
         $task = null;
@@ -75,8 +91,7 @@ final readonly class BackgroundTaskLifecycle
         TaskAwareMessageInterface $message,
         string $errorCode = 'background_task_internal_error',
         string $errorMessage = 'Внутренняя ошибка обработки фоновой задачи.',
-    ): void
-    {
+    ): void {
         $task = null;
         $this->entityManager->wrapInTransaction(function () use ($message, $errorCode, $errorMessage, &$task): void {
             [$task, $attempt] = $this->resolve($message);
@@ -92,21 +107,5 @@ final readonly class BackgroundTaskLifecycle
         if ($task instanceof BackgroundTask) {
             $this->realtime->publish($task);
         }
-    }
-
-    /** @return array{BackgroundTask, BackgroundTaskAttempt} */
-    private function resolve(TaskAwareMessageInterface $message): array
-    {
-        if (!Uuid::isValid($message->messageId()) || !Uuid::isValid($message->taskId())) {
-            throw new LogicException('Сообщение содержит некорректные идентификаторы фоновой задачи.');
-        }
-
-        $attempt = $this->attempts->findByMessageId(Uuid::fromString($message->messageId()));
-        if (!$attempt instanceof BackgroundTaskAttempt
-            || $attempt->getTask()->getId()->toRfc4122() !== $message->taskId()) {
-            throw new LogicException('Попытка фоновой задачи для сообщения не найдена.');
-        }
-
-        return [$attempt->getTask(), $attempt];
     }
 }

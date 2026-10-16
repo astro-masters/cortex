@@ -7,7 +7,7 @@ namespace Cortex\Module\Identity\Application\Service;
 use Cortex\Module\Identity\Api\Resource\UserResource;
 use Cortex\Module\Identity\Domain\Entity\User;
 
-final class UserResourceFactory
+class UserResourceFactory
 {
     public function create(User $user): UserResource
     {
@@ -27,11 +27,11 @@ final class UserResourceFactory
             $user->getFio(),
             $user->getWorkPosition(),
             $user->getStatus()->value,
-            array_values(array_filter($user->getRoles(), static fn (string $role): bool => $role !== 'ROLE_USER')),
+            array_values(array_filter($user->getRoles(), static fn(string $role): bool => $role !== 'ROLE_USER')),
             $permissions,
-            $user->getLastLoginAt()?->toIso8601String(),
-            $user->getCreatedAt()->toIso8601String(),
-            $user->getUpdatedAt()->toIso8601String(),
+            $user->getLastLoginAt()?->format(DATE_ATOM),
+            $user->getCreatedAt()->format(DATE_ATOM),
+            $user->getUpdatedAt()->format(DATE_ATOM),
         );
     }
 }

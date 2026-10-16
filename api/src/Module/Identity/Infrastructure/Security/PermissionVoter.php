@@ -27,8 +27,7 @@ final class PermissionVoter extends Voter
         mixed $subject,
         TokenInterface $token,
         ?Vote $vote = null,
-    ): bool
-    {
+    ): bool {
         $user = $token->getUser();
 
         return $user instanceof User && $user->hasPermission($attribute);

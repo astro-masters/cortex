@@ -51,6 +51,47 @@ final class TrackedTaskMiddlewareTest extends FeatureTestCase
         self::assertSame(BackgroundTaskAttemptState::Succeeded, $task->getAttempts()->first()->getState());
     }
 
+    /** @return array{BackgroundTask, Envelope} */
+    private function createQueuedTask(): array
+    {
+        $tasks = $this->service(BackgroundTaskManager::class);
+        $task = $tasks->create('estimate.import', ConfirmationMode::Required);
+        $message = new QueueProbeMessage($task->getId()->toRfc4122(), Uuid::v7()->toRfc4122());
+        $tasks->enqueue($task, $message);
+        $this->service(EntityManagerInterface::class)->flush();
+
+        return [$task, new Envelope($message, [new ReceivedStamp('async_internal')])];
+    }
+
+    /** @template T of object
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    private function service(string $id): object
+    {
+        $service = static::getContainer()->get($id);
+        if (!$service instanceof $id) {
+            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
+        }
+
+        return $service;
+    }
+
+    private function stack(MiddlewareInterface $handler): StackInterface
+    {
+        return new class($handler) implements StackInterface {
+            public function __construct(private readonly MiddlewareInterface $handler)
+            {
+            }
+
+            public function next(): MiddlewareInterface
+            {
+                return $this->handler;
+            }
+        };
+    }
+
     public function testKnownFailureStoresPublicError(): void
     {
         [$task, $envelope] = $this->createQueuedTask();
@@ -113,45 +154,5 @@ final class TrackedTaskMiddlewareTest extends FeatureTestCase
 
         self::assertSame('background_task_internal_error', $task->getErrorCode());
         self::assertSame('Внутренняя ошибка обработки фоновой задачи.', $task->getErrorMessage());
-    }
-
-    /** @return array{BackgroundTask, Envelope} */
-    private function createQueuedTask(): array
-    {
-        $tasks = $this->service(BackgroundTaskManager::class);
-        $task = $tasks->create('estimate.import', ConfirmationMode::Required);
-        $message = new QueueProbeMessage($task->getId()->toRfc4122(), Uuid::v7()->toRfc4122());
-        $tasks->enqueue($task, $message);
-        $this->service(EntityManagerInterface::class)->flush();
-
-        return [$task, new Envelope($message, [new ReceivedStamp('async_internal')])];
-    }
-
-    private function stack(MiddlewareInterface $handler): StackInterface
-    {
-        return new class($handler) implements StackInterface {
-            public function __construct(private readonly MiddlewareInterface $handler)
-            {
-            }
-
-            public function next(): MiddlewareInterface
-            {
-                return $this->handler;
-            }
-        };
-    }
-
-    /** @template T of object
-     *  @param class-string<T> $id
-     *  @return T
-     */
-    private function service(string $id): object
-    {
-        $service = static::getContainer()->get($id);
-        if (!$service instanceof $id) {
-            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
-        }
-
-        return $service;
     }
 }

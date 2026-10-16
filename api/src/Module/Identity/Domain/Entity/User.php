@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
-use Carbon\CarbonImmutable;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -50,14 +51,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\JoinTable(name: 'identity_user_role')]
     private Collection $roles;
 
-    #[ORM\Column(name: 'last_login_at', type: 'carbon_immutable', nullable: true)]
-    private ?CarbonImmutable $lastLoginAt = null;
+    #[ORM\Column(name: 'last_login_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $lastLoginAt = null;
 
-    #[ORM\Column(type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(type: 'carbon_immutable')]
-    private CarbonImmutable $updatedAt;
+    #[ORM\Column(type: 'datetime_immutable')]
+    private DateTimeImmutable $updatedAt;
 
     public function __construct(
         string $email,
@@ -74,7 +75,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->workPosition = $workPosition;
         $this->status = UserStatus::Active;
         $this->roles = new ArrayCollection();
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->updatedAt = $this->createdAt;
     }
 
@@ -113,17 +114,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->authVersion;
     }
 
-    public function getLastLoginAt(): ?CarbonImmutable
+    public function getLastLoginAt(): ?DateTimeImmutable
     {
         return $this->lastLoginAt;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function getUpdatedAt(): CarbonImmutable
+    public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
     }
@@ -189,6 +190,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->touch();
     }
 
+    private function touch(): void
+    {
+        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
+
     public function updateProfile(string $email, string $phone, string $fio, string $workPosition): void
     {
         $this->email = $email;
@@ -233,7 +239,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function markLoggedIn(): void
     {
-        $this->lastLoginAt = CarbonImmutable::now('UTC');
+        $this->lastLoginAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->touch();
     }
 
@@ -245,10 +251,5 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function eraseCredentials(): void
     {
-    }
-
-    private function touch(): void
-    {
-        $this->updatedAt = CarbonImmutable::now('UTC');
     }
 }

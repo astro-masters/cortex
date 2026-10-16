@@ -12,7 +12,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class RetryMessageFactoryRegistry
+readonly class RetryMessageFactoryRegistry
 {
     /** @param iterable<RetryMessageFactoryInterface> $factories */
     public function __construct(

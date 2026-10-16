@@ -21,8 +21,19 @@ final class RoleRepository extends ServiceEntityRepository
         return $this->findOneBy(['code' => $code]);
     }
 
+    /** @return list<Role> */
+    public function findAllWithPermissions(): array
+    {
+        return $this->createQueryBuilder('role')
+            ->addSelect('permission')
+            ->leftJoin('role.permissions', 'permission')
+            ->orderBy('role.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     /** @param list<string> $codes
-     *  @return list<Role>
+     * @return list<Role>
      */
     public function findByCodes(array $codes): array
     {

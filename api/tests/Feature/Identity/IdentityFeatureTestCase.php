@@ -24,6 +24,21 @@ abstract class IdentityFeatureTestCase extends FeatureTestCase
         $this->service(PermissionRegistry::class)->synchronize();
     }
 
+    /** @template T of object
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    protected function service(string $id): object
+    {
+        $service = static::getContainer()->get($id);
+        if (!$service instanceof $id) {
+            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
+        }
+
+        return $service;
+    }
+
     /** @param list<string> $roles */
     protected function createUser(array $roles = ['ROLE_OBSERVER']): User
     {
@@ -48,19 +63,5 @@ abstract class IdentityFeatureTestCase extends FeatureTestCase
         }
 
         self::fail('Ожидалось исключение IdentityException. Бизнес-правило решило взять выходной.');
-    }
-
-    /** @template T of object
-     *  @param class-string<T> $id
-     *  @return T
-     */
-    protected function service(string $id): object
-    {
-        $service = static::getContainer()->get($id);
-        if (!$service instanceof $id) {
-            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
-        }
-
-        return $service;
     }
 }

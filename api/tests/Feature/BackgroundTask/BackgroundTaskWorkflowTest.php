@@ -17,10 +17,10 @@ use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskAttemptState;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskState;
 use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\BackgroundTask\Infrastructure\Console\PublishOutboxCommand;
-use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\OutboxMessageRepository;
 use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\BackgroundTaskRepository;
-use Cortex\Module\BackgroundTask\Infrastructure\Messenger\OutboxMessageSerializer;
+use Cortex\Module\BackgroundTask\Infrastructure\Doctrine\OutboxMessageRepository;
 use Cortex\Module\BackgroundTask\Infrastructure\Mercure\TaskRealtimePublisher;
+use Cortex\Module\BackgroundTask\Infrastructure\Messenger\OutboxMessageSerializer;
 use Cortex\Shared\Application\Message\TaskAwareMessageInterface;
 use Cortex\Tests\Feature\FeatureTestCase;
 use Cortex\Tests\Traits\DatabaseTransactions;
@@ -71,6 +71,21 @@ final class BackgroundTaskWorkflowTest extends FeatureTestCase
         self::assertCount(2, $task->getAttempts());
         self::assertSame(BackgroundTaskAttemptState::Queued, $task->getAttempts()->last()->getState());
         self::assertCount(2, $outbox->findAll());
+    }
+
+    /** @template T of object
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    private function service(string $id): object
+    {
+        $service = static::getContainer()->get($id);
+        if (!$service instanceof $id) {
+            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
+        }
+
+        return $service;
     }
 
     public function testRelayPublishesPendingOutboxMessageAndMarksItPublished(): void
@@ -145,19 +160,5 @@ final class BackgroundTaskWorkflowTest extends FeatureTestCase
         self::assertSame(25, $task->getProgressCurrent());
         self::assertSame(100, $task->getProgressTotal());
         self::assertSame(['sheet' => 'Смета'], $task->getMessageParameters());
-    }
-
-    /** @template T of object
-     *  @param class-string<T> $id
-     *  @return T
-     */
-    private function service(string $id): object
-    {
-        $service = static::getContainer()->get($id);
-        if (!$service instanceof $id) {
-            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
-        }
-
-        return $service;
     }
 }

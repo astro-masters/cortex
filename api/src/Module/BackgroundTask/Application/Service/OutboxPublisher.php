@@ -9,7 +9,7 @@ use Cortex\Module\BackgroundTask\Infrastructure\Messenger\OutboxMessageSerialize
 use Cortex\Shared\Application\Message\AsyncMessageInterface;
 use Doctrine\ORM\EntityManagerInterface;
 
-final readonly class OutboxPublisher
+readonly class OutboxPublisher
 {
     public function __construct(
         private EntityManagerInterface $entityManager,

@@ -42,9 +42,9 @@ final class PublishOutboxCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $watch = (bool) $input->getOption('watch');
-        $limit = max(1, (int) $input->getOption('limit'));
-        $idleMicroseconds = max(50, (int) $input->getOption('idle-ms')) * 1000;
+        $watch = (bool)$input->getOption('watch');
+        $limit = max(1, (int)$input->getOption('limit'));
+        $idleMicroseconds = max(50, (int)$input->getOption('idle-ms')) * 1000;
 
         do {
             $published = $this->publishBatch($limit);

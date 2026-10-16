@@ -21,92 +21,9 @@ abstract class ApiTestCase extends BaseApiTestCase
 
     protected Client $client;
 
-    protected function setUp(): void
+    public static function assertOk(ResponseInterface $response): void
     {
-        parent::setUp();
-
-        $this->client = static::createClient(defaultOptions: [
-            'base_uri' => 'https://localhost',
-            'headers' => ['accept' => 'application/json'],
-        ]);
-        $this->client->disableReboot();
-        $this->setUpApplication();
-        $this->execUpDatabaseTransactions();
-    }
-
-    protected function tearDown(): void
-    {
-        try {
-            $this->execDownDatabaseTransactions();
-        } finally {
-            try {
-                $this->tearDownApplication();
-            } finally {
-                parent::tearDown();
-            }
-        }
-    }
-
-    private function execUpDatabaseTransactions(): void
-    {
-        if (method_exists($this, 'setUpDatabaseTransactions')) {
-            $this->setUpDatabaseTransactions();
-        }
-    }
-
-    private function execDownDatabaseTransactions(): void
-    {
-        if (method_exists($this, 'tearDownDatabaseTransactions')) {
-            $this->tearDownDatabaseTransactions();
-        }
-    }
-
-    /**
-     * @param array<string, mixed>  $data
-     * @param array<string, string> $headers
-     */
-    protected function post(string $uri, array $data = [], array $headers = []): ResponseInterface
-    {
-        return $this->requestJson(Request::METHOD_POST, $uri, $data, $headers);
-    }
-
-    /**
-     * @param array<string, string> $headers
-     */
-    protected function get(string $uri, array $headers = []): ResponseInterface
-    {
-        return $this->client->request(Request::METHOD_GET, $uri, ['headers' => $headers]);
-    }
-
-    /**
-     * @param array<string, mixed>  $data
-     * @param array<string, string> $headers
-     */
-    protected function put(string $uri, array $data = [], array $headers = []): ResponseInterface
-    {
-        return $this->requestJson(Request::METHOD_PUT, $uri, $data, $headers);
-    }
-
-    /**
-     * @param array<string, mixed>  $data
-     * @param array<string, string> $headers
-     */
-    protected function patch(string $uri, array $data = [], array $headers = []): ResponseInterface
-    {
-        return $this->requestJson(
-            Request::METHOD_PATCH,
-            $uri,
-            $data,
-            $headers + ['content-type' => 'application/merge-patch+json'],
-        );
-    }
-
-    /**
-     * @param array<string, string> $headers
-     */
-    protected function delete(string $uri, array $headers = []): ResponseInterface
-    {
-        return $this->client->request(Request::METHOD_DELETE, $uri, ['headers' => $headers]);
+        self::assertStatus($response, Response::HTTP_OK);
     }
 
     public static function assertStatus(ResponseInterface $response, int $expectedStatus): void
@@ -121,22 +38,6 @@ abstract class ApiTestCase extends BaseApiTestCase
                 $response->getContent(false),
             ),
         );
-    }
-
-    public static function assertOk(ResponseInterface $response): void
-    {
-        self::assertStatus($response, Response::HTTP_OK);
-    }
-
-    public static function assertCreated(ResponseInterface $response): void
-    {
-        self::assertStatus($response, Response::HTTP_CREATED);
-    }
-
-    public static function assertNoContent(ResponseInterface $response): void
-    {
-        self::assertStatus($response, Response::HTTP_NO_CONTENT);
-        self::assertSame('', $response->getContent(false), 'Для HTTP 204 тело ответа должно быть пустым.');
     }
 
     public static function assertUnauthorized(ResponseInterface $response): void
@@ -164,13 +65,78 @@ abstract class ApiTestCase extends BaseApiTestCase
         self::assertCreated($response);
     }
 
+    public static function assertCreated(ResponseInterface $response): void
+    {
+        self::assertStatus($response, Response::HTTP_CREATED);
+    }
+
     public static function assertDelete(ResponseInterface $response): void
     {
         self::assertNoContent($response);
     }
 
+    public static function assertNoContent(ResponseInterface $response): void
+    {
+        self::assertStatus($response, Response::HTTP_NO_CONTENT);
+        self::assertSame('', $response->getContent(false), 'Для HTTP 204 тело ответа должно быть пустым.');
+    }
+
+    protected static function getKernelClass(): string
+    {
+        return Kernel::class;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = static::createClient(defaultOptions: [
+            'base_uri' => 'https://localhost',
+            'headers' => ['accept' => 'application/json'],
+        ]);
+        $this->client->disableReboot();
+        $this->setUpApplication();
+        $this->execUpDatabaseTransactions();
+    }
+
+    private function execUpDatabaseTransactions(): void
+    {
+        if (method_exists($this, 'setUpDatabaseTransactions')) {
+            $this->setUpDatabaseTransactions();
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            $this->execDownDatabaseTransactions();
+        } finally {
+            try {
+                $this->tearDownApplication();
+            } finally {
+                parent::tearDown();
+            }
+        }
+    }
+
+    private function execDownDatabaseTransactions(): void
+    {
+        if (method_exists($this, 'tearDownDatabaseTransactions')) {
+            $this->tearDownDatabaseTransactions();
+        }
+    }
+
     /**
-     * @param array<string, mixed>  $data
+     * @param array<string, mixed> $data
+     * @param array<string, string> $headers
+     */
+    protected function post(string $uri, array $data = [], array $headers = []): ResponseInterface
+    {
+        return $this->requestJson(Request::METHOD_POST, $uri, $data, $headers);
+    }
+
+    /**
+     * @param array<string, mixed> $data
      * @param array<string, string> $headers
      */
     private function requestJson(string $method, string $uri, array $data, array $headers): ResponseInterface
@@ -181,8 +147,42 @@ abstract class ApiTestCase extends BaseApiTestCase
         ]);
     }
 
-    protected static function getKernelClass(): string
+    /**
+     * @param array<string, string> $headers
+     */
+    protected function get(string $uri, array $headers = []): ResponseInterface
     {
-        return Kernel::class;
+        return $this->client->request(Request::METHOD_GET, $uri, ['headers' => $headers]);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, string> $headers
+     */
+    protected function put(string $uri, array $data = [], array $headers = []): ResponseInterface
+    {
+        return $this->requestJson(Request::METHOD_PUT, $uri, $data, $headers);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, string> $headers
+     */
+    protected function patch(string $uri, array $data = [], array $headers = []): ResponseInterface
+    {
+        return $this->requestJson(
+            Request::METHOD_PATCH,
+            $uri,
+            $data,
+            $headers + ['content-type' => 'application/merge-patch+json'],
+        );
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    protected function delete(string $uri, array $headers = []): ResponseInterface
+    {
+        return $this->client->request(Request::METHOD_DELETE, $uri, ['headers' => $headers]);
     }
 }

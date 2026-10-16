@@ -8,6 +8,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 use Symfony\Component\Uid\Uuid;
 
 /** @extends ServiceEntityRepository<User> */
@@ -41,7 +42,7 @@ final class UserRepository extends ServiceEntityRepository
     public function search(?string $query, int $page, int $perPage): array
     {
         $qb = $this->createQueryBuilder('u')
-            ->orderBy('u.fio', 'ASC')
+            ->orderBy('u.fio', SortDirection::Ascending)
             ->setFirstResult(($page - 1) * $perPage)
             ->setMaxResults($perPage);
 
@@ -50,7 +51,20 @@ final class UserRepository extends ServiceEntityRepository
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
-        return $qb->getQuery()->getResult();
+        /** @var list<User> $users */
+        $users = $qb->getQuery()->getResult();
+        if ($users !== []) {
+            $this->createQueryBuilder('u')
+                ->addSelect('role', 'permission')
+                ->leftJoin('u.roles', 'role')
+                ->leftJoin('role.permissions', 'permission')
+                ->andWhere('u IN (:users)')
+                ->setParameter('users', $users)
+                ->getQuery()
+                ->getResult();
+        }
+
+        return $users;
     }
 
     public function countSearch(?string $query): int
@@ -61,12 +75,12 @@ final class UserRepository extends ServiceEntityRepository
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        return (int)$qb->getQuery()->getSingleScalarResult();
     }
 
     public function countActiveByRoleCode(string $roleCode): int
     {
-        return (int) $this->createQueryBuilder('u')
+        return (int)$this->createQueryBuilder('u')
             ->select('COUNT(u.id)')
             ->innerJoin('u.roles', 'role')
             ->andWhere('role.code = :roleCode')
@@ -75,5 +89,20 @@ final class UserRepository extends ServiceEntityRepository
             ->setParameter('status', UserStatus::Active)
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    public function findOldestActiveAdministrator(): ?User
+    {
+        return $this->createQueryBuilder('u')
+            ->innerJoin('u.roles', 'role')
+            ->andWhere('role.code = :roleCode')
+            ->andWhere('u.status = :status')
+            ->setParameter('roleCode', 'ROLE_ADMIN')
+            ->setParameter('status', UserStatus::Active)
+            ->orderBy('u.createdAt', SortDirection::Ascending)
+            ->addOrderBy('u.id', SortDirection::Ascending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
     }
 }

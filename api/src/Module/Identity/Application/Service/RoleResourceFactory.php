@@ -8,7 +8,7 @@ use Cortex\Module\Identity\Api\Resource\RoleResource;
 use Cortex\Module\Identity\Domain\Entity\Permission;
 use Cortex\Module\Identity\Domain\Entity\Role;
 
-final class RoleResourceFactory
+class RoleResourceFactory
 {
     public function create(Role $role): RoleResource
     {
@@ -17,10 +17,12 @@ final class RoleResourceFactory
             $role->getCode(),
             $role->getName(),
             $role->isSystem(),
-            array_values(array_map(
-                static fn (Permission $permission): string => $permission->getCode(),
-                $role->getPermissions()->toArray(),
-            )),
+            array_values(
+                array_map(
+                    static fn(Permission $permission): string => $permission->getCode(),
+                    $role->getPermissions()->toArray(),
+                )
+            ),
         );
     }
 }

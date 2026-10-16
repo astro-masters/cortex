@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Cortex\Module\BackgroundTask\Domain\Entity\OutboxMessage;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /** @extends ServiceEntityRepository<OutboxMessage> */
 final class OutboxMessageRepository extends ServiceEntityRepository
@@ -24,7 +25,7 @@ final class OutboxMessageRepository extends ServiceEntityRepository
             ->andWhere('message.publishedAt IS NULL')
             ->andWhere('message.availableAt <= :now')
             ->setParameter('now', CarbonImmutable::now('UTC'))
-            ->addOrderBy('message.createdAt', 'ASC')
+            ->addOrderBy('message.createdAt', SortDirection::Ascending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();

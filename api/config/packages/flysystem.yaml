@@ -1,0 +1,24 @@
+flysystem:
+    storages:
+        files.storage.s3:
+            aws:
+                client: Aws\S3\S3Client
+                bucket: '%env(S3_BUCKET)%'
+                prefix: files
+            visibility: private
+
+        files.storage.local:
+            local:
+                directory: '%kernel.project_dir%/var/storage/default'
+            visibility: private
+
+        files.storage:
+            lazy:
+                source: '%env(FILE_STORAGE_SOURCE)%'
+
+when@test:
+    flysystem:
+        storages:
+            files.storage:
+                lazy:
+                    source: files.storage.local

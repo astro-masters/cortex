@@ -10,13 +10,6 @@ use Symfony\Component\Uid\Uuid;
 
 final class RolePermissionApiTest extends IdentityApiTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->synchronizeRbac();
-        self::assertOk($this->login($this->createUser()));
-    }
-
     public function testPermissionsCanBeRead(): void
     {
         $collection = $this->get('/permissions');
@@ -96,5 +89,12 @@ final class RolePermissionApiTest extends IdentityApiTestCase
             'permissions' => [],
         ], $this->csrfHeaders());
         self::assertForbidden($response);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->synchronizeRbac();
+        self::assertOk($this->login($this->createUser()));
     }
 }

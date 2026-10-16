@@ -16,7 +16,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
     public function testCreatesUserWithNormalizedContactsAndTrimmedProfile(): void
     {
         $suffix = bin2hex(random_bytes(4));
-        $phoneTail = (string) random_int(1_000_000_000, 9_999_999_999);
+        $phoneTail = (string)random_int(1_000_000_000, 9_999_999_999);
         $user = $this->service(UserManager::class)->create(
             "  Feature.User.{$suffix}@Example.COM ",
             '8'.$phoneTail,
@@ -39,7 +39,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         $existing = $this->createUser();
         $manager = $this->service(UserManager::class);
 
-        $duplicateEmail = $this->identityException(static fn () => $manager->create(
+        $duplicateEmail = $this->identityException(static fn() => $manager->create(
             strtoupper($existing->getEmail()),
             '+79'.random_int(10_000_000, 99_999_999),
             self::PASSWORD,
@@ -50,7 +50,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         self::assertSame('email_already_used', $duplicateEmail->getType());
         self::assertSame(409, $duplicateEmail->getStatus());
 
-        $duplicatePhone = $this->identityException(static fn () => $manager->create(
+        $duplicatePhone = $this->identityException(static fn() => $manager->create(
             'other-'.bin2hex(random_bytes(4)).'@example.com',
             $existing->getPhone(),
             self::PASSWORD,
@@ -67,7 +67,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         $phone = '+79'.random_int(10_000_000, 99_999_999);
         $suffix = bin2hex(random_bytes(4));
 
-        $invalidEmail = $this->identityException(static fn () => $manager->create(
+        $invalidEmail = $this->identityException(static fn() => $manager->create(
             'invalid-email',
             $phone,
             self::PASSWORD,
@@ -77,7 +77,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         ));
         self::assertSame('validation_error', $invalidEmail->getType());
 
-        $shortPassword = $this->identityException(static fn () => $manager->create(
+        $shortPassword = $this->identityException(static fn() => $manager->create(
             "short-password-{$suffix}@example.com",
             $phone,
             'short',
@@ -87,7 +87,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         ));
         self::assertSame('password_too_short', $shortPassword->getType());
 
-        $unknownRole = $this->identityException(static fn () => $manager->create(
+        $unknownRole = $this->identityException(static fn() => $manager->create(
             "unknown-role-{$suffix}@example.com",
             $phone,
             self::PASSWORD,
@@ -111,7 +111,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         self::assertSame(1, $repository->countActiveByRoleCode('ROLE_ADMIN'));
 
         $manager = $this->service(UserManager::class);
-        $removeRole = $this->identityException(static fn () => $manager->update(
+        $removeRole = $this->identityException(static fn() => $manager->update(
             $admin,
             $admin->getEmail(),
             $admin->getPhone(),
@@ -121,7 +121,7 @@ final class UserManagerTest extends IdentityFeatureTestCase
         ));
         self::assertSame('last_admin_role_cannot_be_removed', $removeRole->getType());
 
-        $block = $this->identityException(static fn () => $manager->block($admin));
+        $block = $this->identityException(static fn() => $manager->block($admin));
         self::assertSame('last_admin_cannot_be_blocked', $block->getType());
         self::assertSame(UserStatus::Active, $admin->getStatus());
     }

@@ -9,8 +9,8 @@ use Cortex\Module\Identity\Application\Service\UserResourceFactory;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
-use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationFailureEvent;
+use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTCreatedEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTDecodedEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTExpiredEvent;
@@ -18,8 +18,8 @@ use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTInvalidEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTNotFoundEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Events;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class JwtEventSubscriber implements EventSubscriberInterface
@@ -60,6 +60,15 @@ final readonly class JwtEventSubscriber implements EventSubscriberInterface
         $event->setResponse($this->unauthorized('invalid_token', 'Токен авторизации недействителен.'));
     }
 
+    private function unauthorized(string $type, string $detail): JsonResponse
+    {
+        return new JsonResponse([
+            'type' => $type,
+            'status' => 401,
+            'detail' => $detail,
+        ], 401);
+    }
+
     public function onJwtExpired(JWTExpiredEvent $event): void
     {
         $event->setResponse($this->unauthorized('expired_token', 'Сессия авторизации истекла.'));
@@ -90,6 +99,7 @@ final readonly class JwtEventSubscriber implements EventSubscriberInterface
         $authVersion = $payload['auth_version'] ?? null;
         if (!is_string($userId) || !is_int($authVersion)) {
             $event->markAsInvalid();
+
             return;
         }
 
@@ -115,14 +125,5 @@ final readonly class JwtEventSubscriber implements EventSubscriberInterface
         $this->cookies->setRefresh($event->getResponse(), $created['token']);
         $this->cookies->setCsrf($event->getResponse(), $csrf);
         $event->setData(['user' => $this->resources->create($user)]);
-    }
-
-    private function unauthorized(string $type, string $detail): JsonResponse
-    {
-        return new JsonResponse([
-            'type' => $type,
-            'status' => 401,
-            'detail' => $detail,
-        ], 401);
     }
 }

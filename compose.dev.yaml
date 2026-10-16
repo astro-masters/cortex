@@ -9,8 +9,25 @@ volumes:
   cortex_rabbitmq:
   cortex_mercure_data:
   cortex_mercure_config:
+  cortex_minio:
 
 services:
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    profiles: [cortex]
+    container_name: cortex_front
+    restart: unless-stopped
+    networks:
+      - cortex_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.front.rule=Host(`${TRAEFIK_FRONT_HOST}`)"
+      - "traefik.http.routers.front.entrypoints=websecure"
+      - "traefik.http.routers.front.tls=true"
+      - "traefik.http.services.front.loadbalancer.server.port=80"
+
   # ──────────────────────────────────────────────
   # Traefik — маршрутизатор трафика
   # ──────────────────────────────────────────────
@@ -57,6 +74,13 @@ services:
       XDEBUG_CLIENT_PORT: ${XDEBUG_CLIENT_PORT}
       XDEBUG_IDEKEY: ${XDEBUG_IDEKEY}
       MESSENGER_LOG_LEVEL: emergency
+      CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.cortex.local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cortex-minio}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+      FILE_STORAGE_SOURCE: files.storage.s3
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,6 +88,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      minio_init:
+        condition: service_completed_successfully
     networks:
       - cortex_net
     labels:
@@ -88,7 +114,14 @@ services:
       - ./api:/var/www/api
     env_file: .env
     environment:
+      LOG_FILE_PREFIX: worker
       MESSENGER_LOG_LEVEL: info
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cortex-minio}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+      FILE_STORAGE_SOURCE: files.storage.s3
     depends_on:
       api:
         condition: service_started
@@ -104,7 +137,7 @@ services:
     container_name: cortex_outbox_relay
     restart: unless-stopped
     working_dir: /var/www/api
-    command: ["php", "bin/console", "app:outbox:publish", "--watch"]
+    command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
     volumes:
       - ./api:/var/www/api
     env_file: .env
@@ -190,9 +223,58 @@ services:
       - "traefik.http.routers.rabbitmq.tls=true"
       - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
 
+  # MinIO — S3-совместимое хранилище файлов
+  minio:
+    image: chainguard/minio:latest
+    profiles: [cortex]
+    container_name: cortex_minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cortex-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
+      MINIO_BROWSER_REDIRECT_URL: https://${TRAEFIK_MINIO_HOST:-minio.cortex.local}
+    volumes:
+      - cortex_minio:/data
+    networks:
+      - cortex_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.minio.rule=Host(`${TRAEFIK_MINIO_HOST:-minio.cortex.local}`)"
+      - "traefik.http.routers.minio.entrypoints=websecure"
+      - "traefik.http.routers.minio.tls=true"
+      - "traefik.http.services.minio.loadbalancer.server.port=9001"
+
+  # Одноразовое создание приватного bucket после старта MinIO
+  minio_init:
+    image: amazon/aws-cli:latest
+    profiles: [cortex]
+    container_name: cortex_minio_init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-cortex-minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-cortex-files}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        until aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; do
+          if aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; then
+            break
+          fi
+          sleep 2
+        done
+    networks:
+      - cortex_net
+
   # Mercure — приватные SSE-события прогресса фоновых задач
   mercure:
-    image: dunglas/mercure:v2.11.6
+    image: dunglas/mercure:latest
     profiles: [cortex]
     container_name: cortex_mercure
     restart: unless-stopped
@@ -202,7 +284,7 @@ services:
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
       MERCURE_TRUSTED_ISSUERS: ${MERCURE_ISSUER}
       MERCURE_EXTRA_DIRECTIVES: |
-        cors_origins https://${TRAEFIK_FRONT_HOST}
+        cors_origins https://${TRAEFIK_FRONT_HOST} https://${TRAEFIK_FRONT_HOST}:3000
         resource_identifier ${MERCURE_PUBLIC_URL}
     volumes:
       - cortex_mercure_data:/data

@@ -42,6 +42,7 @@ final class AuthController extends AbstractController
         if ($rotated === null || $rotated['user']->getStatus() !== UserStatus::Active) {
             $response = $this->json(['type' => 'invalid_refresh_token', 'status' => 401, 'detail' => 'Сессия истекла.'], 401);
             $this->cookies->clear($response);
+
             return $response;
         }
 
@@ -82,6 +83,16 @@ final class AuthController extends AbstractController
         return $response;
     }
 
+    private function currentUser(): User
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw new IdentityException('Требуется авторизация.', 401, 'authentication_required');
+        }
+
+        return $user;
+    }
+
     #[Route('/me', name: 'Identity.Me', methods: ['GET'])]
     public function me(): JsonResponse
     {
@@ -103,15 +114,5 @@ final class AuthController extends AbstractController
         $this->cookies->clear($response);
 
         return $response;
-    }
-
-    private function currentUser(): User
-    {
-        $user = $this->getUser();
-        if (!$user instanceof User) {
-            throw new IdentityException('Требуется авторизация.', 401, 'authentication_required');
-        }
-
-        return $user;
     }
 }

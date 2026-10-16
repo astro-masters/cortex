@@ -32,11 +32,11 @@ final readonly class UserProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): UserResource
     {
         $user = match ($operation->getName()) {
-            'user_create' => $this->create($data),
-            'user_update' => $this->update($this->findUser($uriVariables), $data),
-            'user_assign_roles' => $this->assignRoles($this->findUser($uriVariables), $data),
-            'user_block' => $this->block($this->findUser($uriVariables)),
-            'user_unblock' => $this->unblock($this->findUser($uriVariables)),
+            'Identity.User.Create' => $this->create($data),
+            'Identity.User.Update' => $this->update($this->findUser($uriVariables), $data),
+            'Identity.User.AssignRoles' => $this->assignRoles($this->findUser($uriVariables), $data),
+            'Identity.User.Block' => $this->block($this->findUser($uriVariables)),
+            'Identity.User.Unblock' => $this->unblock($this->findUser($uriVariables)),
             default => throw new \LogicException('Операция пользователя не поддерживается.'),
         };
 
@@ -52,7 +52,7 @@ final readonly class UserProcessor implements ProcessorInterface
         return $this->manager->create(
             $data->email,
             $data->phone,
-            $data->password,
+            $data->password ?? bin2hex(random_bytes(24)),
             $data->fio,
             $data->workPosition,
             $data->roles,
@@ -72,6 +72,24 @@ final readonly class UserProcessor implements ProcessorInterface
             $data->workPosition ?? $user->getWorkPosition(),
             $this->roleCodes($user),
         );
+
+        return $user;
+    }
+
+    /** @return list<string> */
+    private function roleCodes(User $user): array
+    {
+        return array_values(array_filter($user->getRoles(), static fn(string $role): bool => $role !== 'ROLE_USER'));
+    }
+
+    /** @param array<string, mixed> $uriVariables */
+    private function findUser(array $uriVariables): User
+    {
+        $id = $uriVariables['id'] ?? null;
+        $user = is_string($id) ? $this->users->findById($id) : null;
+        if ($user === null) {
+            throw new IdentityException('Пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
+        }
 
         return $user;
     }
@@ -112,23 +130,5 @@ final readonly class UserProcessor implements ProcessorInterface
         $this->manager->activate($user);
 
         return $user;
-    }
-
-    /** @param array<string, mixed> $uriVariables */
-    private function findUser(array $uriVariables): User
-    {
-        $id = $uriVariables['id'] ?? null;
-        $user = is_string($id) ? $this->users->findById($id) : null;
-        if ($user === null) {
-            throw new IdentityException('Пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
-        }
-
-        return $user;
-    }
-
-    /** @return list<string> */
-    private function roleCodes(User $user): array
-    {
-        return array_values(array_filter($user->getRoles(), static fn (string $role): bool => $role !== 'ROLE_USER'));
     }
 }

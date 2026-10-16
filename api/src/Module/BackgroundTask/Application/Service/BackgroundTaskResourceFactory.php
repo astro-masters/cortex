@@ -9,7 +9,7 @@ use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTaskAttempt;
 use Cortex\Module\BackgroundTask\Infrastructure\Mercure\TaskRealtimePublisher;
 
-final readonly class BackgroundTaskResourceFactory
+readonly class BackgroundTaskResourceFactory
 {
     public function __construct(private TaskRealtimePublisher $realtime)
     {
@@ -37,24 +37,26 @@ final readonly class BackgroundTaskResourceFactory
             $task->getRequestedBy()?->getId()->toRfc4122(),
             $task->getVersion(),
             $this->realtime->topic($task),
-            $task->getCreatedAt()->toIso8601String(),
-            $task->getStartedAt()?->toIso8601String(),
-            $task->getHeartbeatAt()?->toIso8601String(),
-            $task->getFinishedAt()?->toIso8601String(),
-            array_values(array_map(
-                static fn (BackgroundTaskAttempt $attempt): array => [
-                    'id' => $attempt->getId()->toRfc4122(),
-                    'number' => $attempt->getNumber(),
-                    'messageId' => $attempt->getMessageId()->toRfc4122(),
-                    'state' => $attempt->getState()->value,
-                    'errorCode' => $attempt->getErrorCode(),
-                    'errorMessage' => $attempt->getErrorMessage(),
-                    'createdAt' => $attempt->getCreatedAt()->toIso8601String(),
-                    'startedAt' => $attempt->getStartedAt()?->toIso8601String(),
-                    'finishedAt' => $attempt->getFinishedAt()?->toIso8601String(),
-                ],
-                $task->getAttempts()->toArray(),
-            )),
+            $task->getCreatedAt()->format(DATE_ATOM),
+            $task->getStartedAt()?->format(DATE_ATOM),
+            $task->getHeartbeatAt()?->format(DATE_ATOM),
+            $task->getFinishedAt()?->format(DATE_ATOM),
+            array_values(
+                array_map(
+                    static fn(BackgroundTaskAttempt $attempt): array => [
+                        'id' => $attempt->getId()->toRfc4122(),
+                        'number' => $attempt->getNumber(),
+                        'messageId' => $attempt->getMessageId()->toRfc4122(),
+                        'state' => $attempt->getState()->value,
+                        'errorCode' => $attempt->getErrorCode(),
+                        'errorMessage' => $attempt->getErrorMessage(),
+                        'createdAt' => $attempt->getCreatedAt()->format(DATE_ATOM),
+                        'startedAt' => $attempt->getStartedAt()?->format(DATE_ATOM),
+                        'finishedAt' => $attempt->getFinishedAt()?->format(DATE_ATOM),
+                    ],
+                    $task->getAttempts()->toArray(),
+                )
+            ),
         );
     }
 }

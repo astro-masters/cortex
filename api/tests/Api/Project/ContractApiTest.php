@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Tests\Api\Project;
+
+use Cortex\Module\Estimate\Domain\Entity\Estimate;
+use Cortex\Module\Estimate\Domain\Entity\EstimateImport;
+use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
+use Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface;
+use Cortex\Module\FileStorage\Application\Service\StoredFileService;
+use Cortex\Module\Project\Domain\Entity\Contract;
+use Cortex\Tests\Api\Identity\IdentityApiTestCase;
+use Symfony\Component\Uid\Uuid;
+
+final class ContractApiTest extends IdentityApiTestCase
+{
+    private string $customerId;
+
+    public function testContractCollectionIsPaginated(): void
+    {
+        $first = $this->post('/contracts', [
+            'number' => 'А-001',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders())->toArray();
+        $second = $this->post('/contracts', [
+            'number' => 'Б-001',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders())->toArray();
+
+        $pageOne = $this->get('/contracts?page=1&itemsPerPage=1');
+        $pageTwo = $this->get('/contracts?page=2&itemsPerPage=1');
+
+        self::assertOk($pageOne);
+        self::assertOk($pageTwo);
+        self::assertSame([$first['id']], array_column($pageOne->toArray(), 'id'));
+        self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
+    }
+
+    public function testContractLifecycleAndDefaultResponsible(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $created = $this->post('/contracts', [
+            'number' => 'Д-001',
+            'address' => 'Москва, Тверская улица, 1',
+            'customerId' => $this->customerId,
+            'latitude' => '55.755800',
+            'longitude' => '37.617300',
+            'description' => '  Первичное описание  ',
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $contract = $created->toArray();
+        self::assertSame($actor->getId()->toRfc4122(), $contract['responsibleId']);
+        self::assertSame('Д-001', $contract['number']);
+        self::assertSame($this->customerId, $contract['customerId']);
+        self::assertSame('Заказчик тестов', $contract['customerTitle']);
+        self::assertSame('Первичное описание', $contract['description']);
+        self::assertNotEmpty($contract['userCreatedId']);
+        $id = $contract['id'];
+
+        $updated = $this->put('/contracts/'.$id, [
+            'number' => 'Д-001/1',
+            'address' => 'Москва, Тверская улица, 2',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertOk($updated);
+        self::assertSame($actor->getId()->toRfc4122(), $updated->toArray()['responsibleId']);
+        self::assertNull($updated->toArray()['latitude']);
+        self::assertNull($updated->toArray()['description'], 'PUT без description очищает ранее сохранённое описание.');
+
+        $emptyDescription = $this->post('/contracts', [
+            'number' => 'Д-001/2',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'description' => '   ',
+        ], $this->csrfHeaders());
+        self::assertCreated($emptyDescription);
+        self::assertNull($emptyDescription->toArray()['description']);
+
+        $tooLongDescription = $this->post('/contracts', [
+            'number' => 'Д-001/3',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'description' => str_repeat('а', 5001),
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($tooLongDescription);
+
+        self::assertNoContent($this->delete('/contracts/'.$id, $this->csrfHeaders()));
+        self::assertNotFound($this->get('/contracts/'.$id));
+    }
+
+    public function testCoordinatesMustBeCompleteAndInRange(): void
+    {
+        $incomplete = $this->post('/contracts', [
+            'number' => 'Д-002',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'latitude' => '55.000000',
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($incomplete);
+        self::assertSame('coordinates_incomplete', $incomplete->toArray(false)['type']);
+
+        $outOfRange = $this->post('/contracts', [
+            'number' => 'Д-003',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'latitude' => '91.000000',
+            'longitude' => '37.000000',
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($outOfRange);
+        self::assertSame('latitude_out_of_range', $outOfRange->toArray(false)['type']);
+    }
+
+    public function testCustomerIsRequiredAndDeletedCustomerRemainsVisibleInContract(): void
+    {
+        $missingCustomer = $this->post('/contracts', [
+            'number' => 'Д-006',
+            'address' => 'Москва',
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($missingCustomer);
+
+        $unknownCustomer = $this->post('/contracts', [
+            'number' => 'Д-009',
+            'address' => 'Москва',
+            'customerId' => Uuid::v7()->toRfc4122(),
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($unknownCustomer);
+        self::assertSame('customer_not_found', $unknownCustomer->toArray(false)['type']);
+
+        $created = $this->post('/contracts', [
+            'number' => 'Д-007',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $contractId = $created->toArray()['id'];
+
+        self::assertNoContent($this->delete('/customers/'.$this->customerId, $this->csrfHeaders()));
+        $rejected = $this->post('/contracts', [
+            'number' => 'Д-008',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($rejected);
+        self::assertSame('customer_not_found', $rejected->toArray(false)['type']);
+        $contract = $this->get('/contracts/'.$contractId);
+        self::assertOk($contract);
+        self::assertSame('Заказчик тестов', $contract->toArray()['customerTitle']);
+    }
+
+    public function testDocumentAttachmentAndDetachment(): void
+    {
+        $created = $this->post('/contracts', [
+            'number' => 'Д-004',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $contractId = $created->toArray()['id'];
+
+        $content = 'Документация договора';
+        $stream = fopen('php://temp', 'w+b');
+        self::assertIsResource($stream);
+        fwrite($stream, $content);
+        rewind($stream);
+        $file = $this->service(StoredFileService::class)->store(
+            'Договор.pdf',
+            'application/pdf',
+            strlen($content),
+            hash('sha256', $content),
+            $this->createUser()->getId(),
+            $stream,
+        );
+        fclose($stream);
+
+        try {
+            $attached = $this->post('/contracts/'.$contractId.'/documents', [
+                'fileId' => $file->getId()->toRfc4122(),
+            ], $this->csrfHeaders());
+            self::assertCreated($attached);
+            self::assertSame($file->getId()->toRfc4122(), $attached->toArray()['fileId']);
+
+            $documents = $this->get('/contracts/'.$contractId.'/documents');
+            self::assertOk($documents);
+            self::assertCount(1, $documents->toArray());
+
+            self::assertNoContent(
+                $this->delete(
+                    '/contracts/'.$contractId.'/documents/'.$attached->toArray()['id'],
+                    $this->csrfHeaders(),
+                )
+            );
+            self::assertSame([], $this->get('/contracts/'.$contractId.'/documents')->toArray());
+        } finally {
+            $this->service(ObjectStorageInterface::class)->delete($file->getObjectKey());
+        }
+    }
+
+    public function testObserverCannotReadContracts(): void
+    {
+        self::assertOk($this->login($this->createUser(['ROLE_OBSERVER'])));
+        self::assertForbidden($this->get('/contracts'));
+    }
+
+    public function testContractExposesLatestPublishedEstimateVersion(): void
+    {
+        $created = $this->post('/contracts', [
+            'number' => 'Д-005',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $contractId = $created->toArray()['id'];
+        $contract = $this->repo(Contract::class)->find($contractId);
+        self::assertInstanceOf(Contract::class, $contract);
+        $actor = $contract->getUserCreated();
+
+        $estimate = new Estimate('Смета договора');
+        $estimate->assignTo($contract);
+        $this->em()->persist($estimate);
+        $versions = [];
+        foreach ([1, 2] as $number) {
+            $import = new EstimateImport($estimate, Uuid::v7(), str_repeat('a', 64), null, $actor, $contract);
+            $import->assignTask(Uuid::v7());
+            $import->markPublished($estimate);
+            $version = new EstimateVersion($estimate, $import, $number);
+            $this->em()->persist($import);
+            $this->em()->persist($version);
+            $versions[] = $version;
+        }
+        $this->em()->flush();
+
+        $current = $this->get('/contracts/'.$contractId.'/estimate');
+        self::assertOk($current);
+        self::assertSame($estimate->getId()->toRfc4122(), $current->toArray()['id']);
+        self::assertSame(2, $current->toArray()['currentVersionNumber']);
+        self::assertSame($versions[1]->getId()->toRfc4122(), $current->toArray()['currentVersionId']);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->synchronizeRbac();
+        self::assertOk($this->login($this->createUser()));
+        $customer = $this->post('/customers', ['title' => 'Заказчик тестов'], $this->csrfHeaders());
+        self::assertCreated($customer);
+        $this->customerId = $customer->toArray()['id'];
+    }
+}

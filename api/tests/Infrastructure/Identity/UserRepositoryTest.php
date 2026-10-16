@@ -29,6 +29,18 @@ final class UserRepositoryTest extends IdentityFeatureTestCase
         self::assertSame(1, $repository->countSearch($suffix));
     }
 
+    private function createSearchUser(string $email, string $phone, string $fio): User
+    {
+        return $this->service(UserManager::class)->create(
+            $email,
+            $phone,
+            self::PASSWORD,
+            $fio,
+            'Тестировщик',
+            ['ROLE_OBSERVER'],
+        );
+    }
+
     public function testTreatsSqlWildcardsAsLiteralCharacters(): void
     {
         $suffix = bin2hex(random_bytes(4));
@@ -79,17 +91,5 @@ final class UserRepositoryTest extends IdentityFeatureTestCase
 
         self::assertSame(UserStatus::Active, $active->getStatus());
         self::assertSame(1, $this->service(UserRepository::class)->countActiveByRoleCode($roleCode));
-    }
-
-    private function createSearchUser(string $email, string $phone, string $fio): User
-    {
-        return $this->service(UserManager::class)->create(
-            $email,
-            $phone,
-            self::PASSWORD,
-            $fio,
-            'Тестировщик',
-            ['ROLE_OBSERVER'],
-        );
     }
 }

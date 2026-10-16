@@ -24,6 +24,11 @@ trait DatabaseTransactions
         $connection->beginTransaction();
     }
 
+    private function databaseConnection(): Connection
+    {
+        return $this->em()->getConnection();
+    }
+
     protected function tearDownDatabaseTransactions(): void
     {
         if (null === $this->databaseTransactionInitialLevel) {
@@ -50,10 +55,5 @@ trait DatabaseTransactions
         } finally {
             $entityManager->clear();
         }
-    }
-
-    private function databaseConnection(): Connection
-    {
-        return $this->em()->getConnection();
     }
 }

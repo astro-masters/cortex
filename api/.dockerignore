@@ -1,0 +1,6 @@
+.env*
+.phpunit.cache
+config/jwt
+tests
+var
+vendor

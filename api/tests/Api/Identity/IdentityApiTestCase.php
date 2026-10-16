@@ -24,6 +24,21 @@ abstract class IdentityApiTestCase extends ApiTestCase
         $this->service(PermissionRegistry::class)->synchronize();
     }
 
+    /** @template T of object
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    protected function service(string $id): object
+    {
+        $service = static::getContainer()->get($id);
+        if (!$service instanceof $id) {
+            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
+        }
+
+        return $service;
+    }
+
     /** @param list<string> $roles */
     protected function createUser(array $roles = ['ROLE_ADMIN']): User
     {
@@ -57,19 +72,5 @@ abstract class IdentityApiTestCase extends ApiTestCase
         }
 
         return ['x-csrf-token' => $cookie->getValue()];
-    }
-
-    /** @template T of object
-     *  @param class-string<T> $id
-     *  @return T
-     */
-    protected function service(string $id): object
-    {
-        $service = static::getContainer()->get($id);
-        if (!$service instanceof $id) {
-            throw new LogicException(sprintf('Сервис %s недоступен в тестовом контейнере.', $id));
-        }
-
-        return $service;
     }
 }

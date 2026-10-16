@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Domain\Entity;
 
-use Carbon\CarbonImmutable;
 use Cortex\Module\Identity\Infrastructure\Doctrine\RoleRepository;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -33,11 +34,11 @@ class Role
     #[ORM\JoinTable(name: 'identity_role_permission')]
     private Collection $permissions;
 
-    #[ORM\Column(type: 'carbon_immutable')]
-    private CarbonImmutable $createdAt;
+    #[ORM\Column(type: 'datetime_immutable')]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(type: 'carbon_immutable')]
-    private CarbonImmutable $updatedAt;
+    #[ORM\Column(type: 'datetime_immutable')]
+    private DateTimeImmutable $updatedAt;
 
     public function __construct(string $code, string $name, bool $system = false)
     {
@@ -46,18 +47,13 @@ class Role
         $this->name = $name;
         $this->system = $system;
         $this->permissions = new ArrayCollection();
-        $this->createdAt = CarbonImmutable::now('UTC');
+        $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->updatedAt = $this->createdAt;
     }
 
     public function getId(): Uuid
     {
         return $this->id;
-    }
-
-    public function getCode(): string
-    {
-        return $this->code;
     }
 
     public function getName(): string
@@ -79,7 +75,7 @@ class Role
     public function rename(string $name): void
     {
         $this->name = $name;
-        $this->updatedAt = CarbonImmutable::now('UTC');
+        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     /** @param iterable<Permission> $permissions */
@@ -89,7 +85,7 @@ class Role
         foreach ($permissions as $permission) {
             $this->permissions->add($permission);
         }
-        $this->updatedAt = CarbonImmutable::now('UTC');
+        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     public function hasPermission(string $code): bool
@@ -103,24 +99,29 @@ class Role
         return false;
     }
 
-    public function getCreatedAt(): CarbonImmutable
+    public function getCode(): string
+    {
+        return $this->code;
+    }
+
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(CarbonImmutable $createdAt): Role
+    public function setCreatedAt(DateTimeImmutable $createdAt): Role
     {
         $this->createdAt = $createdAt;
 
         return $this;
     }
 
-    public function getUpdatedAt(): CarbonImmutable
+    public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
     }
 
-    public function setUpdatedAt(CarbonImmutable $updatedAt): Role
+    public function setUpdatedAt(DateTimeImmutable $updatedAt): Role
     {
         $this->updatedAt = $updatedAt;
 

@@ -12,7 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class TaskProgressReporter implements TaskProgressReporterInterface
+readonly class TaskProgressReporter implements TaskProgressReporterInterface
 {
     public function __construct(
         private BackgroundTaskRepository $tasks,
@@ -38,6 +38,16 @@ final readonly class TaskProgressReporter implements TaskProgressReporterInterfa
         $this->realtime->publish($task);
     }
 
+    private function task(string $taskId): BackgroundTask
+    {
+        $task = Uuid::isValid($taskId) ? $this->tasks->find(Uuid::fromString($taskId)) : null;
+        if (!$task instanceof BackgroundTask) {
+            throw new LogicException('Фоновая задача не найдена.');
+        }
+
+        return $task;
+    }
+
     public function waitForConfirmation(
         string $taskId,
         string $stage,
@@ -50,15 +60,5 @@ final readonly class TaskProgressReporter implements TaskProgressReporterInterfa
             $this->entityManager->flush();
         });
         $this->realtime->publish($task);
-    }
-
-    private function task(string $taskId): BackgroundTask
-    {
-        $task = Uuid::isValid($taskId) ? $this->tasks->find(Uuid::fromString($taskId)) : null;
-        if (!$task instanceof BackgroundTask) {
-            throw new LogicException('Фоновая задача не найдена.');
-        }
-
-        return $task;
     }
 }

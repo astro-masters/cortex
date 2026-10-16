@@ -25,7 +25,7 @@ final readonly class RoleProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
     {
         if ($operation instanceof GetCollection) {
-            return array_map($this->resources->create(...), $this->roles->findBy([], ['name' => 'ASC']));
+            return array_map($this->resources->create(...), $this->roles->findAllWithPermissions());
         }
 
         $id = $uriVariables['id'] ?? null;

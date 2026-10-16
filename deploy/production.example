@@ -1,0 +1,37 @@
+# Скопировать в deploy/production.env на сервере. Файл содержит секреты и не хранится в Git.
+INFRA_NETWORK=infra_default
+TRAEFIK_CERT_RESOLVER=letsencrypt
+
+POSTGRES_DB=cortex
+POSTGRES_USER=cortex
+POSTGRES_PASSWORD=
+# Пример: postgresql://cortex:password@postgres:5432/cortex?serverVersion=17&charset=utf8
+# Пароль в URL должен быть percent-encoded, если содержит специальные символы.
+DATABASE_URL=
+
+APP_SECRET=
+DEFAULT_URI=https://api.cortex.astromasters.ru
+CORS_ALLOW_ORIGIN='^https://cortex\.astromasters\.ru$'
+CSRF_COOKIE_DOMAIN=.cortex.astromasters.ru
+
+JWT_SECRET_KEY=/var/www/api/config/jwt/private.pem
+JWT_PUBLIC_KEY=/var/www/api/config/jwt/public.pem
+JWT_PASSPHRASE=
+
+RABBITMQ_DSN=amqp://user:password@rabbitmq:5672/%2f
+MERCURE_URL=http://mercure/.well-known/mercure
+MERCURE_PUBLIC_URL=https://mercure.astromasters.ru/.well-known/mercure
+# Не менее 32 байт; тот же секрет используется существующим hub.
+MERCURE_JWT_SECRET=
+MERCURE_ISSUER=https://api.cortex.astromasters.ru
+TASK_TOPIC_BASE=https://api.cortex.astromasters.ru/background-tasks
+
+FILE_STORAGE_SOURCE=files.storage.local
+S3_ENDPOINT=http://localhost:9000
+S3_REGION=us-east-1
+S3_BUCKET=cortex-files
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+
+DADATA_TOKEN=
+DADATA_SECRET=

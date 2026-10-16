@@ -24,7 +24,7 @@ entryPoints:
 providers:
   docker:
     exposedByDefault: false
-    network: teplo_net
+    network: cortex_net
   file:
     directory: /etc/traefik/dynamic
     watch: true

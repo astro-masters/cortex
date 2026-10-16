@@ -16,6 +16,11 @@ abstract class FeatureTestCase extends KernelTestCase
 {
     use HasAppTestCase;
 
+    protected static function getKernelClass(): string
+    {
+        return Kernel::class;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -32,13 +37,6 @@ abstract class FeatureTestCase extends KernelTestCase
         }
     }
 
-    private function execDownDatabaseTransactions(): void
-    {
-        if (method_exists($this, 'tearDownDatabaseTransactions')) {
-            $this->tearDownDatabaseTransactions();
-        }
-    }
-
     protected function tearDown(): void
     {
         try {
@@ -52,8 +50,10 @@ abstract class FeatureTestCase extends KernelTestCase
         }
     }
 
-    protected static function getKernelClass(): string
+    private function execDownDatabaseTransactions(): void
     {
-        return Kernel::class;
+        if (method_exists($this, 'tearDownDatabaseTransactions')) {
+            $this->tearDownDatabaseTransactions();
+        }
     }
 }
