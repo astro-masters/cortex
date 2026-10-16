@@ -41,7 +41,7 @@ services:
 
   api:
     container_name: cortex_api
-    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
+    image: ${API_IMAGE}
     restart: unless-stopped
     env_file:
       - .env
@@ -85,7 +85,7 @@ services:
       start_period: 30s
 
   migrate:
-    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
+    image: ${API_IMAGE}
     container_name: cortex_migrate
     restart: "no"
     command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
@@ -107,7 +107,7 @@ services:
 
   worker_internal:
     container_name: cortex_worker_internal
-    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
+    image: ${API_IMAGE}
     restart: unless-stopped
     command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
     env_file:
@@ -141,7 +141,7 @@ services:
 
   outbox_relay:
     container_name: cortex_outbox_relay
-    image: ${API_IMAGE:-ghcr.io/astro-masters/symfony-rr:8.5-prod}
+    image: ${API_IMAGE}
     restart: unless-stopped
     command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
     env_file:
@@ -166,7 +166,7 @@ services:
 
   front:
     container_name: cortex_front
-    image: ${FRONT_IMAGE:-ghcr.io/astro-masters/teplo-front:prod}
+    image: ${FRONT_IMAGE}
     restart: unless-stopped
     networks:
       - cortex-net
@@ -211,17 +211,25 @@ services:
       minio:
         condition: service_started
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?Укажите MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Укажите MINIO_ROOT_PASSWORD}
       AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      AWS_MAX_ATTEMPTS: "1"
       S3_BUCKET: ${S3_BUCKET:-cortex-files}
     entrypoint:
       - /bin/sh
       - -ec
       - |
-        until aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; do
-          if aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; then
+        attempt=0
+        until aws --cli-connect-timeout 2 --cli-read-timeout 2 --endpoint-url http://minio:9000 s3api head-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>&1; do
+          if aws --cli-connect-timeout 2 --cli-read-timeout 2 --endpoint-url http://minio:9000 s3api create-bucket --bucket "$${S3_BUCKET}" >/dev/null 2>/tmp/minio-init-error; then
             break
+          fi
+          attempt=$$((attempt + 1))
+          if [ "$$attempt" -ge 20 ]; then
+            echo "Не удалось создать или проверить bucket MinIO после $$attempt попыток:" >&2
+            cat /tmp/minio-init-error >&2
+            exit 1
           fi
           sleep 2
         done
