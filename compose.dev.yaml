@@ -11,16 +11,35 @@ volumes:
   cortex_mercure_config:
   cortex_minio:
 
+x-cortex-service-defaults: &cortex-service-defaults
+  profiles: [cortex]
+  restart: unless-stopped
+  networks:
+    - cortex_net
+
+x-api-dev-defaults: &api-dev-defaults
+  <<: *cortex-service-defaults
+  image: ${API_BASE_DEV_IMAGE}
+  working_dir: /var/www/api
+  volumes:
+    - ./api:/var/www/api
+  env_file: .env
+
+x-api-s3-environment: &api-s3-environment
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cortex-minio}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
+  S3_BUCKET: ${S3_BUCKET:-cortex-files}
+  FILE_STORAGE_SOURCE: files.storage.s3
+
 services:
   front:
+    <<: *cortex-service-defaults
     build:
       context: ./front
       dockerfile: Dockerfile
-    profiles: [cortex]
     container_name: cortex_front
-    restart: unless-stopped
-    networks:
-      - cortex_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.front.rule=Host(`${TRAEFIK_FRONT_HOST}`)"
@@ -32,10 +51,9 @@ services:
   # Traefik — маршрутизатор трафика
   # ──────────────────────────────────────────────
   traefik:
+    <<: *cortex-service-defaults
     image: traefik:v3.7
-    profiles: [cortex]
     container_name: cortex_traefik
-    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
@@ -46,8 +64,6 @@ services:
       - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
       - ./infra/traefik/certs:/etc/traefik/certs:ro
     env_file: .env
-    networks:
-      - cortex_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik-dashboard.rule=Host(`${TRAEFIK_PANEL_HOST}`)"
@@ -59,15 +75,10 @@ services:
   # API — Symfony 8 + RoadRunner
   # ──────────────────────────────────────────────
   api:
-    image: ${API_BASE_DEV_IMAGE}
-    profiles: [cortex]
+    <<: *api-dev-defaults
     container_name: cortex_api
-    restart: unless-stopped
-    working_dir: /var/www/api
-    volumes:
-      - ./api:/var/www/api
-    env_file: .env
     environment:
+      <<: *api-s3-environment
       PHP_IDE_CONFIG: ${PHP_IDE_CONFIG}
       XDEBUG_MODE: ${XDEBUG_MODE}
       XDEBUG_CLIENT_HOST: ${XDEBUG_CLIENT_HOST}
@@ -75,12 +86,6 @@ services:
       XDEBUG_IDEKEY: ${XDEBUG_IDEKEY}
       MESSENGER_LOG_LEVEL: emergency
       CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.cortex.local}
-      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cortex-minio}
-      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
-      S3_BUCKET: ${S3_BUCKET:-cortex-files}
-      FILE_STORAGE_SOURCE: files.storage.s3
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,8 +95,6 @@ services:
         condition: service_healthy
       minio_init:
         condition: service_completed_successfully
-    networks:
-      - cortex_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.api.rule=Host(`${TRAEFIK_API_HOST}`)"
@@ -104,59 +107,37 @@ services:
   # Worker Internal — консумер внутренней очереди
   # ──────────────────────────────────────────────
   worker_internal:
-    image: ${API_BASE_DEV_IMAGE}
-    profiles: [cortex]
+    <<: *api-dev-defaults
     container_name: cortex_worker_internal
-    restart: unless-stopped
-    working_dir: /var/www/api
     command: ["sh", "/usr/local/bin/worker-start.sh", "async_internal"]
-    volumes:
-      - ./api:/var/www/api
-    env_file: .env
     environment:
+      <<: *api-s3-environment
       LOG_FILE_PREFIX: worker
       MESSENGER_LOG_LEVEL: info
-      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cortex-minio}
-      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-cortex-minio-secret}
-      S3_BUCKET: ${S3_BUCKET:-cortex-files}
-      FILE_STORAGE_SOURCE: files.storage.s3
     depends_on:
       api:
         condition: service_started
       rabbitmq:
         condition: service_healthy
-    networks:
-      - cortex_net
 
   # Relay transactional outbox в RabbitMQ
   outbox_relay:
-    image: ${API_BASE_DEV_IMAGE}
-    profiles: [cortex]
+    <<: *api-dev-defaults
     container_name: cortex_outbox_relay
-    restart: unless-stopped
-    working_dir: /var/www/api
     command: ["php", "bin/console", "background-task:outbox:publish", "--watch"]
-    volumes:
-      - ./api:/var/www/api
-    env_file: .env
     depends_on:
       api:
         condition: service_started
       rabbitmq:
         condition: service_healthy
-    networks:
-      - cortex_net
 
   # ──────────────────────────────────────────────
   # PostgreSQL 17
   # ──────────────────────────────────────────────
   postgres:
+    <<: *cortex-service-defaults
     image: postgres:17-alpine
-    profiles: [cortex]
     container_name: cortex_postgres
-    restart: unless-stopped
     env_file: .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -165,8 +146,6 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - cortex_postgres:/var/lib/postgresql/data
-    networks:
-      - cortex_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -179,15 +158,12 @@ services:
   # Redis 7
   # ──────────────────────────────────────────────
   redis:
+    <<: *cortex-service-defaults
     image: redis:7-alpine
-    profiles: [cortex]
     container_name: cortex_redis
-    restart: unless-stopped
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
     volumes:
       - cortex_redis:/data
-    networks:
-      - cortex_net
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 5s
@@ -198,10 +174,9 @@ services:
   # RabbitMQ + Web UI
   # ──────────────────────────────────────────────
   rabbitmq:
+    <<: *cortex-service-defaults
     image: rabbitmq:3.13-management-alpine
-    profiles: [cortex]
     container_name: cortex_rabbitmq
-    restart: unless-stopped
     env_file: .env
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
@@ -209,8 +184,6 @@ services:
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST}
     volumes:
       - cortex_rabbitmq:/var/lib/rabbitmq
-    networks:
-      - cortex_net
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -225,10 +198,9 @@ services:
 
   # MinIO — S3-совместимое хранилище файлов
   minio:
+    <<: *cortex-service-defaults
     image: chainguard/minio:latest
-    profiles: [cortex]
     container_name: cortex_minio
-    restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cortex-minio}
@@ -236,8 +208,6 @@ services:
       MINIO_BROWSER_REDIRECT_URL: https://${TRAEFIK_MINIO_HOST:-minio.cortex.local}
     volumes:
       - cortex_minio:/data
-    networks:
-      - cortex_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.minio.rule=Host(`${TRAEFIK_MINIO_HOST:-minio.cortex.local}`)"
@@ -247,8 +217,8 @@ services:
 
   # Одноразовое создание приватного bucket после старта MinIO
   minio_init:
+    <<: *cortex-service-defaults
     image: amazon/aws-cli:latest
-    profiles: [cortex]
     container_name: cortex_minio_init
     restart: "no"
     depends_on:
@@ -269,15 +239,12 @@ services:
           fi
           sleep 2
         done
-    networks:
-      - cortex_net
 
   # Mercure — приватные SSE-события прогресса фоновых задач
   mercure:
+    <<: *cortex-service-defaults
     image: dunglas/mercure:latest
-    profiles: [cortex]
     container_name: cortex_mercure
-    restart: unless-stopped
     environment:
       SERVER_NAME: ':80'
       MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET}
@@ -289,8 +256,6 @@ services:
     volumes:
       - cortex_mercure_data:/data
       - cortex_mercure_config:/config
-    networks:
-      - cortex_net
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
       interval: 10s
