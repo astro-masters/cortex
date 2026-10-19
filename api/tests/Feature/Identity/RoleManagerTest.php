@@ -57,16 +57,15 @@ final class RoleManagerTest extends IdentityFeatureTestCase
         self::assertSame('permission_not_found', $unknownPermission->getType());
     }
 
-    public function testSystemRoleCannotBeUpdatedOrDeleted(): void
+    public function testSystemRoleCanBeUpdatedButCannotBeDeleted(): void
     {
         $role = $this->service(RoleRepository::class)->findByCode('ROLE_ADMIN');
         self::assertNotNull($role);
         $manager = $this->service(RoleManager::class);
 
-        $update = $this->identityException(
-            static fn() => $manager->update($role, 'Другой администратор', []),
-        );
-        self::assertSame('system_role_cannot_be_updated', $update->getType());
+        $manager->update($role, 'Другой администратор', ['user.view']);
+        self::assertSame('Другой администратор', $role->getName());
+        self::assertTrue($role->hasPermission('user.view'));
 
         $delete = $this->identityException(static fn() => $manager->delete($role));
         self::assertSame('system_role_cannot_be_deleted', $delete->getType());

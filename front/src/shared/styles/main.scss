@@ -55,6 +55,18 @@ textarea {
   font: inherit;
 }
 
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea {
+  background-color: #fff;
+  color: var(--cx-text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--cx-muted);
+}
+
 a[href],
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]) {

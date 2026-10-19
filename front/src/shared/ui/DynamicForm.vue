@@ -28,10 +28,10 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'update:state': [state: FormState]
-	state: [state: FormState, dirtyFields: string[]]
-	dirtyFields: [fields: string[]]
-	submit: [state: FormState, dirtyFields: string[]]
+	(e: 'update:state', state: FormState): void
+	(e: 'state', state: FormState, dirtyFields: string[]): void
+	(e: 'dirtyFields', fields: string[]): void
+	(e: 'submit', state: FormState, dirtyFields: string[]): void
 }>()
 
 const state = ref<FormState>(createInitialFormState(props.definition, props.state))

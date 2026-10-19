@@ -13,6 +13,8 @@
 		loading?: boolean
 		empty?: string
 		isDraggableColumn?: boolean
+		cellClass?: string
+		rowStyle?: (row: Row<TData>) => Record<string, string>
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
 	}>(), {
@@ -181,6 +183,8 @@
 			v-model:sorting="sorting"
 			:loading="loading"
 			:empty="empty"
+			:ui="cellClass ? { td: cellClass } : undefined"
+			:meta="rowStyle ? { style: { tr: rowStyle } } : undefined"
 			class="grid-table__table"
 		>
 			<template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]="scope">

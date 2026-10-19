@@ -102,7 +102,7 @@
 		padding: 6px 10px;
 		border: 1px solid var(--cx-border);
 		border-radius: var(--cx-radius-md);
-		background: var(--cx-surface-raised);
+		background: #fff;
 		color: var(--cx-text);
 	}
 

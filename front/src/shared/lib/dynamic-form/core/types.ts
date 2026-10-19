@@ -20,6 +20,7 @@ export interface FormOptionItem {
 	id?: string | number | null
 	title?: string | null
 	code?: string | null
+	[key: string]: unknown
 }
 
 export interface NormalizedFormOption extends FormOptionItem {

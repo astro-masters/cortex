@@ -21,6 +21,18 @@ export function loadPermissions(client: ApiClient): Promise<IdentityPermission[]
 	return loadCollection<IdentityPermission>(client, '/permissions', {}, 'прав')
 }
 
+export function updateRole(
+	client: ApiClient,
+	roleId: string,
+	data: Pick<IdentityRole, 'name' | 'permissions'>,
+): Promise<IdentityRole> {
+	return client.patch<IdentityRole, typeof data>(`/roles/${roleId}`, data)
+}
+
+export function deleteRole(client: ApiClient, roleId: string): Promise<void> {
+	return client.delete<void>(`/roles/${roleId}`)
+}
+
 export { PAGE_SIZE }
 
 async function loadCollection<T>(
