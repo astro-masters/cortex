@@ -207,6 +207,7 @@
 		max-height: 52vh;
 		border: 1px solid var(--cx-border);
 		border-radius: var(--cx-radius-md);
+		background: var(--cx-surface-raised);
 	}
 
 	table {
@@ -216,19 +217,27 @@
 	}
 
 	th, td {
-		padding: 8px 9px;
+		padding: 9px 12px;
 		border-bottom: 1px solid var(--cx-border);
 		text-align: start;
-		vertical-align: top;
+		vertical-align: middle;
 	}
 
 	th {
 		position: sticky;
 		top: 0;
 		z-index: 1;
-		background: var(--cx-surface-raised);
+		background: var(--cx-bg);
 		color: var(--cx-text-2);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		text-transform: uppercase;
 		white-space: nowrap;
+	}
+
+	tbody tr:hover:not(.row-has-issue) {
+		background: color-mix(in srgb, var(--cx-green-ink) 3%, var(--cx-surface-raised));
 	}
 
 	.row-group {

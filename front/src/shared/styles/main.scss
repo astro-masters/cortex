@@ -27,10 +27,11 @@
   --cx-shadow-control: #{$shadow-control};
   --cx-row-height: #{$row-height};
   --cx-control-height: #{$control-height};
+  --cx-control-radius: 3px;
   --cx-sidebar-width: #{$sidebar-width};
   --cx-ease: #{$ease};
 
-  --ui-primary: var(--cx-sand);
+  --ui-primary: var(--cx-green-ink);
   --ui-secondary: var(--cx-nav-active);
   --ui-bg: var(--cx-bg);
   --ui-text: var(--cx-text);
@@ -56,11 +57,14 @@ textarea {
   font: inherit;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
-select,
-textarea {
-  background-color: #fff;
+:where(form, button, input, select, textarea, [role="combobox"], a.rounded-md) {
+  --ui-radius: var(--cx-control-radius);
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+  background-color: var(--cx-surface-raised);
   color: var(--cx-text);
+  border-radius: var(--cx-control-radius);
 }
 
 input::placeholder,
@@ -75,6 +79,6 @@ button:not(:disabled),
 }
 
 :where(:focus-visible) {
-  outline: 2px solid var(--cx-green);
+  outline: 2px solid var(--cx-green-ink);
   outline-offset: 2px;
 }

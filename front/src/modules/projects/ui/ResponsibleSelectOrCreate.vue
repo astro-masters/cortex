@@ -101,7 +101,7 @@
 		min-height: 36px;
 		padding: 6px 10px;
 		border: 1px solid var(--cx-border);
-		border-radius: var(--cx-radius-md);
+		border-radius: var(--cx-control-radius);
 		background: #fff;
 		color: var(--cx-text);
 	}

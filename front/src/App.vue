@@ -10,33 +10,33 @@
 	const ui = {
 		button: {
 			base: [
-				'rounded-full disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75',
+				'rounded-md disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:opacity-75 aria-disabled:opacity-75',
 				'transition-colors',
 				'cursor-pointer'
 			]
 		},
 		input: {
-			root: 'rounded-full bg-white',
+			root: 'rounded-md bg-white',
 			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
 		},
 		select: {
-			base: 'rounded-full bg-white text-[var(--cx-text)]',
+			base: 'rounded-md bg-white text-[var(--cx-text)]',
 			value: 'text-[var(--cx-text)]',
 			placeholder: 'text-[var(--cx-muted)]'
 		},
 		selectMenu: {
-			base: 'rounded-full cursor-pointer bg-white text-[var(--cx-text)]',
+			base: 'rounded-md cursor-pointer bg-white text-[var(--cx-text)]',
 			content: 'bg-white text-[var(--cx-text)]',
 			item: 'cursor-pointer',
 			value: 'text-[var(--cx-text)]',
 			placeholder: 'text-[var(--cx-muted)]'
 		},
 		inputNumber: {
-			root: 'rounded-full bg-white',
+			root: 'rounded-md bg-white',
 			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
 		},
 		textarea: {
-			root: 'bg-white',
+			root: 'rounded-md bg-white',
 			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
 		}
 	}

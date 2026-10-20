@@ -28,6 +28,7 @@ declare module 'vue' {
     UModal: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Modal.vue')['default']
     UPageGrid: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/PageGrid.vue')['default']
     UPagination: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Pagination.vue')['default']
+    UPopover: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Popover.vue')['default']
     UProgress: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Progress.vue')['default']
     USelect: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USidebar: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Sidebar.vue')['default']

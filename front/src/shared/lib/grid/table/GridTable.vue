@@ -240,7 +240,7 @@
 				:sorting-options="sortingValue !== undefined ? { manualSorting: true } : undefined"
 				:loading="loading"
 				:empty="empty"
-				:ui="cellClass ? { td: cellClass } : undefined"
+				:ui="{ th: 'px-3 py-2.5', td: cellClass ?? 'px-3 py-2.5' }"
 				:meta="rowStyle ? { style: { tr: rowStyle } } : undefined"
 				class="grid-table__table"
 			>
@@ -260,15 +260,14 @@
 <style scoped lang="scss">
 	.grid-table {
 		display: grid;
-		gap: 12px;
+		gap: 10px;
 	}
 
 	.grid-table__container {
 		overflow: auto;
 		border: 1px solid var(--cx-border);
-		border-radius: var(--cx-radius-lg);
+		border-radius: var(--cx-radius-md);
 		background: var(--cx-surface-raised);
-		box-shadow: var(--cx-shadow-box);
 	}
 
 	.grid-table__table {
@@ -290,6 +289,28 @@
 
 	:deep(thead th) {
 		border-bottom: 1px solid var(--cx-border);
+		background: var(--cx-bg);
+		color: var(--cx-text-2);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	:deep(tbody td) {
+		border-bottom: 1px solid var(--cx-border);
+		font-size: 13px;
+		line-height: 1.35;
+		vertical-align: middle;
+	}
+
+	:deep(tbody tr:last-child td) {
+		border-bottom: 0;
+	}
+
+	:deep(tbody tr:hover td) {
+		background-color: color-mix(in srgb, var(--cx-green-ink) 3%, transparent);
 	}
 
 	:deep(thead tr[data-slot='separator']) {

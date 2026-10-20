@@ -66,3 +66,4 @@ gen
 .codex
 deploy/production.env
 deploy/runtime/
+.perfect-ui/*
