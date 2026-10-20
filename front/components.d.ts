@@ -26,6 +26,7 @@ declare module 'vue' {
     UInput: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Input.vue')['default']
     UModal: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Modal.vue')['default']
     UPageGrid: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/PageGrid.vue')['default']
+    UPagination: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Pagination.vue')['default']
     USelect: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USidebar: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Sidebar.vue')['default']
     USkeleton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']

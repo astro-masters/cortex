@@ -29,12 +29,24 @@ final class CatalogApiTest extends IdentityApiTestCase
         self::assertSame('0.500000', $product->toArray()['metricRate']);
         self::assertSame($unitId, $product->toArray()['metricId']);
 
+        $secondProduct = $this->post('/products', ['title' => 'Кабель ВВГ 3×2,5 запасной', 'metricId' => $unitId, 'metricRate' => '1'], $this->csrfHeaders());
+        self::assertCreated($secondProduct);
+
         $filtered = $this->get('/products?title='.rawurlencode('кабель').'&metricId='.$unitId.'&itemsPerPage=100');
         self::assertOk($filtered);
-        $items = $filtered->toArray();
-        $firstItem = $items['hydra:member'][0] ?? $items[0] ?? null;
+        $body = $filtered->toArray();
+        self::assertSame(1, $body['meta']['page']);
+        self::assertSame(100, $body['meta']['perPage']);
+        self::assertSame(2, $body['meta']['total']);
+        self::assertSame((int)ceil($body['meta']['total'] / 100), $body['meta']['cntPages']);
+        $firstItem = $body['collection'][0] ?? null;
         self::assertIsArray($firstItem);
         self::assertSame($productId, $firstItem['id']);
+
+        $secondPage = $this->get('/products?title='.rawurlencode('кабель').'&metricId='.$unitId.'&itemsPerPage=1&page=2');
+        self::assertOk($secondPage);
+        self::assertSame($secondProduct->toArray()['id'], $secondPage->toArray()['collection'][0]['id']);
+        self::assertSame(['page' => 2, 'perPage' => 1, 'total' => 2, 'cntPages' => 2], $secondPage->toArray()['meta']);
 
         $updated = $this->put('/products/'.$productId, ['title' => 'Кабель ВВГ 3×2,5 Cu', 'metricRate' => '0'], $this->csrfHeaders());
         self::assertOk($updated);

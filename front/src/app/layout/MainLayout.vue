@@ -20,6 +20,7 @@
 		{ to: '/', label: 'Обзор', icon: 'i-lucide-layout-dashboard' },
 		{ to: '/projects', label: 'Проекты', icon: 'i-lucide-building-2' },
 		{ to: '/estimates', label: 'Сметы', icon: 'i-lucide-list-tree' },
+		{ to: '/products', label: 'Товары', icon: 'i-lucide-package' },
 		{ to: '/identity', label: 'Пользователи и доступы', icon: 'i-lucide-shield-check' }
 	]
 

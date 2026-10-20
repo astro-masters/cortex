@@ -133,5 +133,9 @@ function parseCollection<T>(payload: unknown, label: string): T[] {
         return payload as T[]
     }
 
+    if (typeof payload === 'object' && payload !== null && 'collection' in payload && Array.isArray(payload.collection)) {
+        return payload.collection as T[]
+    }
+
     throw new TypeError(`Сервер вернул неожиданный формат списка ${label}.`)
 }
