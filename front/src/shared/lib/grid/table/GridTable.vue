@@ -1,18 +1,29 @@
 <script setup lang="ts" generic="TData extends object">
 	import { computed, h, nextTick, onBeforeUnmount, onMounted, resolveComponent, useTemplateRef, watch } from 'vue'
-	import type { HeaderContext, Row, Table } from '@tanstack/vue-table'
+	import type { HeaderContext, Row, SortingState, Table } from '@tanstack/vue-table'
 	import type { TableColumn } from '@nuxt/ui'
+	import { useRoute, useRouter } from 'vue-router'
+	import type { FormOptionsLoader } from '@/shared/lib/dynamic-form/core'
 	import { useColumnReorder } from './composable/useColumnReorder'
 	import { useGridTableStorage } from './composable/useGridTableStorage'
-	import type { GridTableColumn } from './types'
+	import GridTableFilter from './GridTableFilter.vue'
+	import type { GridTableColumn, GridTableFilterField, GridTableFilterValue, GridTablePagination } from './types'
 
 	const props = withDefaults(defineProps<{
 		name: string
 		data: TData[]
 		columns: GridTableColumn<TData>[]
+		filters?: GridTableFilterField[]
+		filterValue?: GridTableFilterValue
+		sortingValue?: SortingState
+		pagination?: GridTablePagination
+		searchTitle?: string
+		optionsLoader?: FormOptionsLoader
 		loading?: boolean
 		empty?: string
 		isDraggableColumn?: boolean
+		cellClass?: string
+		rowStyle?: (row: Row<TData>) => Record<string, string>
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
 	}>(), {
@@ -20,15 +31,46 @@
 		empty: 'Данные не найдены.',
 		isDraggableColumn: true,
 		withSelection: true,
+		filterValue: () => ({ search: '', values: {} }),
+		searchTitle: '',
 	})
+
+	const emit = defineEmits<{
+		(e: 'filter', value: GridTableFilterValue)
+		(e: 'sort', value: SortingState)
+	}>()
 
 	defineSlots<Record<string, (scope: any) => any>>()
 
 	type TableInstance = { tableApi?: Table<TData>; tableRef?: HTMLTableElement }
 	const table = useTemplateRef<TableInstance>('table')
+	const route = useRoute()
+	const router = useRouter()
+	const currentPage = computed(() => {
+		const key = props.pagination?.queryKey ?? 'page'
+		const value = route.query[key]
+		const page = typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : 1
+		return Number.isSafeInteger(page) ? page : 1
+	})
+	const pageCount = computed(() => props.pagination ? Math.max(1, Math.ceil(props.pagination.total / props.pagination.pageSize)) : 1)
+
+	function changePage(page: number): void {
+		if (!props.pagination || !Number.isInteger(page) || page < 1 || page > pageCount.value || page === currentPage.value) return
+		const key = props.pagination.queryKey ?? 'page'
+		const query = { ...route.query }
+		if (page === 1) delete query[key]
+		else query[key] = String(page)
+		void router.push({ query })
+	}
 	const storage = useGridTableStorage(props.name)
 	const columnOrder = storage.columnOrder
-	const sorting = storage.sorting
+	const sorting = computed<SortingState>({
+		get: () => props.sortingValue ?? storage.sorting.value,
+		set: value => {
+			if (props.sortingValue !== undefined) emit('sort', value)
+			else storage.sorting.value = value
+		},
+	})
 	const columnVisibility = storage.columnVisibility
 	const columnReorder = useColumnReorder()
 	const tableApi = computed(() => table.value?.tableApi)
@@ -138,7 +180,10 @@
 		columnReorder.init(headerRow, {
 			columnOrder,
 			visibleColumnIds: api.getVisibleLeafColumns().map(column => column.id),
-			isDraggable: id => id !== 'select' && id !== 'actions' && props.isDraggableColumn && props.columns.find(item => columnId(item) === id)?.isDraggable !== false,
+			isDraggable: id => id !== 'select'
+				&& id !== 'actions'
+				&& props.isDraggableColumn
+				&& props.columns.find((item: GridTableColumn<TData>) => columnId(item) === id)?.isDraggable !== false,
 			onReorder: order => { columnOrder.value = order },
 		})
 	}
@@ -172,26 +217,53 @@
 
 <template>
 	<div class="grid-table">
-		<UTable
-			ref="table"
-			:data="data"
-			:columns="resolvedColumns"
-			v-model:column-order="columnOrder"
-			v-model:column-visibility="columnVisibility"
-			v-model:sorting="sorting"
-			:loading="loading"
-			:empty="empty"
-			class="grid-table__table"
+		<GridTableFilter
+			v-if="filters?.length || searchTitle || $slots.actions"
+			:fields="filters ?? []"
+			:model-value="filterValue"
+			:search-title="searchTitle"
+			:options-loader="optionsLoader"
+			@apply="(value) => emit('filter', value)"
 		>
-			<template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]="scope">
-				<slot :name="slotName" v-bind="scope" />
+			<template #actions>
+				<slot name="actions" />
 			</template>
-		</UTable>
+		</GridTableFilter>
+		<div class="grid-table__container">
+			<UTable
+				ref="table"
+				:data="data"
+				:columns="resolvedColumns"
+				v-model:column-order="columnOrder"
+				v-model:column-visibility="columnVisibility"
+				v-model:sorting="sorting"
+				:sorting-options="sortingValue !== undefined ? { manualSorting: true } : undefined"
+				:loading="loading"
+				:empty="empty"
+				:ui="cellClass ? { td: cellClass } : undefined"
+				:meta="rowStyle ? { style: { tr: rowStyle } } : undefined"
+				class="grid-table__table"
+			>
+				<template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]="scope">
+					<slot :name="slotName" v-bind="scope" />
+				</template>
+			</UTable>
+		</div>
+		<footer v-if="pagination" class="grid-table__pagination">
+			<span>Всего: {{ pagination.total }}</span>
+			<UPagination :page="currentPage" :total="pagination.total" :items-per-page="pagination.pageSize"
+				:show-edges="true" :sibling-count="1" size="sm" @update:page="changePage" />
+		</footer>
 	</div>
 </template>
 
 <style scoped lang="scss">
 	.grid-table {
+		display: grid;
+		gap: 12px;
+	}
+
+	.grid-table__container {
 		overflow: auto;
 		border: 1px solid var(--cx-border);
 		border-radius: var(--cx-radius-lg);
@@ -201,6 +273,27 @@
 
 	.grid-table__table {
 		min-width: 680px;
+	}
+
+	.grid-table__pagination {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		color: var(--cx-text-2);
+		font-size: 12px;
+	}
+
+	@media (max-width: 700px) {
+		.grid-table__pagination { align-items: flex-start; flex-direction: column; }
+	}
+
+	:deep(thead th) {
+		border-bottom: 1px solid var(--cx-border);
+	}
+
+	:deep(thead tr[data-slot='separator']) {
+		display: none;
 	}
 
 	:deep(thead th.grid-table-draggable) {

@@ -31,6 +31,8 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             provider: UserProvider::class,
             parameters: [
                 'query' => new QueryParameter(description: 'Поиск по ФИО, email или телефону'),
+                'role' => new QueryParameter(description: 'Фильтр по коду роли'),
+                'status' => new QueryParameter(description: 'Фильтр по статусу пользователя'),
                 'perPage' => new QueryParameter(description: 'Устаревший аналог itemsPerPage'),
             ],
         ),

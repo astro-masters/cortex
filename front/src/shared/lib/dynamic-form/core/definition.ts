@@ -5,11 +5,13 @@ const optionSchema = z.object({
 	id: z.union([z.string(), z.number(), z.null()]).optional(),
 	title: z.string().nullable().optional(),
 	code: z.string().nullable().optional(),
-})
+}).catchall(z.unknown())
 
 const datasourceSchema = z.object({
 	url: z.string().min(1),
 	queryParam: z.string().min(1).optional(),
+	idKey: z.string().min(1).optional(),
+	labelKey: z.string().min(1).optional(),
 	minChars: z.number().int().nonnegative().optional(),
 	debounceMs: z.number().int().nonnegative().optional(),
 	responsePath: z.string().min(1).optional(),

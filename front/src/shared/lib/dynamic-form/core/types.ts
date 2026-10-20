@@ -20,6 +20,7 @@ export interface FormOptionItem {
 	id?: string | number | null
 	title?: string | null
 	code?: string | null
+	[key: string]: unknown
 }
 
 export interface NormalizedFormOption extends FormOptionItem {
@@ -30,6 +31,8 @@ export interface NormalizedFormOption extends FormOptionItem {
 export interface FormDatasource {
 	url: string
 	queryParam?: string
+	idKey?: string
+	labelKey?: string
 	minChars?: number
 	debounceMs?: number
 	responsePath?: string

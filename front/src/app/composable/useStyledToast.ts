@@ -103,5 +103,14 @@ export const useStyledToast = () => {
         });
     }
 
-    return { add, update, remove, apiError }
+    const apiSuccess = (msg: string, title = 'Всё получилось!'): void => {
+        add({
+            title,
+            description: msg,
+            color: 'success',
+            icon: 'i-lucide-circle-x',
+        });
+    }
+
+    return { add, update, remove, apiError, apiSuccess }
 }

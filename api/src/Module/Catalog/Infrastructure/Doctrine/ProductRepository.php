@@ -10,6 +10,7 @@ use Cortex\Module\Identity\Domain\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
+use Cortex\Shared\Api\Grid\GridQuery;
 
 /** @extends ServiceEntityRepository<Product> */
 final class ProductRepository extends ServiceEntityRepository
@@ -89,5 +90,47 @@ final class ProductRepository extends ServiceEntityRepository
         }
 
         return (int)$qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** @return list<Product> */
+    public function findGridPage(GridQuery $grid): array
+    {
+        $qb = $this->createQueryBuilder('p')->addSelect('metric')->innerJoin('p.metric', 'metric');
+        $this->applyGridFilters($qb, $grid->filters);
+        $sortFields = ['title' => 'p.title', 'metricTitle' => 'metric.title', 'metricRate' => 'p.metricRate', 'createdAt' => 'p.createdAt'];
+        foreach ($grid->sort ?: ['title' => 'ASC'] as $field => $direction) {
+            $qb->addOrderBy($sortFields[$field], $direction);
+        }
+
+        return $qb->addOrderBy('p.id', 'ASC')
+            ->setFirstResult(($grid->page - 1) * $grid->perPage)
+            ->setMaxResults($grid->perPage)->getQuery()->getResult();
+    }
+
+    public function countGrid(GridQuery $grid): int
+    {
+        $qb = $this->createQueryBuilder('p')->select('COUNT(p.id)');
+        $this->applyGridFilters($qb, $grid->filters);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** @param array<string, string> $filters */
+    private function applyGridFilters(\Doctrine\ORM\QueryBuilder $qb, array $filters): void
+    {
+        $qb->andWhere('p.deletedAt IS NULL');
+        if (isset($filters['query'])) {
+            $qb->andWhere('LOWER(p.title) LIKE LOWER(:title)')->setParameter('title', '%'.addcslashes($filters['query'], '%_').'%');
+        }
+        if (isset($filters['metricId'])) {
+            $qb->andWhere('IDENTITY(p.metric) = :metricId')->setParameter('metricId', $filters['metricId']);
+        }
+        foreach (['>=createdAt' => '>=', '<=createdAt' => '<='] as $key => $operator) {
+            if (isset($filters[$key])) {
+                $parameter = $operator === '>=' ? 'createdFrom' : 'createdTo';
+                $qb->andWhere('p.createdAt '.$operator.' :'.$parameter)
+                    ->setParameter($parameter, new \DateTimeImmutable($filters[$key]));
+            }
+        }
     }
 }

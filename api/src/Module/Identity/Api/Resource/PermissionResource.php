@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
 use Cortex\Module\Identity\Api\State\PermissionProvider;
 
 #[ApiResource(
@@ -19,6 +20,12 @@ use Cortex\Module\Identity\Api\State\PermissionProvider;
             security: "is_granted('role.view')",
             name: 'Identity.Permission.Collection',
             provider: PermissionProvider::class,
+            parameters: [
+                'module' => new QueryParameter(description: 'Фильтр по модулю'),
+                'code' => new QueryParameter(description: 'Фильтр по коду права'),
+                'codeQuery' => new QueryParameter(description: 'Поиск вариантов кода права'),
+                'query' => new QueryParameter(description: 'Поиск по модулю, названию и коду права'),
+            ],
         ),
         new Get(
             uriTemplate: '/permissions/{code}',

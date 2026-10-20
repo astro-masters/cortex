@@ -7,7 +7,9 @@ namespace Cortex\Module\Identity\Infrastructure\Doctrine;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Cortex\Shared\Api\Grid\GridQuery;
 use SortDirection;
 use Symfony\Component\Uid\Uuid;
 
@@ -39,17 +41,14 @@ final class UserRepository extends ServiceEntityRepository
     }
 
     /** @return list<User> */
-    public function search(?string $query, int $page, int $perPage): array
+    public function search(?string $query, int $page, int $perPage, ?string $roleCode = null, ?UserStatus $status = null): array
     {
         $qb = $this->createQueryBuilder('u')
             ->orderBy('u.fio', SortDirection::Ascending)
             ->setFirstResult(($page - 1) * $perPage)
             ->setMaxResults($perPage);
 
-        if ($query !== null && $query !== '') {
-            $qb->andWhere('LOWER(u.fio) LIKE LOWER(:query) OR LOWER(u.email) LIKE LOWER(:query) OR u.phone LIKE :query')
-                ->setParameter('query', '%'.addcslashes($query, '%_').'%');
-        }
+        $this->applySearchFilters($qb, $query, $roleCode, $status);
 
         /** @var list<User> $users */
         $users = $qb->getQuery()->getResult();
@@ -67,15 +66,79 @@ final class UserRepository extends ServiceEntityRepository
         return $users;
     }
 
-    public function countSearch(?string $query): int
+    public function countSearch(?string $query, ?string $roleCode = null, ?UserStatus $status = null): int
     {
-        $qb = $this->createQueryBuilder('u')->select('COUNT(u.id)');
+        $qb = $this->createQueryBuilder('u')->select('COUNT(DISTINCT u.id)');
+        $this->applySearchFilters($qb, $query, $roleCode, $status);
+
+        return (int)$qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** @return list<User> */
+    public function searchGrid(GridQuery $grid): array
+    {
+        $qb = $this->createQueryBuilder('u');
+        $this->applyGridFilters($qb, $grid->filters);
+        foreach ($grid->sort ?: ['fio' => 'ASC'] as $field => $direction) {
+            $qb->addOrderBy('u.'.$field, $direction);
+        }
+        $qb->addOrderBy('u.id', 'ASC')
+            ->setFirstResult(($grid->page - 1) * $grid->perPage)
+            ->setMaxResults($grid->perPage);
+
+        /** @var list<User> $users */
+        $users = $qb->getQuery()->getResult();
+        if ($users !== []) {
+            $this->createQueryBuilder('u')->addSelect('role', 'permission')
+                ->leftJoin('u.roles', 'role')->leftJoin('role.permissions', 'permission')
+                ->andWhere('u IN (:users)')->setParameter('users', $users)->getQuery()->getResult();
+        }
+
+        return $users;
+    }
+
+    public function countGrid(GridQuery $grid): int
+    {
+        $qb = $this->createQueryBuilder('u')->select('COUNT(DISTINCT u.id)');
+        $this->applyGridFilters($qb, $grid->filters);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** @param array<string, string> $filters */
+    private function applyGridFilters(QueryBuilder $qb, array $filters): void
+    {
+        $status = isset($filters['status']) ? UserStatus::tryFrom($filters['status']) : null;
+        $this->applySearchFilters($qb, $filters['query'] ?? null, $filters['role'] ?? null, $status);
+        foreach (['>=createdAt' => '>=', '<=createdAt' => '<='] as $key => $operator) {
+            if (isset($filters[$key])) {
+                $qb->andWhere('u.createdAt '.$operator.' :'.($operator === '>=' ? 'createdFrom' : 'createdTo'))
+                    ->setParameter($operator === '>=' ? 'createdFrom' : 'createdTo', new \DateTimeImmutable($filters[$key]));
+            }
+        }
+    }
+
+    private function applySearchFilters(QueryBuilder $qb, ?string $query, ?string $roleCode, ?UserStatus $status): void
+    {
         if ($query !== null && $query !== '') {
-            $qb->andWhere('LOWER(u.fio) LIKE LOWER(:query) OR LOWER(u.email) LIKE LOWER(:query) OR u.phone LIKE :query')
+            $qb->andWhere($qb->expr()->orX(
+                'LOWER(u.fio) LIKE LOWER(:query)',
+                'LOWER(u.email) LIKE LOWER(:query)',
+                'u.phone LIKE :query',
+            ))
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
-        return (int)$qb->getQuery()->getSingleScalarResult();
+        if ($roleCode !== null && $roleCode !== '') {
+            $qb->innerJoin('u.roles', 'filterRole')
+                ->andWhere('filterRole.code = :roleCode')
+                ->setParameter('roleCode', $roleCode);
+        }
+
+        if ($status !== null) {
+            $qb->andWhere('u.status = :status')
+                ->setParameter('status', $status);
+        }
     }
 
     public function countActiveByRoleCode(string $roleCode): int

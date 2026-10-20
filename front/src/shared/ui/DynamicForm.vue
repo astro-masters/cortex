@@ -28,21 +28,22 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'update:state': [state: FormState]
-	state: [state: FormState, dirtyFields: string[]]
-	dirtyFields: [fields: string[]]
-	submit: [state: FormState, dirtyFields: string[]]
+	(e: 'update:state', state: FormState): void
+	(e: 'state', state: FormState, dirtyFields: string[]): void
+	(e: 'dirtyFields', fields: string[]): void
+	(e: 'submit', state: FormState, dirtyFields: string[]): void
 }>()
 
 const state = ref<FormState>(createInitialFormState(props.definition, props.state))
 const initialState = ref<FormState>(structuredClone(toRaw(state.value)))
 const validator = computed(() => createDynamicFormValidator(props.definition.schema, props.definition.ui.fields))
-const validationErrors = computed(() => indexErrors(validator.value(state.value)))
+const validationErrors = ref<Record<string, string>>({})
 const renderers = nuxtUiFormRenderers
 
 watch(() => [props.definition, props.state] as const, ([definition, value]) => {
 	state.value = createInitialFormState(definition, value)
 	initialState.value = structuredClone(toRaw(state.value))
+	validationErrors.value = {}
 }, { deep: true })
 
 function dirtyFields(): string[] {
@@ -61,7 +62,8 @@ function updateField(name: string, value: FormState[string]): void {
 }
 
 function handleSubmit(): void {
-	const errors = validationErrors.value
+	const errors = indexErrors(validator.value(state.value))
+	validationErrors.value = errors
 	if (Object.keys(errors).length > 0) {
 		return
 	}

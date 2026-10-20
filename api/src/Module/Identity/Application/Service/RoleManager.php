@@ -74,13 +74,6 @@ readonly class RoleManager
     /** @param list<string> $permissionCodes */
     public function update(Role $role, string $name, array $permissionCodes): void
     {
-        if ($role->isSystem()) {
-            throw new IdentityException(
-                'Системную роль нельзя изменить через API.',
-                Response::HTTP_CONFLICT,
-                'system_role_cannot_be_updated',
-            );
-        }
         $role->rename(trim($name));
         $role->replacePermissions($this->resolvePermissions($permissionCodes));
         $this->entityManager->flush();

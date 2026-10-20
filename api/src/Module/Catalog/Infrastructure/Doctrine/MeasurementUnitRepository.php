@@ -48,4 +48,11 @@ final class MeasurementUnitRepository extends ServiceEntityRepository
     {
         return (int)$this->createQueryBuilder('u')->select('COUNT(u.id)')->andWhere('u.deletedAt IS NULL')->getQuery()->getSingleScalarResult();
     }
+
+    /** @return list<MeasurementUnit> */
+    public function findAllActive(): array
+    {
+        return $this->createQueryBuilder('u')->andWhere('u.deletedAt IS NULL')
+            ->orderBy('u.title', 'ASC')->getQuery()->getResult();
+    }
 }

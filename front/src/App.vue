@@ -16,16 +16,28 @@
 			]
 		},
 		input: {
-			base: 'rounded-full'
+			root: 'rounded-full bg-white',
+			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
 		},
 		select: {
-			base: 'rounded-full'
+			base: 'rounded-full bg-white text-[var(--cx-text)]',
+			value: 'text-[var(--cx-text)]',
+			placeholder: 'text-[var(--cx-muted)]'
 		},
 		selectMenu: {
-			base: 'rounded-full cursor-pointer'
+			base: 'rounded-full cursor-pointer bg-white text-[var(--cx-text)]',
+			content: 'bg-white text-[var(--cx-text)]',
+			item: 'cursor-pointer',
+			value: 'text-[var(--cx-text)]',
+			placeholder: 'text-[var(--cx-muted)]'
 		},
 		inputNumber: {
-			base: 'rounded-full'
+			root: 'rounded-full bg-white',
+			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
+		},
+		textarea: {
+			root: 'bg-white',
+			base: 'bg-transparent text-[var(--cx-text)] placeholder:text-[var(--cx-muted)]'
 		}
 	}
 </script>
@@ -38,3 +50,9 @@
 		</div>
 	</UApp>
 </template>
+
+<style>
+[role="checkbox"][data-slot="base"] {
+	border-radius: 4px !important;
+}
+</style>

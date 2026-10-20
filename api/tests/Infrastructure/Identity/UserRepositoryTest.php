@@ -29,6 +29,37 @@ final class UserRepositoryTest extends IdentityFeatureTestCase
         self::assertSame(1, $repository->countSearch($suffix));
     }
 
+    public function testFiltersSearchResultsByRoleAndStatus(): void
+    {
+        $suffix = bin2hex(random_bytes(4));
+        $roleCode = 'ROLE_FILTER_'.strtoupper($suffix);
+        $this->service(RoleManager::class)->create($roleCode, 'Роль для фильтра', []);
+        $active = $this->service(UserManager::class)->create(
+            "active-{$suffix}@example.com",
+            '+79'.random_int(10_000_000, 99_999_999),
+            self::PASSWORD,
+            "Активный {$suffix}",
+            'Тестировщик',
+            [$roleCode],
+        );
+        $blocked = $this->service(UserManager::class)->create(
+            "blocked-{$suffix}@example.com",
+            '+79'.random_int(10_000_000, 99_999_999),
+            self::PASSWORD,
+            "Заблокированный {$suffix}",
+            'Тестировщик',
+            [$roleCode],
+        );
+        $blocked->block();
+        $this->em()->flush();
+
+        $repository = $this->service(UserRepository::class);
+
+        self::assertSame([$active], $repository->search($suffix, 1, 10, $roleCode, UserStatus::Active));
+        self::assertSame([$blocked], $repository->search($suffix, 1, 10, $roleCode, UserStatus::Blocked));
+        self::assertSame(1, $repository->countSearch($suffix, $roleCode, UserStatus::Blocked));
+    }
+
     private function createSearchUser(string $email, string $phone, string $fio): User
     {
         return $this->service(UserManager::class)->create(

@@ -36,7 +36,13 @@ final class UserApiTest extends IdentityApiTestCase
 
         $collection = $this->get('/users?query='.urlencode($user['email']));
         self::assertOk($collection);
-        self::assertSame($id, $collection->toArray()[0]['id']);
+        self::assertSame($id, $collection->toArray()['collection'][0]['id']);
+        self::assertSame(['page' => 1, 'perPage' => 32, 'total' => 1, 'cntPages' => 1], $collection->toArray()['meta']);
+
+        $secondPage = $this->get('/users?query='.urlencode($user['email']).'&page=2&itemsPerPage=1');
+        self::assertOk($secondPage);
+        self::assertSame([], $secondPage->toArray()['collection']);
+        self::assertSame(['page' => 2, 'perPage' => 1, 'total' => 1, 'cntPages' => 1], $secondPage->toArray()['meta']);
 
         $updated = $this->patch('/users/'.$id, [
             'fio' => 'Петров Пётр Петрович',

@@ -31,6 +31,7 @@
   --cx-ease: #{$ease};
 
   --ui-primary: var(--cx-sand);
+  --ui-secondary: var(--cx-nav-active);
   --ui-bg: var(--cx-bg);
   --ui-text: var(--cx-text);
   --ui-border: var(--cx-border);
@@ -53,6 +54,18 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea {
+  background-color: #fff;
+  color: var(--cx-text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--cx-muted);
 }
 
 a[href],
