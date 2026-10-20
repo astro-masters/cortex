@@ -45,7 +45,7 @@
 	}))
 	const definition = computed(() => ({ version: 1 as const, schema: schema.value, ui: { fields: props.fields } }))
 	const activeFields = computed(() => props.fields.filter(field => hasValue(applied.value[field.name])))
-	const searchPlaceholder = computed(() => activeFields.value.length || search.value ? '' : `Поиск по ${props.searchTitle}`)
+	const searchPlaceholder = computed(() => `Поиск по ${props.searchTitle}`)
 
 	watch(() => props.modelValue, (value) => {
 		search.value = value.search
@@ -142,80 +142,66 @@
 <template>
 	<div class="grid-table-filter-wrap" :class="{ 'grid-table-filter-wrap--actions-only': !fields.length && !searchTitle }">
 		<div v-if="fields.length || searchTitle" class="grid-table-filter">
-			<UPopover v-if="fields.length" v-model:open="open" :content="{ align: 'start', side: 'bottom', sideOffset: 6 }" :ui="{ content: 'grid-table-filter__popover' }">
-				<div class="grid-table-filter__search" @click="open = true">
-					<div class="grid-table-filter__tokens">
-						<UBadge v-for="field in activeFields" :key="field.name" color="primary" variant="subtle" class="grid-table-filter__badge">
-							<span class="grid-table-filter__badge-label">{{ getFieldLabel(definition, field) }}: {{ fieldValueLabel(field) }}</span>
-							<button type="button" :aria-label="`Сбросить фильтр «${getFieldLabel(definition, field)}»`" @click.stop="removeField(field.name)">
-								<UIcon name="i-lucide-x" class="size-3.5" />
-							</button>
-						</UBadge>
-						<input
-							v-model="search"
-							class="grid-table-filter__input"
-							:placeholder="searchPlaceholder"
-							:aria-label="`Поиск по ${searchTitle}`"
-							@focus="open = true"
-							@keydown.enter.prevent="emitFilter"
-						/>
-					</div>
-					<button type="button" class="grid-table-filter__icon-button" aria-label="Применить поиск" @click.stop="emitFilter">
-						<UIcon name="i-lucide-search" class="size-5" />
-					</button>
-					<button v-if="search" type="button" class="grid-table-filter__icon-button" aria-label="Очистить поиск" @click.stop="clearSearch">
-						<UIcon name="i-lucide-x" class="size-5" />
-					</button>
-				</div>
-
-				<template #content>
-					<form class="grid-table-filter__panel" @submit.prevent="apply">
-						<header class="grid-table-filter__header">
-							<strong>Фильтры</strong>
-							<UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Закрыть фильтр" @click="close" />
-						</header>
-						<div class="grid-table-filter__fields">
-							<div v-for="field in fields" :key="field.name" class="grid-table-filter__field">
-								<label class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
-								<component
-									:is="renderers[resolveFieldWidget(field, getPropertySchema(schema, field.name))]"
-									:field="field"
-									:property-schema="getPropertySchema(schema, field.name)"
-									:model-value="draft[field.name]"
-									:root-schema="schema"
-									:options-loader="optionsLoader"
-									@update:model-value="draft[field.name] = $event"
-								/>
-							</div>
-						</div>
-							<footer class="grid-table-filter__actions">
-								<UButton color="primary" type="submit">Применить</UButton>
-								<UButton color="neutral" variant="outline" type="button" @click="reset">Сбросить</UButton>
-								<UButton color="neutral" variant="outline" type="button" @click="cancel">Отменить</UButton>
-						</footer>
-					</form>
-				</template>
-			</UPopover>
-			<div v-else class="grid-table-filter__search">
-				<div class="grid-table-filter__tokens">
-					<UBadge v-for="field in activeFields" :key="field.name" color="primary" variant="subtle" class="grid-table-filter__badge">
-						<span class="grid-table-filter__badge-label">{{ getFieldLabel(definition, field) }}: {{ fieldValueLabel(field) }}</span>
-						<button type="button" :aria-label="`Сбросить фильтр «${getFieldLabel(definition, field)}»`" @click.stop="removeField(field.name)">
-							<UIcon name="i-lucide-x" class="size-3.5" />
-						</button>
-					</UBadge>
-					<input v-model="search" class="grid-table-filter__input" :placeholder="searchPlaceholder" :aria-label="`Поиск по ${searchTitle}`" @keydown.enter.prevent="emitFilter" />
-				</div>
-				<button type="button" class="grid-table-filter__icon-button" aria-label="Применить поиск" @click="emitFilter">
-					<UIcon name="i-lucide-search" class="size-5" />
-				</button>
+			<div v-if="searchTitle" class="grid-table-filter__search">
+				<UIcon name="i-lucide-search" class="grid-table-filter__search-icon" aria-hidden="true" />
+				<input v-model="search" class="grid-table-filter__input" :placeholder="searchPlaceholder"
+					:aria-label="`Поиск по ${searchTitle}`" @keydown.enter.prevent="emitFilter" />
 				<button v-if="search" type="button" class="grid-table-filter__icon-button" aria-label="Очистить поиск" @click="clearSearch">
-					<UIcon name="i-lucide-x" class="size-5" />
+					<UIcon name="i-lucide-x" class="size-4" />
+				</button>
+				<button v-else type="button" class="grid-table-filter__icon-button" aria-label="Применить поиск" @click="emitFilter">
+					<UIcon name="i-lucide-arrow-right" class="size-4" />
 				</button>
 			</div>
+			<UPopover v-if="fields.length" v-model:open="open"
+				:content="{ align: 'start', side: 'bottom', sideOffset: 6 }"
+				:ui="{ content: 'grid-table-filter__popover shadow-xl' }"
+			>
+				<UButton class="grid-table-filter__trigger" color="neutral" variant="outline" icon="i-lucide-list-filter"
+					:aria-label="activeFields.length ? `Фильтры, применено: ${activeFields.length}` : 'Фильтры'">
+					Фильтры<span v-if="activeFields.length" class="grid-table-filter__count">{{ activeFields.length }}</span>
+				</UButton>
+				<template #content>
+					<div class="shadow-xl/30">
+						<form class="grid-table-filter__panel" @submit.prevent="apply">
+							<header class="grid-table-filter__header">
+								<strong>Фильтры</strong>
+								<UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Закрыть фильтр" @click="close" />
+							</header>
+							<div class="grid-table-filter__fields">
+								<div v-for="field in fields" :key="field.name" class="grid-table-filter__field">
+									<label class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
+									<component
+										:is="renderers[resolveFieldWidget(field, getPropertySchema(schema, field.name))]"
+										:field="field"
+										:property-schema="getPropertySchema(schema, field.name)"
+										:model-value="draft[field.name]"
+										:root-schema="schema"
+										:options-loader="optionsLoader"
+										@update:model-value="draft[field.name] = $event"
+									/>
+								</div>
+							</div>
+							<footer class="grid-table-filter__actions">
+								<UButton color="neutral" variant="ghost" type="button" @click="reset">Сбросить</UButton>
+								<UButton color="neutral" variant="outline" type="button" @click="cancel">Отменить</UButton>
+								<UButton color="primary" type="submit">Применить</UButton>
+							</footer>
+						</form>
+					</div>
+				</template>
+			</UPopover>
 		</div>
 		<div class="grid-table-filter__actions-table">
 			<slot name="actions" />
+		</div>
+		<div v-if="activeFields.length" class="grid-table-filter__active" aria-label="Применённые фильтры">
+			<UBadge v-for="field in activeFields" :key="field.name" color="primary" variant="subtle" class="grid-table-filter__badge">
+				<span class="grid-table-filter__badge-label">{{ getFieldLabel(definition, field) }}: {{ fieldValueLabel(field) }}</span>
+				<button type="button" :aria-label="`Сбросить фильтр «${getFieldLabel(definition, field)}»`" @click="removeField(field.name)">
+					<UIcon name="i-lucide-x" class="size-3.5" />
+				</button>
+			</UBadge>
 		</div>
 	</div>
 </template>
@@ -226,7 +212,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) max-content;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 	}
 
 	.grid-table-filter-wrap--actions-only {
@@ -234,18 +220,37 @@
 	}
 
 	.grid-table-filter {
-		border: 1px solid var(--cx-border);
-		border-radius: var(--cx-radius-lg);
-		background: var(--cx-surface-raised);
-		box-shadow: var(--cx-shadow-box);
-		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
 
-		&__actions-table {
-			display: flex;
-			justify-content: flex-end;
-			align-items: center;
-			min-height: 62px;
-		}
+	.grid-table-filter__actions-table {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		min-height: 38px;
+	}
+
+	.grid-table-filter__active {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.grid-table-filter__trigger {
+		min-height: 38px;
+	}
+
+	.grid-table-filter__count {
+		min-width: 18px;
+		padding: 0 4px;
+		border-radius: var(--cx-control-radius);
+		background: var(--cx-surface);
+		font-size: 11px;
+		text-align: center;
 	}
 
 	@media (max-width: 700px) {
@@ -262,18 +267,25 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 48px;
-		padding: 6px 10px;
+		width: min(360px, 100%);
+		min-height: 38px;
+		padding: 4px 8px 4px 11px;
+		border: 1px solid var(--cx-border);
+		border-radius: var(--cx-control-radius);
+		background: var(--cx-surface-raised);
 		cursor: text;
 	}
 
-	.grid-table-filter__tokens {
-		display: flex;
-		align-items: center;
-		flex: 1;
-		flex-wrap: wrap;
-		gap: 6px;
-		min-width: 0;
+	.grid-table-filter__search:focus-within {
+		border-color: var(--cx-green-ink);
+		outline: 1px solid var(--cx-green-ink);
+	}
+
+	.grid-table-filter__search-icon {
+		width: 16px;
+		height: 16px;
+		flex: 0 0 auto;
+		color: var(--cx-muted);
 	}
 
 	.grid-table-filter__badge {
@@ -297,10 +309,12 @@
 
 	.grid-table-filter__input {
 		flex: 1;
-		min-width: 140px;
+		min-width: 0;
+		border: 0;
 		outline: none;
 		background: transparent;
 		color: var(--cx-text);
+		font-size: 13px;
 	}
 
 	.grid-table-filter__input::placeholder {
@@ -322,19 +336,18 @@
 	}
 
 	:global(.grid-table-filter__popover) {
-		width: min(860px, calc(100vw - 32px));
+		width: min(420px, calc(100vw - 32px));
 		max-height: min(75vh, 720px);
 		overflow: auto;
 		padding: 0;
 		border-color: var(--cx-border);
 		background: var(--cx-surface-raised);
-		box-shadow: var(--cx-shadow-box);
 	}
 
 	.grid-table-filter__panel {
 		display: grid;
-		gap: 18px;
-		padding: 18px 22px;
+		gap: 14px;
+		padding: 16px;
 	}
 
 	.grid-table-filter__header {
@@ -346,19 +359,19 @@
 
 	.grid-table-filter__fields {
 		display: grid;
-		gap: 14px;
+		gap: 12px;
 	}
 
 	.grid-table-filter__field {
 		display: grid;
-		grid-template-columns: minmax(140px, 3fr) minmax(0, 7fr);
-		align-items: center;
-		gap: 16px;
+		min-width: 0;
+		gap: 5px;
 	}
 
 	.grid-table-filter__label {
 		color: var(--cx-text-2);
-		text-align: right;
+		font-size: 12px;
+		font-weight: 600;
 	}
 
 	.grid-table-filter__actions {
@@ -370,13 +383,8 @@
 	}
 
 	@media (max-width: 600px) {
-		.grid-table-filter__field {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 6px;
-		}
-		.grid-table-filter__label {
-			text-align: left;
-		}
+		.grid-table-filter { flex-wrap: wrap; }
+		.grid-table-filter__search { width: 100%; }
 		.grid-table-filter__panel {
 			padding: 14px;
 		}

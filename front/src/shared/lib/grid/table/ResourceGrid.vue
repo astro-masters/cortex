@@ -3,9 +3,9 @@
 	import { useRoute } from 'vue-router'
 	import type { CellContext, Row } from '@tanstack/vue-table'
 	import { isAppApiError, useApiClient } from '@/shared/api'
-	import type { FormOptionsLoader, FormOptionItem } from '@/shared/lib/dynamic-form/core'
+	import type { FormOptionItem, FormOptionsLoader } from '@/shared/lib/dynamic-form/core'
 	import GridTable from './GridTable.vue'
-	import { useGridQuery, type GridQueryField } from './composable/useGridQuery'
+	import { type GridQueryField, useGridQuery } from './composable/useGridQuery'
 	import type { GridTableColumn, GridTableFilterField } from './types'
 
 	type ColumnDescription = {
@@ -51,10 +51,12 @@
 		accessorKey: description.key,
 		label: description.label,
 		isSortable: description.sortable,
-		meta: description.wrap || description.width ? { style: {
-			th: description.width ? { width: description.width, maxWidth: description.width } : undefined,
-			td: { ...(description.width ? { width: description.width, maxWidth: description.width } : {}), whiteSpace: 'normal', overflowWrap: 'anywhere' },
-		} } : undefined,
+		meta: description.wrap || description.width ? {
+			style: {
+				th: description.width ? { width: description.width, maxWidth: description.width } : undefined,
+				td: { ...(description.width ? { width: description.width, maxWidth: description.width } : {}), whiteSpace: 'normal', overflowWrap: 'anywhere' },
+			}
+		} : undefined,
 		cell: description.format ? (context: CellContext<TData, unknown>) => renderCell(context.row, description) : undefined,
 	} as GridTableColumn<TData>)))
 
@@ -64,11 +66,28 @@
 		if (column.format === 'map') return column.labels?.[String(typeof value === 'boolean' ? Number(value) : value)] ?? String(value ?? '—')
 		if (column.format === 'badges') {
 			if (!Array.isArray(value) || value.length === 0) return 'Нет прав'
-			const badges = value.slice(0, 10).map((item: unknown) => h(resolveComponent('UBadge'), {
-				key: String(item), color: 'neutral', variant: 'subtle', label: column.labels?.[String(item)] ?? String(item),
+			const label = (item: unknown) => column.labels?.[String(item)] ?? String(item)
+			const badges = value.slice(0, 2).map((item: unknown) => h(resolveComponent('UBadge'), {
+				key: String(item), color: 'neutral', variant: 'subtle', label: label(item), class: 'max-w-44 truncate',
 			}))
-			if (value.length > 10) badges.push(h(resolveComponent('UBadge'), { color: 'neutral', variant: 'outline', label: `ещё ${value.length - 10}` }))
-			return h('div', { class: 'flex flex-wrap gap-1' }, badges)
+			if (value.length > 2) badges.push(h(resolveComponent('UPopover'), {
+				key: 'more',
+				content: { align: 'end', side: 'bottom' },
+				ui: { content: 'grid-table-badge-popover' },
+			}, {
+				default: () => h(resolveComponent('UButton'), {
+					label: `ещё ${value.length - 2}`,
+					color: 'neutral',
+					variant: 'outline',
+					size: 'xs',
+					'aria-label': `Показать все права доступа: ${value.length}`,
+				}),
+				content: () => h('div', { class: 'grid-table-badge-popover__body' }, [
+					h('strong', `Права доступа · ${value.length}`),
+					h('ul', value.map((item: unknown) => h('li', { key: String(item) }, label(item)))),
+				]),
+			}))
+			return h('div', { class: 'flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap' }, badges)
 		}
 		return String(value ?? '')
 	}
@@ -161,6 +180,39 @@
 </template>
 
 <style scoped>
-	.grid-resource-state { display: grid; gap: 10px; }
-	.grid-resource-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-lg); }
+	.grid-resource-state {
+		display: grid;
+		gap: 10px;
+	}
+
+	.grid-resource-error {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 16px;
+		border: 1px solid var(--cx-border);
+		border-radius: var(--cx-radius-lg);
+	}
+
+	:global(.grid-table-badge-popover) {
+		width: min(360px, calc(100vw - 32px));
+		max-height: min(60vh, 420px);
+		overflow: auto;
+		padding: 0;
+		border-color: var(--cx-border);
+		background: var(--cx-surface-raised);
+	}
+
+	:global(.grid-table-badge-popover__body) {
+		padding: 14px 16px;
+		font-size: 13px;
+	}
+
+	:global(.grid-table-badge-popover__body ul) {
+		display: grid;
+		gap: 7px;
+		margin: 10px 0 0;
+		padding-left: 18px;
+	}
 </style>

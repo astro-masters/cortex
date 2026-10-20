@@ -220,9 +220,9 @@
 			height: 29px;
 			display: grid;
 			place-items: center;
-			border: 1px solid var(--cx-green);
+			border: 1px solid var(--cx-nav-muted);
 			border-radius: var(--cx-radius-md);
-			color: var(--cx-green);
+			color: var(--cx-nav-text);
 			font: 700 13px var(--cx-font-mono);
 		}
 
@@ -276,11 +276,11 @@
 			}
 
 			&--active .navigation__icon {
-				color: var(--cx-green);
+				color: var(--cx-nav-text);
 			}
 
 			&:focus-visible {
-				outline: 2px solid var(--cx-green);
+				outline: 2px solid var(--cx-nav-text);
 				outline-offset: -2px;
 			}
 		}
@@ -296,9 +296,9 @@
 		min-width: 0;
 
 		&__main {
-			max-width: 1680px;
+			max-width: 1540px;
 			margin: 0 auto;
-			padding: 24px 28px;
+			padding: 32px 36px;
 		}
 	}
 
@@ -306,14 +306,14 @@
 		position: sticky;
 		top: 0;
 		z-index: 20;
-		height: 68px;
+		height: 64px;
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 0 28px;
+		padding: 0 36px;
 		border-bottom: 1px solid var(--cx-border);
-		background: color-mix(in srgb, var(--cx-bg) 93%, transparent);
-		backdrop-filter: blur(14px);
+		background: color-mix(in srgb, var(--cx-surface-raised) 96%, transparent);
+		backdrop-filter: blur(10px);
 
 		&__menu {
 			display: none;
@@ -386,24 +386,8 @@
 
 	.cortex-sidebar-surface {
 		isolation: isolate;
-		background:
-			radial-gradient(ellipse at 8% 4%, #34665033, transparent 47%),
-			radial-gradient(ellipse at 100% 86%, #020c10aa, transparent 70%),
-			var(--cx-nav);
+		background: var(--cx-nav);
 		color: var(--cx-nav-text);
-
-		&::before {
-			position: absolute;
-			inset: 0;
-			z-index: -1;
-			background: url('./sidebar-leather-noise.svg') repeat;
-			background-size: 260px 260px;
-			mix-blend-mode: soft-light;
-			opacity: .3;
-			filter: contrast(1.45);
-			pointer-events: none;
-			content: '';
-		}
 	}
 
 	.sidebar-header {
@@ -422,7 +406,7 @@
 	}
 
 	.sidebar-rail:hover::after {
-		background: var(--cx-green);
+		background: var(--cx-nav-muted);
 	}
 
 	.cortex-sidebar-drawer {
@@ -436,7 +420,7 @@
 		flex-direction: column;
 		border-right: 1px solid var(--cx-nav-border);
 		border-radius: 0 10px 10px 0;
-		box-shadow: 12px 0 32px #020c1066;
+		box-shadow: 12px 0 32px #1c292526;
 	}
 
 	@media (min-width: 1024px) {
