@@ -158,9 +158,9 @@
 		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle"
 			:description="drawerMode === 'edit' ? selectedProduct?.metricTitle : undefined"
-			:ui="{ overlay: 'z-[100]', content: 'products-drawer z-[101]' }">
+			:ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
 			<template #body>
-				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || unitsLoading || unitsError" @submit="saveProduct">
+				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :busy="saving || unitsLoading || unitsError" @submit="saveProduct">
 					<template #actions="{ submit }">
 						<div class="products-page__actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
@@ -232,7 +232,6 @@
 
 	.products-page__actions {
 		justify-content: flex-end;
-		margin-top: 18px;
 	}
 
 	.products-page__message {
@@ -240,8 +239,4 @@
 		color: var(--cx-danger-ink, #b42318);
 	}
 
-	:global(.products-drawer) {
-		width: min(520px, 100vw);
-		max-width: none;
-	}
 </style>

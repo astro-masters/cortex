@@ -9,9 +9,21 @@ const routes: RouteRecordRaw[] = [
     },
     {
         path: 'estimates/:contractId/:estimateId/:contractNumber',
-        name: 'estimate-detail',
-        component: () => import('../../pages/EstimateDetailPage.vue'),
-        meta: { title: 'Смета договора' },
+        component: () => import('../../pages/EstimateDetailLayout.vue'),
+        children: [
+            {
+                path: '',
+                name: 'estimate-detail',
+                component: () => import('../../pages/EstimateGroupedPage.vue'),
+                meta: { title: 'Смета договора' },
+            },
+            {
+                path: 'flat',
+                name: 'estimate-detail-flat',
+                component: () => import('../../pages/EstimateDetailPage.vue'),
+                meta: { title: 'Смета договора' },
+            },
+        ],
     },
 ]
 
