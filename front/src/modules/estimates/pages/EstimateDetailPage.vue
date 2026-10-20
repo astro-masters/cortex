@@ -178,14 +178,14 @@
 		</div>
 		<GridTable v-else name="estimate-positions" :data="rows" :columns="columns" :row-actions="rowActions" :row-style="rowStyle" cell-class="p-2" empty="В опубликованной версии нет строк." />
 
-		<UDrawer v-model:open="drawerOpen" direction="right" title="Редактирование позиции" description="Изменения сохраняются в текущей опубликованной версии." :ui="{ content: 'estimate-edit-drawer' }">
+		<UDrawer v-model:open="drawerOpen" direction="right" title="Редактирование позиции" description="Изменения сохраняются в текущей опубликованной версии." :ui="{ content: 'cortex-grid-drawer' }">
 			<template #body>
 				<div v-if="selected" class="estimate-detail__form">
 					<p class="estimate-detail__code">
 						{{ selected.externalCode }} ·
 						{{ selected.type === 'material' ? 'Товар' : selected.type === 'work' ? 'Работа' : 'Группа' }}
 					</p>
-					<DynamicForm :definition="formDefinition" :state="formState" :busy="saving" submit-label="Сохранить изменения" @submit="savePosition">
+					<DynamicForm class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :busy="saving" submit-label="Сохранить изменения" @submit="savePosition">
 						<template #actions="{ submit }">
 							<div class="estimate-detail__actions">
 								<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
@@ -272,11 +272,6 @@
 		margin: 0;
 		color: var(--cx-danger, #d44);
 		font-size: 12px;
-	}
-
-	:global(.estimate-edit-drawer) {
-		width: min(520px, 100vw);
-		max-width: none;
 	}
 
 	@media (max-width: 700px) {

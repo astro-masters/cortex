@@ -111,3 +111,18 @@ button:not(:disabled),
   outline: 2px solid var(--cx-green-ink);
   outline-offset: 2px;
 }
+
+.cortex-grid-drawer {
+  width: min(520px, 100vw);
+  max-width: none;
+}
+
+.cortex-grid-drawer [data-slot="container"] {
+  height: 100%;
+}
+
+.cortex-grid-drawer [data-slot="body"] {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}

@@ -121,9 +121,9 @@
 				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="void openCreate()">Создать</UButton>
 			</template>
 		</ResourceGrid>
-		<UDrawer v-model:open="drawerOpen" direction="right" title="Создание пользователя" :ui="{ overlay: 'z-[100]', content: 'identity-role-drawer z-[101]' }">
+		<UDrawer v-model:open="drawerOpen" direction="right" title="Создание пользователя" :ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
 			<template #body>
-				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || rolesLoading" @submit="saveUser">
+				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :busy="saving || rolesLoading" @submit="saveUser">
 					<template #actions="{ submit }">
 						<div class="identity-users__form-actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
@@ -142,17 +142,11 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: 8px;
-		margin-top: 18px;
 	}
 
 	.identity-users__save-error {
 		margin: 12px 0 0;
 		color: var(--cx-danger-ink, #b42318);
-	}
-
-	:global(.identity-role-drawer) {
-		width: min(520px, 100vw);
-		max-width: none;
 	}
 
 </style>

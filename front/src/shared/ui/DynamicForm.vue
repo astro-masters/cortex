@@ -103,11 +103,13 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 				/>
 			</UFormField>
 		</div>
-		<slot name="actions" :state="state" :dirty-fields="dirtyFields()" :submit="handleSubmit">
-			<UButton v-if="submitLabel" type="submit" :disabled="busy" :loading="busy">
-				{{ submitLabel }}
-			</UButton>
-		</slot>
+		<div v-if="$slots.actions || submitLabel" class="dynamic-form__actions">
+			<slot name="actions" :state="state" :dirty-fields="dirtyFields()" :submit="handleSubmit">
+				<UButton v-if="submitLabel" type="submit" :disabled="busy" :loading="busy">
+					{{ submitLabel }}
+				</UButton>
+			</slot>
+		</div>
 	</form>
 </template>
 
@@ -123,6 +125,33 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 
 	&__control {
 		width: 100%;
+	}
+
+	&__actions {
+		min-width: 0;
+	}
+
+	&--drawer {
+		min-height: 100%;
+		grid-template-rows: minmax(0, 1fr) auto;
+		gap: 0;
+
+		.dynamic-form__fields {
+			align-content: start;
+			gap: 18px;
+			padding: 4px 0 24px;
+		}
+
+		.dynamic-form__actions {
+			position: sticky;
+			bottom: 0;
+			display: flex;
+			justify-content: flex-end;
+			gap: 8px;
+			padding: 16px 0 0;
+			border-top: 1px solid var(--cx-border);
+			background: var(--cx-surface-raised);
+		}
 	}
 }
 </style>

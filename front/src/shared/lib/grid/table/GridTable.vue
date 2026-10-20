@@ -240,7 +240,7 @@
 				:sorting-options="sortingValue !== undefined ? { manualSorting: true } : undefined"
 				:loading="loading"
 				:empty="empty"
-				:ui="{ th: 'px-3 py-2.5', td: cellClass ?? 'px-3 py-2.5' }"
+				:ui="{ th: 'px-3.5 py-3', td: cellClass ?? 'px-3.5 py-3' }"
 				:meta="rowStyle ? { style: { tr: rowStyle } } : undefined"
 				class="grid-table__table"
 			>
@@ -289,12 +289,10 @@
 
 	:deep(thead th) {
 		border-bottom: 1px solid var(--cx-border);
-		background: var(--cx-bg);
+		background: var(--cx-surface);
 		color: var(--cx-text-2);
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 600;
-		letter-spacing: .04em;
-		text-transform: uppercase;
 		white-space: nowrap;
 	}
 

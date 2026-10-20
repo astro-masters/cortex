@@ -3,10 +3,12 @@
 	import { storeToRefs } from 'pinia'
 	import { useRoute } from 'vue-router'
 	import { useAppShellStore } from '../model/useAppShellStore'
+	import { useSessionStore } from '../model/useSessionStore'
 	import TransitionRoute from "@/shared/ui/route/TransitionRoute.vue";
 
 	const route = useRoute()
 	const shell = useAppShellStore()
+	const session = useSessionStore()
 	const { sidebarOpen } = storeToRefs(shell)
 	const mobileMedia = window.matchMedia('(max-width: 1023px)')
 	const isMobile = shallowRef(mobileMedia.matches)
@@ -16,13 +18,34 @@
 	const isEstimateDetail = computed(() => route.name === 'estimate-detail' || route.name === 'estimate-detail-flat')
 	const estimateContractNumber = computed(() => String(route.params.contractNumber ?? ''))
 
-	const navigation = [
-		{ to: '/', label: 'Обзор', icon: 'i-lucide-layout-dashboard' },
-		{ to: '/projects', label: 'Проекты', icon: 'i-lucide-building-2' },
-		{ to: '/estimates', label: 'Сметы', icon: 'i-lucide-list-tree' },
-		{ to: '/products', label: 'Товары', icon: 'i-lucide-package' },
-		{ to: '/identity', label: 'Пользователи и доступы', icon: 'i-lucide-shield-check' }
+	const navigationGroups = [
+		{
+			label: 'Система',
+			items: [
+				{ to: '/', label: 'Обзор', icon: 'i-lucide-layout-dashboard' },
+				{ to: '/projects', label: 'Проекты', icon: 'i-lucide-building-2' },
+				{ to: '/estimates', label: 'Сметы', icon: 'i-lucide-list-tree' },
+			],
+		},
+		{
+			label: 'Каталог',
+			items: [
+				{ to: '/products', label: 'Товары', icon: 'i-lucide-package' },
+			],
+		},
+		{
+			label: 'Склад',
+			items: [
+				{ to: '/inventory', label: 'Остатки', icon: 'i-lucide-boxes' },
+				{ to: '/documents', label: 'Документы', icon: 'i-lucide-files' },
+				{ to: '/warehouses', label: 'Склады', icon: 'i-lucide-warehouse' },
+			],
+		},
 	]
+	const accountLink = { to: '/identity/users', label: 'Пользователи и доступы', icon: 'i-lucide-users-round' }
+	const userName = computed(() => session.user?.fio || 'Пользователь')
+	const userEmail = computed(() => session.user?.email || '')
+	const userInitials = computed(() => userName.value.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toLocaleUpperCase('ru-RU') ?? '').join(''))
 
 	function updateMobileMode(event: MediaQueryListEvent): void {
 		isMobile.value = event.matches
@@ -55,6 +78,7 @@
 				inner: 'cortex-sidebar-surface',
 				header: 'sidebar-header',
 				body: 'sidebar-body',
+				footer: 'sidebar-footer',
 				rail: 'sidebar-rail'
 			}"
 		>
@@ -83,22 +107,44 @@
 
 			<template #default="{ state }">
 				<nav class="navigation" aria-label="Основная навигация">
-					<span v-if="state === 'expanded'" class="navigation__label">Система</span>
-					<RouterLink
-						v-for="item in navigation"
-						:key="item.to"
-						:to="item.to"
-						:title="state === 'collapsed' ? item.label : undefined"
-						:aria-label="state === 'collapsed' ? item.label : undefined"
-						class="navigation__link"
-						active-class="navigation__link--active"
-						:exact-active-class="item.to === '/' ? 'navigation__link--active' : undefined"
-						@click="closeMobileSidebar"
-					>
-						<UIcon :name="item.icon" class="navigation__icon" />
-						<span v-if="state === 'expanded'">{{ item.label }}</span>
-					</RouterLink>
+					<div v-for="group in navigationGroups" :key="group.label" class="navigation__group">
+						<span v-if="state === 'expanded'" class="navigation__label">{{ group.label }}</span>
+						<RouterLink
+							v-for="item in group.items"
+							:key="item.to"
+							:to="item.to"
+							:title="state === 'collapsed' ? item.label : undefined"
+							:aria-label="state === 'collapsed' ? item.label : undefined"
+							class="navigation__link"
+							active-class="navigation__link--active"
+							:exact-active-class="item.to === '/' ? 'navigation__link--active' : undefined"
+							@click="closeMobileSidebar"
+						>
+							<UIcon :name="item.icon" class="navigation__icon" />
+							<span v-if="state === 'expanded'">{{ item.label }}</span>
+						</RouterLink>
+					</div>
 				</nav>
+			</template>
+			<template #footer="{ state }">
+				<RouterLink
+					:to="accountLink.to"
+					:title="state === 'collapsed' ? accountLink.label : undefined"
+					:aria-label="state === 'collapsed' ? accountLink.label : undefined"
+					class="navigation__link sidebar-account-link"
+					active-class="navigation__link--active"
+					@click="closeMobileSidebar"
+				>
+					<UIcon :name="accountLink.icon" class="navigation__icon" />
+					<span v-if="state === 'expanded'">{{ accountLink.label }}</span>
+				</RouterLink>
+				<div v-if="state === 'expanded'" class="sidebar-profile">
+					<span class="sidebar-profile__avatar">{{ userInitials }}</span>
+					<span class="sidebar-profile__copy"><strong>{{ userName }}</strong><small>{{ userEmail }}</small></span>
+				</div>
+				<div v-else class="sidebar-profile sidebar-profile--collapsed" :title="userName">
+					<span class="sidebar-profile__avatar">{{ userInitials }}</span>
+				</div>
 			</template>
 		</USidebar>
 
@@ -132,20 +178,32 @@
 					/>
 				</div>
 				<div class="sidebar-body">
-					<nav class="navigation" aria-label="Основная навигация">
-						<span class="navigation__label">Система</span>
-						<RouterLink
-							v-for="item in navigation"
-							:key="item.to"
-							:to="item.to"
-							class="navigation__link"
-							active-class="navigation__link--active"
-							:exact-active-class="item.to === '/' ? 'navigation__link--active' : undefined"
-							@click="closeMobileSidebar"
-						>
-							<UIcon :name="item.icon" class="navigation__icon" />
-							<span>{{ item.label }}</span>
-						</RouterLink>
+					<nav class="navigation navigation--mobile" aria-label="Основная навигация">
+						<div v-for="group in navigationGroups" :key="group.label" class="navigation__group">
+							<span class="navigation__label">{{ group.label }}</span>
+							<RouterLink
+								v-for="item in group.items"
+								:key="item.to"
+								:to="item.to"
+								class="navigation__link"
+								active-class="navigation__link--active"
+								:exact-active-class="item.to === '/' ? 'navigation__link--active' : undefined"
+								@click="closeMobileSidebar"
+							>
+								<UIcon :name="item.icon" class="navigation__icon" />
+								<span>{{ item.label }}</span>
+							</RouterLink>
+						</div>
+						<div class="sidebar-mobile-footer">
+							<RouterLink :to="accountLink.to" class="navigation__link" active-class="navigation__link--active" @click="closeMobileSidebar">
+								<UIcon :name="accountLink.icon" class="navigation__icon" />
+								<span>{{ accountLink.label }}</span>
+							</RouterLink>
+							<div class="sidebar-profile">
+								<span class="sidebar-profile__avatar">{{ userInitials }}</span>
+								<span class="sidebar-profile__copy"><strong>{{ userName }}</strong><small>{{ userEmail }}</small></span>
+							</div>
+						</div>
 					</nav>
 				</div>
 			</template>
@@ -249,6 +307,15 @@
 		gap: 4px;
 		width: 100%;
 
+		&__group {
+			display: grid;
+			gap: 4px;
+		}
+
+		&__group + &__group {
+			margin-top: 14px;
+		}
+
 		&__label {
 			padding: 12px 10px 5px;
 			color: var(--cx-nav-muted);
@@ -289,6 +356,63 @@
 			width: 18px;
 			height: 18px;
 		}
+	}
+
+	.navigation--mobile {
+		min-height: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sidebar-account-link {
+		margin: 10px 0 8px;
+	}
+
+	.sidebar-profile {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px 10px 4px;
+		border-top: 1px solid var(--cx-nav-border);
+		color: var(--cx-nav-text);
+
+		&__avatar {
+			width: 32px;
+			height: 32px;
+			flex: none;
+			display: grid;
+			place-items: center;
+			border-radius: 50%;
+			background: var(--cx-surface-2);
+			color: var(--cx-green-ink);
+			font-size: 11px;
+			font-weight: 600;
+		}
+
+		&__copy {
+			min-width: 0;
+			display: grid;
+			gap: 2px;
+
+			strong,
+			small {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+
+			strong { font-size: 12px; font-weight: 500; }
+			small { color: var(--cx-nav-muted); font-size: 10px; }
+		}
+
+		&--collapsed { justify-content: center; padding-inline: 0; }
+	}
+
+	.sidebar-mobile-footer {
+		margin-top: auto;
+		padding-top: 14px;
+		border-top: 1px solid var(--cx-nav-border);
 	}
 
 	.workspace {
@@ -403,6 +527,13 @@
 		flex: 1;
 		overflow-y: auto;
 		padding: 16px 10px;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sidebar-footer {
+		padding: 8px 10px 16px;
+		border-top: 1px solid var(--cx-nav-border);
 	}
 
 	.sidebar-rail:hover::after {
@@ -431,6 +562,16 @@
 
 		.sidebar-root[data-state='collapsed'] .sidebar-body {
 			padding: 16px 8px;
+		}
+
+		.sidebar-root[data-state='collapsed'] .sidebar-account-link {
+			justify-content: center;
+			margin-inline: 8px;
+			padding-inline: 0;
+		}
+
+		.sidebar-root[data-state='collapsed'] .sidebar-footer {
+			padding-inline: 8px;
 		}
 
 		.sidebar-root[data-state='collapsed'] .navigation__link {

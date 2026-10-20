@@ -285,11 +285,11 @@
 				</aside>
 			</div>
 		</div>
-		<UDrawer v-model:open="drawerOpen" direction="right" title="Редактирование позиции" description="Изменения сохраняются в текущей опубликованной версии." :ui="{ content: 'estimate-grouped-drawer' }">
+		<UDrawer v-model:open="drawerOpen" direction="right" title="Редактирование позиции" description="Изменения сохраняются в текущей опубликованной версии." :ui="{ content: 'cortex-grid-drawer' }">
 			<template #body>
 				<div v-if="selected" class="estimate-grouped__form">
 					<p class="estimate-grouped__selected-code">{{ selected.externalCode }} · {{ selected.type === 'work' ? 'Работа' : 'Товар' }}</p>
-					<DynamicForm :definition="formDefinition" :state="formState" :busy="saving" @submit="savePosition">
+					<DynamicForm class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :busy="saving" @submit="savePosition">
 						<template #actions="{ submit }">
 							<div class="estimate-grouped__form-actions">
 								<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
@@ -363,9 +363,8 @@
 	.estimate-grouped__properties dd { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
 	.estimate-grouped__form { display: grid; gap: 16px; }
 	.estimate-grouped__form .estimate-grouped__selected-code { margin: 0; }
-	.estimate-grouped__form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+	.estimate-grouped__form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 	.estimate-grouped__save-error { margin: 0; color: var(--cx-danger-ink, #b42318); font-size: 12px; }
-	:global(.estimate-grouped-drawer) { width: min(520px, 100vw); max-width: none; }
 	@media (max-width: 1180px) { .estimate-grouped__workspace { grid-template-columns: minmax(170px, 24%) minmax(0, 1fr); } .estimate-grouped__properties { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--cx-border); } }
 	@media (max-width: 700px) { .estimate-grouped__heading, .estimate-grouped__tools { flex-direction: column; align-items: stretch; } .estimate-grouped__heading-actions { flex-wrap: wrap; } .estimate-grouped__workspace { display: block; } .estimate-grouped__sections { border-right: 0; border-bottom: 1px solid var(--cx-border); max-height: 180px; overflow: auto; } .estimate-grouped__search { flex: none; } .estimate-grouped__tabs { width: 100%; } .estimate-grouped__tabs button { flex: 1; } }
 </style>

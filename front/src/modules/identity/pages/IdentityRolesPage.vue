@@ -159,9 +159,9 @@
 				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="void openCreate()">Создать</UButton>
 			</template>
 		</ResourceGrid>
-		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle" :description="drawerDescription" :ui="{ overlay: 'z-[100]', content: 'identity-role-drawer z-[101]' }">
+		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle" :description="drawerDescription" :ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
 			<template #body>
-				<DynamicForm v-if="drawerOpen" :definition="roleFormDefinition" :state="formState" :busy="saving || permissionsLoading || permissionsError" @submit="saveRole">
+				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="roleFormDefinition" :state="formState" :busy="saving || permissionsLoading || permissionsError" @submit="saveRole">
 					<template #actions="{ submit }">
 						<div class="identity-roles__form-actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
@@ -189,7 +189,6 @@
 </template>
 
 <style scoped lang="scss">
-	.identity-roles__form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+	.identity-roles__form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 	.identity-roles__save-error { margin: 12px 0 0; color: var(--cx-danger-ink, #b42318); }
-	:global(.identity-role-drawer) { width: min(520px, 100vw); max-width: none; }
 </style>
