@@ -7,6 +7,8 @@
 	import type { IdentityPermission, IdentityRole } from '../api'
 	import { createRole, deleteRole, loadPermissions, updateRole } from '../api'
 	import IdentityPageShell from './IdentityPageShell.vue'
+	import { useStyledToast } from "@/app/composable/useStyledToast";
+	const { apiError, apiSuccess } = useStyledToast();
 
 	type DrawerMode = 'create' | 'edit'
 
@@ -111,8 +113,10 @@
 			await grid.value?.refresh()
 			drawerOpen.value = false
 			selectedRole.value = null
+			apiSuccess('Мы сохранили роль')
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить роль.'
+			apiError(cause)
 		} finally {
 			saving.value = false
 		}
@@ -152,7 +156,7 @@
 	<IdentityPageShell title="Роли" description="Роли системы и связанные с ними права доступа.">
 		<ResourceGrid ref="grid" uri="/roles" :row-actions="rowActions" empty="Роли не найдены.">
 			<template #actions>
-				<UButton trailing-icon="i-lucide-plus" color="info" @click="void openCreate()">Создать</UButton>
+				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="void openCreate()">Создать</UButton>
 			</template>
 		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle" :description="drawerDescription" :ui="{ overlay: 'z-[100]', content: 'identity-role-drawer z-[101]' }">
@@ -160,8 +164,8 @@
 				<DynamicForm v-if="drawerOpen" :definition="roleFormDefinition" :state="formState" :busy="saving || permissionsLoading || permissionsError" @submit="saveRole">
 					<template #actions="{ submit }">
 						<div class="identity-roles__form-actions">
-							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton :loading="saving || permissionsLoading" :disabled="permissionsError" @click="submit">Сохранить</UButton>
+							<UButton color="error" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
+							<UButton color="success" :loading="saving || permissionsLoading" :disabled="permissionsError" @click="submit">Сохранить</UButton>
 						</div>
 					</template>
 				</DynamicForm>

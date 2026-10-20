@@ -7,6 +7,8 @@
 	import type { IdentityRole, IdentityUser } from '../api'
 	import { createUser, loadRoles } from '../api'
 	import IdentityPageShell from './IdentityPageShell.vue'
+	import { useStyledToast } from "@/app/composable/useStyledToast";
+	const { apiError, apiSuccess } = useStyledToast();
 
 	const client = useApiClient()
 	const grid = useTemplateRef<{ refresh(): Promise<void> }>('grid')
@@ -26,7 +28,7 @@
 			properties: {
 				fio: { type: 'string', minLength: 1, maxLength: 255 },
 				email: { type: 'string', minLength: 1, maxLength: 254, format: 'email' },
-				phone: { type: 'string', minLength: 1, maxLength: 32 },
+				phone: { type: 'string', minLength: 18, maxLength: 18, pattern: '^\\+7 \\(\\d{3}\\) \\d{3}-\\d{2}-\\d{2}$' },
 				workPosition: { type: 'string', minLength: 1, maxLength: 255 },
 				roles: { type: 'array', minItems: 1, items: { type: 'string' } },
 				password: { type: 'string', minLength: 12 },
@@ -36,7 +38,7 @@
 			fields: [
 				{ name: 'fio', widget: 'text', label: 'ФИО', placeholder: 'Введите ФИО' },
 				{ name: 'email', widget: 'text', label: 'Email', placeholder: 'name@example.com', rendererOptions: { type: 'email' } },
-				{ name: 'phone', widget: 'text', label: 'Телефон', placeholder: '+7 900 000-00-00', rendererOptions: { type: 'tel' } },
+				{ name: 'phone', widget: 'text', label: 'Телефон', placeholder: '+7 (900) 000-00-00', rendererOptions: { type: 'tel', mask: '+7 (###) ###-##-##' } },
 				{ name: 'workPosition', widget: 'text', label: 'Должность', placeholder: 'Введите должность' },
 				{
 					name: 'roles', widget: 'multiselect', label: 'Роли', placeholder: 'Выберите роли',
@@ -46,7 +48,12 @@
 				},
 				{
 					name: 'password', widget: 'text', label: 'Пароль', placeholder: 'Не менее 12 символов',
-					help: 'Пароль потребуется пользователю для входа.', rendererOptions: { type: 'password' },
+					help: 'Пароль потребуется пользователю для входа.',
+					rendererOptions: {
+						type: 'password',
+						showPasswordToggle: true,
+						passwordStrength: { show: true, minLength: 12 },
+					},
 				},
 			],
 		},
@@ -73,6 +80,11 @@
 		return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 	}
 
+	function normalizePhone(value: FormState[string]): string {
+		const digits = typeof value === 'string' ? value.replace(/\D/g, '') : ''
+		return `+${digits}`
+	}
+
 	async function saveUser(form: FormState): Promise<void> {
 		if (saving.value) return
 		saving.value = true
@@ -81,15 +93,17 @@
 			await createUser(client, {
 				fio: typeof form.fio === 'string' ? form.fio : '',
 				email: typeof form.email === 'string' ? form.email : '',
-				phone: typeof form.phone === 'string' ? form.phone : '',
+				phone: normalizePhone(form.phone),
 				workPosition: typeof form.workPosition === 'string' ? form.workPosition : '',
 				roles: stringArray(form.roles),
 				password: typeof form.password === 'string' ? form.password : '',
 			})
 			await grid.value?.refresh()
 			drawerOpen.value = false
+			apiSuccess('Мы сохранили пользователя');
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось создать пользователя.'
+			apiError(cause)
 		} finally {
 			saving.value = false
 		}
@@ -104,7 +118,7 @@
 	<IdentityPageShell title="Пользователи" description="Учётные записи пользователей и назначенные роли.">
 		<ResourceGrid ref="grid" uri="/users" :row-actions="rowActions" empty="Пользователи не найдены.">
 			<template #actions>
-				<UButton trailing-icon="i-lucide-plus" color="info" @click="void openCreate()">Создать</UButton>
+				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="void openCreate()">Создать</UButton>
 			</template>
 		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" title="Создание пользователя" :ui="{ overlay: 'z-[100]', content: 'identity-role-drawer z-[101]' }">
@@ -112,8 +126,8 @@
 				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || rolesLoading" @submit="saveUser">
 					<template #actions="{ submit }">
 						<div class="identity-users__form-actions">
-							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton :loading="saving || rolesLoading" @click="submit">Сохранить</UButton>
+							<UButton color="error" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
+							<UButton color="success" :loading="saving || rolesLoading" @click="submit">Сохранить</UButton>
 						</div>
 					</template>
 				</DynamicForm>
