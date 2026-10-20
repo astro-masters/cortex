@@ -13,7 +13,7 @@
 	const mobileOpen = shallowRef(false)
 
 	const pageTitle = computed(() => String(route.meta.title ?? 'Cortex'))
-	const isEstimateDetail = computed(() => route.name === 'estimate-detail')
+	const isEstimateDetail = computed(() => route.name === 'estimate-detail' || route.name === 'estimate-detail-flat')
 	const estimateContractNumber = computed(() => String(route.params.contractNumber ?? ''))
 
 	const navigation = [

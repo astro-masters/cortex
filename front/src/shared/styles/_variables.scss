@@ -18,11 +18,28 @@ $colors: (
   sand: #28634d,
   "green": #7db49a,
   green-ink: #28634d,
+  secondary-ink: #496a60,
+  success-ink: #347453,
+  info-ink: #376b78,
+  warning-ink: #8d642d,
+  neutral-ink: #55645d,
   "red": #bd685e,
   red-ink: #a33f36,
+  danger: var(--cx-red),
+  danger-ink: var(--cx-red-ink),
   amber: #c1934a,
   "blue": #6d9ea2,
   "white": #fbfcfb
+);
+
+$semantic-colors: (
+  primary: var(--cx-green-ink),
+  secondary: var(--cx-secondary-ink),
+  success: var(--cx-success-ink),
+  info: var(--cx-info-ink),
+  warning: var(--cx-warning-ink),
+  error: var(--cx-red-ink),
+  neutral: var(--cx-neutral-ink)
 );
 
 $spacing: (

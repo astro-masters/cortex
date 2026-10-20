@@ -242,6 +242,7 @@
 
 	.grid-table-filter__trigger {
 		min-height: 38px;
+		font-size: 0.9rem;
 	}
 
 	.grid-table-filter__count {
@@ -366,6 +367,7 @@
 		display: grid;
 		min-width: 0;
 		gap: 5px;
+		font-size: 0.9rem;
 	}
 
 	.grid-table-filter__label {
@@ -380,6 +382,7 @@
 		gap: 8px;
 		padding-top: 14px;
 		border-top: 1px solid var(--cx-border);
+		font-size: 0.9rem;
 	}
 
 	@media (max-width: 600px) {

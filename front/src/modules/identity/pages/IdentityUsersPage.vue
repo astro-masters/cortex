@@ -126,8 +126,8 @@
 				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || rolesLoading" @submit="saveUser">
 					<template #actions="{ submit }">
 						<div class="identity-users__form-actions">
-							<UButton color="error" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton color="success" :loading="saving || rolesLoading" @click="submit">Сохранить</UButton>
+							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
+							<UButton color="primary" :loading="saving || rolesLoading" @click="submit">Сохранить</UButton>
 						</div>
 					</template>
 				</DynamicForm>

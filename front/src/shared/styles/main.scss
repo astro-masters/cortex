@@ -31,8 +31,21 @@
   --cx-sidebar-width: #{$sidebar-width};
   --cx-ease: #{$ease};
 
-  --ui-primary: var(--cx-green-ink);
-  --ui-secondary: var(--cx-nav-active);
+  @each $name, $color in $semantic-colors {
+    --ui-#{$name}: #{$color};
+    --ui-color-#{$name}-50: color-mix(in srgb, #{$color} 7%, white);
+    --ui-color-#{$name}-100: color-mix(in srgb, #{$color} 15%, white);
+    --ui-color-#{$name}-200: color-mix(in srgb, #{$color} 30%, white);
+    --ui-color-#{$name}-300: color-mix(in srgb, #{$color} 48%, white);
+    --ui-color-#{$name}-400: color-mix(in srgb, #{$color} 72%, white);
+    --ui-color-#{$name}-500: #{$color};
+    --ui-color-#{$name}-600: color-mix(in srgb, #{$color} 88%, black);
+    --ui-color-#{$name}-700: color-mix(in srgb, #{$color} 76%, black);
+    --ui-color-#{$name}-800: color-mix(in srgb, #{$color} 62%, black);
+    --ui-color-#{$name}-900: color-mix(in srgb, #{$color} 48%, black);
+    --ui-color-#{$name}-950: color-mix(in srgb, #{$color} 34%, black);
+  }
+
   --ui-bg: var(--cx-bg);
   --ui-text: var(--cx-text);
   --ui-border: var(--cx-border);
@@ -43,6 +56,7 @@ html {
   font-family: var(--cx-font-ui);
   background: var(--cx-bg);
   color: var(--cx-text);
+	font-size: 16px;
 }
 
 body {
@@ -65,6 +79,21 @@ textarea {
   background-color: var(--cx-surface-raised);
   color: var(--cx-text);
   border-radius: var(--cx-control-radius);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--cx-surface-raised) inset, 0 0 0 1px var(--cx-border-strong) !important;
+  box-shadow: 0 0 0 1000px var(--cx-surface-raised) inset, 0 0 0 1px var(--cx-border-strong) !important;
+  -webkit-text-fill-color: var(--cx-text) !important;
+  caret-color: var(--cx-text);
+  outline: 1px solid var(--cx-border-strong);
+  outline-offset: 0;
+}
+
+input:-webkit-autofill:focus-visible {
+  outline: 2px solid var(--cx-green-ink);
 }
 
 input::placeholder,

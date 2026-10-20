@@ -108,7 +108,7 @@ export const useStyledToast = () => {
             title,
             description: msg,
             color: 'success',
-            icon: 'i-lucide-circle-x',
+            icon: 'i-lucide-circle-check',
         });
     }
 

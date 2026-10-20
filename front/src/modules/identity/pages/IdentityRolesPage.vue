@@ -164,8 +164,8 @@
 				<DynamicForm v-if="drawerOpen" :definition="roleFormDefinition" :state="formState" :busy="saving || permissionsLoading || permissionsError" @submit="saveRole">
 					<template #actions="{ submit }">
 						<div class="identity-roles__form-actions">
-							<UButton color="error" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton color="success" :loading="saving || permissionsLoading" :disabled="permissionsError" @click="submit">Сохранить</UButton>
+							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
+							<UButton color="primary" :loading="saving || permissionsLoading" :disabled="permissionsError" @click="submit">Сохранить</UButton>
 						</div>
 					</template>
 				</DynamicForm>

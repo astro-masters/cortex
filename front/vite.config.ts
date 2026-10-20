@@ -20,8 +20,8 @@ export default defineConfig(({ command }) => ({
         display: 'standalone',
         start_url: '/',
         scope: '/',
-        background_color: '#f5f0e6',
-        theme_color: '#081b21',
+        background_color: '#f4f6f5',
+        theme_color: '#1c2925',
         icons: [
           { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
