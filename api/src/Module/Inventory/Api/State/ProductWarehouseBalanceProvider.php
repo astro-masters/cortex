@@ -19,7 +19,7 @@ final readonly class ProductWarehouseBalanceProvider implements ProviderInterfac
     {
     }
 
-    public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
+    public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array
     {
         $productId = CatalogId::normalizeUriVariable($uriVariables['productId'] ?? null);
         if ($productId === null) {
