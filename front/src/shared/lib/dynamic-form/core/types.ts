@@ -31,6 +31,8 @@ export interface NormalizedFormOption extends FormOptionItem {
 export interface FormDatasource {
 	url: string
 	queryParam?: string
+	idKey?: string
+	labelKey?: string
 	minChars?: number
 	debounceMs?: number
 	responsePath?: string

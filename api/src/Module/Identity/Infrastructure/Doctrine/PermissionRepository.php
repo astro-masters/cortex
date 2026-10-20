@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Module\Identity\Infrastructure\Doctrine;
 
 use Cortex\Module\Identity\Domain\Entity\Permission;
+use Cortex\Shared\Api\Grid\GridQuery;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -66,5 +67,44 @@ final class PermissionRepository extends ServiceEntityRepository
             ->addOrderBy('permission.code', 'ASC')
             ->getQuery()
             ->getResult();
+    }
+
+    /** @return list<Permission> */
+    public function findGridPage(GridQuery $grid): array
+    {
+        $qb = $this->createQueryBuilder('permission');
+        $this->applyGridFilters($qb, $grid->filters);
+        foreach ($grid->sort ?: ['module' => 'ASC', 'code' => 'ASC'] as $field => $direction) {
+            $qb->addOrderBy('permission.'.$field, $direction);
+        }
+
+        if ($grid->sort !== [] && !isset($grid->sort['code'])) {
+            $qb->addOrderBy('permission.code', 'ASC');
+        }
+
+        return $qb->setFirstResult(($grid->page - 1) * $grid->perPage)
+            ->setMaxResults($grid->perPage)->getQuery()->getResult();
+    }
+
+    public function countGrid(GridQuery $grid): int
+    {
+        $qb = $this->createQueryBuilder('permission')->select('COUNT(permission.code)');
+        $this->applyGridFilters($qb, $grid->filters);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /** @param array<string, string> $filters */
+    private function applyGridFilters(\Doctrine\ORM\QueryBuilder $qb, array $filters): void
+    {
+        foreach (['module', 'code'] as $field) {
+            if (isset($filters[$field])) {
+                $qb->andWhere('permission.'.$field.' = :'.$field)->setParameter($field, $filters[$field]);
+            }
+        }
+        if (isset($filters['query'])) {
+            $qb->andWhere('LOWER(permission.module) LIKE LOWER(:query) OR LOWER(permission.name) LIKE LOWER(:query) OR LOWER(permission.code) LIKE LOWER(:query)')
+                ->setParameter('query', '%'.addcslashes($filters['query'], '%_').'%');
+        }
     }
 }

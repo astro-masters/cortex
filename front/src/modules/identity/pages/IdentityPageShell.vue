@@ -1,12 +1,12 @@
 <script setup lang="ts">
 	type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
-	defineProps<{
+	withDefaults(defineProps<{
 		title: string
 		description: string
-		state: LoadState
-		error: string
-	}>()
+		state?: LoadState
+		error?: string
+	}>(), { state: 'ready', error: '' })
 	defineEmits<{ refresh: [] }>()
 </script>
 

@@ -84,7 +84,16 @@ async function loadCollection<T>(
 	signal?: AbortSignal,
 ): Promise<T[]> {
 	const payload = await client.get<unknown>(url, { params, signal })
-	return collectionItems<T>(payload, label)
+	const items = collectionItems<T>(payload, label)
+	const pages = typeof payload === 'object' && payload !== null
+		? (payload as { meta?: { cntPages?: unknown } }).meta?.cntPages
+		: undefined
+	if (typeof pages === 'number' && Number.isSafeInteger(pages)) {
+		for (let page = 2; page <= pages; page++) {
+			items.push(...collectionItems<T>(await client.get<unknown>(url, { params: { ...params, page }, signal }), label))
+		}
+	}
+	return items
 }
 
 function collectionItems<T>(payload: unknown, label: string): T[] {
@@ -93,8 +102,8 @@ function collectionItems<T>(payload: unknown, label: string): T[] {
 	}
 
 	if (typeof payload === 'object' && payload !== null) {
-		const collection = payload as { 'hydra:member'?: unknown; member?: unknown }
-		const members = collection['hydra:member'] ?? collection.member
+		const collection = payload as { collection?: unknown; 'hydra:member'?: unknown; member?: unknown }
+		const members = collection.collection ?? collection['hydra:member'] ?? collection.member
 		if (Array.isArray(members)) {
 			return members as T[]
 		}

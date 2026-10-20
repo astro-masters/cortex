@@ -43,8 +43,8 @@ use Cortex\Module\Catalog\Api\State\ProductProvider;
         uriTemplate: '/products/{id}',
         status: 204,
         security: "is_granted('catalog.delete')",
-        read: false,
         output: false,
+        read: false,
         processor: ProductProcessor::class
     ),
 ])]

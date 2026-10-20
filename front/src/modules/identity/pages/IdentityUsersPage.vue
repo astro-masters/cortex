@@ -1,61 +1,23 @@
 <script setup lang="ts">
-	import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-	import { useRoute, useRouter } from 'vue-router'
-	import { isAppApiError, useApiClient } from '@/shared/api'
-	import { GridTable, type GridTableColumn, type GridTableFilterField, type GridTableFilterValue } from '@/shared/lib/grid/table'
+	import { computed, ref, shallowRef, useTemplateRef } from 'vue'
+	import { useApiClient } from '@/shared/api'
+	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
 	import type { DynamicFormDefinition, FormState } from '@/shared/lib/dynamic-form/core'
 	import type { IdentityRole, IdentityUser } from '../api'
-	import { createUser, loadRoles, loadUsers, PAGE_SIZE } from '../api'
+	import { createUser, loadRoles } from '../api'
 	import IdentityPageShell from './IdentityPageShell.vue'
 
-	type LoadState = 'idle' | 'loading' | 'ready' | 'error'
-	type UserRow = IdentityUser & { roleLabels: string; statusLabel: string }
-
 	const client = useApiClient()
-	const route = useRoute()
-	const router = useRouter()
-	const state = ref<LoadState>('idle')
-	const error = ref('')
-	const users = ref<IdentityUser[]>([])
-	const total = ref(0)
+	const grid = useTemplateRef<{ refresh(): Promise<void> }>('grid')
 	const roles = shallowRef<IdentityRole[]>([])
 	const rolesLoaded = ref(false)
 	const rolesLoading = ref(false)
-	const filterValue = shallowRef<GridTableFilterValue>({ search: '', values: {} })
-	const page = ref(1)
-	let requestSequence = 0
 	const drawerOpen = ref(false)
 	const saving = ref(false)
 	const saveError = ref('')
 	const formState = shallowRef<FormState>({})
 
-	const rows = computed<UserRow[]>(() => users.value.map(user => ({
-		...user,
-		roleLabels: user.roles.join(', ') || '—',
-		statusLabel: user.status === 'active' ? 'Активен' : 'Заблокирован',
-	})))
-	const filterFields = computed<GridTableFilterField[]>(() => [
-		{
-			name: 'role', widget: 'select', label: 'Роль', placeholder: 'Все роли',
-			items: roles.value.map(role => ({ id: role.code, title: role.name })),
-		},
-		{
-			name: 'status', widget: 'select', label: 'Статус', placeholder: 'Любой статус',
-			items: [
-				{ id: 'active', title: 'Активен' },
-				{ id: 'blocked', title: 'Заблокирован' },
-			],
-		},
-	])
-	const columns: GridTableColumn<UserRow>[] = [
-		{ accessorKey: 'fio', label: 'Пользователь', isSortable: true },
-		{ accessorKey: 'email', label: 'Email', isSortable: true },
-		{ accessorKey: 'phone', label: 'Телефон', isSortable: true },
-		{ accessorKey: 'workPosition', label: 'Должность', isSortable: true },
-		{ accessorKey: 'roleLabels', label: 'Роли', isSortable: true },
-		{ accessorKey: 'statusLabel', label: 'Статус', isSortable: true },
-	]
 	const formDefinition = computed<DynamicFormDefinition>(() => ({
 		version: 1,
 		schema: {
@@ -90,77 +52,6 @@
 		},
 	}))
 
-	onMounted(() => {
-		filterValue.value = filterFromQuery(route.query)
-		page.value = pageFromQuery(route.query)
-		void loadPage()
-	})
-	watch(() => route.query, (query) => {
-		filterValue.value = filterFromQuery(query)
-		page.value = pageFromQuery(query)
-		state.value = 'idle'
-		void loadPage(true)
-	}, { deep: true })
-
-	async function loadPage(force = false): Promise<void> {
-		if (!force && state.value !== 'idle') return
-		const sequence = ++requestSequence
-		state.value = 'loading'
-		error.value = ''
-		try {
-			const values = filterValue.value.values
-			const userRequest = loadUsers(client, page.value, {
-				query: filterValue.value.search.trim() || undefined,
-				role: typeof values.role === 'string' ? values.role : undefined,
-				status: values.status === 'active' || values.status === 'blocked' ? values.status : undefined,
-			})
-			const roleRequest: Promise<IdentityRole[]> = rolesLoaded.value ? Promise.resolve(roles.value) : loadRoles(client)
-			const [userCollection, roleCollection] = await Promise.all([userRequest, roleRequest] as const)
-			if (sequence !== requestSequence) return
-			users.value = userCollection.items
-			total.value = userCollection.total
-			roles.value = roleCollection
-			rolesLoaded.value = true
-			state.value = 'ready'
-		} catch (cause) {
-			if (sequence !== requestSequence) return
-			state.value = 'error'
-			error.value = apiErrorMessage(cause)
-		}
-	}
-
-	function apiErrorMessage(cause: unknown): string {
-		if (isAppApiError(cause) && cause.type === 'forbidden') return 'У вашей учётной записи нет доступа к этому списку.'
-		if (isAppApiError(cause) && cause.type === 'unauthorized') return 'Сеанс завершён. Войдите в систему и повторите попытку.'
-		if (cause instanceof Error) return cause.message
-		return 'Не удалось загрузить пользователей.'
-	}
-
-	function applyFilter(value: GridTableFilterValue): void {
-		const query = { ...route.query }
-		delete query.search
-		delete query.role
-		delete query.status
-		delete query.page
-		const role = value.values.role
-		const status = value.values.status
-		if (typeof role === 'string' && role) query.role = role
-		if (status === 'active' || status === 'blocked') query.status = status
-		if (value.search.trim()) query.search = value.search.trim()
-		void router.replace({ query })
-	}
-
-	function filterFromQuery(query: Record<string, unknown>): GridTableFilterValue {
-		const values: GridTableFilterValue['values'] = {}
-		if (typeof query.role === 'string' && query.role) values.role = query.role
-		if (query.status === 'active' || query.status === 'blocked') values.status = query.status
-		return { search: typeof query.search === 'string' ? query.search : '', values }
-	}
-
-	function pageFromQuery(query: Record<string, unknown>): number {
-		const value = typeof query.page === 'string' && /^[1-9]\d*$/.test(query.page) ? Number(query.page) : 1
-		return Number.isSafeInteger(value) ? value : 1
-	}
 
 	async function openCreate(): Promise<void> {
 		formState.value = {}
@@ -187,7 +78,7 @@
 		saving.value = true
 		saveError.value = ''
 		try {
-			const created = await createUser(client, {
+			await createUser(client, {
 				fio: typeof form.fio === 'string' ? form.fio : '',
 				email: typeof form.email === 'string' ? form.email : '',
 				phone: typeof form.phone === 'string' ? form.phone : '',
@@ -195,14 +86,7 @@
 				roles: stringArray(form.roles),
 				password: typeof form.password === 'string' ? form.password : '',
 			})
-			const query = { ...route.query }
-			delete query.search
-			delete query.role
-			delete query.status
-			delete query.page
-			users.value = [created, ...users.value.filter(user => user.id !== created.id)].slice(0, PAGE_SIZE)
-			total.value += 1
-			void router.replace({ query })
+			await grid.value?.refresh()
 			drawerOpen.value = false
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось создать пользователя.'
@@ -211,25 +95,18 @@
 		}
 	}
 
-	function rowActions(row: { original: UserRow }): Record<string, unknown>[] {
+	function rowActions(row: { original: IdentityUser }): Record<string, unknown>[] {
 		return [{ label: 'Копировать email', icon: 'i-lucide-copy', onSelect: () => void navigator.clipboard.writeText(row.original.email) }]
 	}
 </script>
 
 <template>
-	<IdentityPageShell title="Пользователи" description="Учётные записи пользователей и назначенные роли." :state="state" :error="error" @refresh="void loadPage(true)">
-		<GridTable name="identity-users" :data="rows" :columns="columns" :row-actions="rowActions"
-			:pagination="{ total, pageSize: PAGE_SIZE }"
-			:filters="filterFields"
-			:filter-value="filterValue"
-			search-title="ФИО, email или телефону"
-			empty="Пользователи не найдены."
-			@filter="applyFilter"
-		>
+	<IdentityPageShell title="Пользователи" description="Учётные записи пользователей и назначенные роли.">
+		<ResourceGrid ref="grid" uri="/users" :row-actions="rowActions" empty="Пользователи не найдены.">
 			<template #actions>
 				<UButton trailing-icon="i-lucide-plus" color="info" @click="void openCreate()">Создать</UButton>
 			</template>
-		</GridTable>
+		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" title="Создание пользователя" :ui="{ overlay: 'z-[100]', content: 'identity-role-drawer z-[101]' }">
 			<template #body>
 				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || rolesLoading" @submit="saveUser">

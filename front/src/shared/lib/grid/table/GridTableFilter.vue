@@ -99,6 +99,10 @@
 	}
 
 	function cancel(): void {
+		close()
+	}
+
+	function reset(): void {
 		search.value = ''
 		draft.value = {}
 		applied.value = {}
@@ -184,9 +188,10 @@
 								/>
 							</div>
 						</div>
-						<footer class="grid-table-filter__actions">
-							<UButton color="primary" type="submit">Применить</UButton>
-							<UButton color="neutral" variant="outline" type="button" @click="cancel">Отменить</UButton>
+							<footer class="grid-table-filter__actions">
+								<UButton color="primary" type="submit">Применить</UButton>
+								<UButton color="neutral" variant="outline" type="button" @click="reset">Сбросить</UButton>
+								<UButton color="neutral" variant="outline" type="button" @click="cancel">Отменить</UButton>
 						</footer>
 					</form>
 				</template>

@@ -12,9 +12,9 @@ final class RolePermissionApiTest extends IdentityApiTestCase
 {
     public function testPermissionsCanBeRead(): void
     {
-        $collection = $this->get('/permissions');
+        $collection = $this->get('/permissions?filter%5Bcode%5D=user.view');
         self::assertOk($collection);
-        self::assertContains('user.view', array_column($collection->toArray(), 'code'));
+        self::assertContains('user.view', array_column($collection->toArray()['collection'], 'code'));
 
         $item = $this->get('/permissions/user.view');
         self::assertOk($item);
@@ -41,9 +41,9 @@ final class RolePermissionApiTest extends IdentityApiTestCase
         self::assertOk($item);
         self::assertSame('Тестовый менеджер', $item->toArray()['name']);
 
-        $collection = $this->get('/roles');
+        $collection = $this->get('/roles?filter%5Bcode%5D='.rawurlencode($roleCode));
         self::assertOk($collection);
-        self::assertContains($roleCode, array_column($collection->toArray(), 'code'));
+        self::assertContains($roleCode, array_column($collection->toArray()['collection'], 'code'));
 
         $updated = $this->patch('/roles/'.$id, [
             'name' => 'Обновлённый менеджер',

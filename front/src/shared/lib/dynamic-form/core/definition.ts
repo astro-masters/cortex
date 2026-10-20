@@ -10,6 +10,8 @@ const optionSchema = z.object({
 const datasourceSchema = z.object({
 	url: z.string().min(1),
 	queryParam: z.string().min(1).optional(),
+	idKey: z.string().min(1).optional(),
+	labelKey: z.string().min(1).optional(),
 	minChars: z.number().int().nonnegative().optional(),
 	debounceMs: z.number().int().nonnegative().optional(),
 	responsePath: z.string().min(1).optional(),

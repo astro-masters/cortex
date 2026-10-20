@@ -1,29 +1,22 @@
 <script setup lang="ts">
-	import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-	import { useRoute, useRouter } from 'vue-router'
-	import { isAppApiError, useApiClient } from '@/shared/api'
-	import { GridTable, type GridTableColumn, type GridTableFilterField, type GridTableFilterValue } from '@/shared/lib/grid/table'
+	import { computed, ref, shallowRef, useTemplateRef } from 'vue'
+	import { useApiClient } from '@/shared/api'
+	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import type { DynamicFormDefinition, FormState } from '@/shared/lib/dynamic-form/core'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
 	import {
-		createProduct, deleteProduct, loadMeasurementUnits, loadProducts, PRODUCT_PAGE_SIZE,
+		createProduct, deleteProduct, loadMeasurementUnits,
 		updateProduct, type MeasurementUnit, type Product,
 	} from '../api'
 
-	type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 	type DrawerMode = 'create' | 'edit'
 
 	const client = useApiClient()
-	const route = useRoute()
-	const router = useRouter()
-	const state = ref<LoadState>('idle')
-	const error = ref('')
-	const products = ref<Product[]>([])
-	const total = ref(0)
+	const grid = useTemplateRef<{ refresh(): Promise<void> }>('grid')
 	const units = ref<MeasurementUnit[]>([])
 	const unitsLoaded = ref(false)
-	const page = ref(1)
-	const filterValue = shallowRef<GridTableFilterValue>({ search: '', values: {} })
+	const unitsLoading = ref(false)
+	const unitsError = ref(false)
 	const drawerOpen = ref(false)
 	const drawerMode = ref<DrawerMode>('create')
 	const selectedProduct = ref<Product | null>(null)
@@ -34,18 +27,7 @@
 	const deleteModalOpen = ref(false)
 	const deleting = ref(false)
 	const deleteError = ref('')
-	let requestSequence = 0
 
-	const filterFields = computed<GridTableFilterField[]>(() => [{
-		name: 'metricId', widget: 'select', label: 'Единица измерения', placeholder: 'Все единицы',
-		items: units.value.map(unit => ({ id: unit.id, title: unit.title })),
-	}])
-	const columns: GridTableColumn<Product>[] = [
-		{ accessorKey: 'title', label: 'Товар', isSortable: true,
-			meta: { style: { td: { whiteSpace: 'normal', overflowWrap: 'anywhere' } } } },
-		{ accessorKey: 'metricTitle', label: 'Единица', isSortable: true },
-		{ accessorKey: 'metricRate', label: 'Норма расхода', isSortable: true },
-	]
 	const formDefinition = computed<DynamicFormDefinition>(() => ({
 		version: 1,
 		schema: {
@@ -69,71 +51,29 @@
 	}))
 	const drawerTitle = computed(() => drawerMode.value === 'create' ? 'Создание товара' : 'Редактирование товара')
 
-	onMounted(() => {
-		readQuery()
-		void loadPage()
-	})
-	watch(() => route.query, () => {
-		readQuery()
-		void loadPage()
-	}, { deep: true })
 
-	function readQuery(): void {
-		const query = route.query
-		const nextPage = Number(query.page)
-		page.value = Number.isSafeInteger(nextPage) && nextPage > 0 ? nextPage : 1
-		filterValue.value = {
-			search: typeof query.title === 'string' ? query.title : '',
-			values: typeof query.metricId === 'string' && query.metricId ? { metricId: query.metricId } : {},
-		}
-	}
-
-	async function loadPage(): Promise<void> {
-		const sequence = ++requestSequence
-		state.value = 'loading'
-		error.value = ''
+	async function ensureUnits(): Promise<void> {
+		if (unitsLoaded.value) return
+		unitsLoading.value = true
 		try {
-			const metricId = filterValue.value.values.metricId
-			const [collection, unitCollection] = await Promise.all([
-				loadProducts(client, page.value, filterValue.value.search.trim() || undefined,
-					typeof metricId === 'string' ? metricId : undefined),
-				unitsLoaded.value ? Promise.resolve(units.value) : loadMeasurementUnits(client),
-			])
-			if (sequence !== requestSequence) return
-			products.value = collection.items
-			total.value = collection.total
-			units.value = unitCollection
+			units.value = await loadMeasurementUnits(client)
 			unitsLoaded.value = true
-			state.value = 'ready'
 		} catch (cause) {
-			if (sequence !== requestSequence) return
-			state.value = 'error'
-			error.value = apiErrorMessage(cause)
+			unitsError.value = true
+			saveError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить единицы измерения.'
+		} finally {
+			unitsLoading.value = false
 		}
 	}
 
-	function apiErrorMessage(cause: unknown): string {
-		if (isAppApiError(cause) && cause.type === 'forbidden') return 'У вашей учётной записи нет доступа к каталогу.'
-		if (isAppApiError(cause) && cause.type === 'unauthorized') return 'Сеанс завершён. Войдите в систему и повторите попытку.'
-		return cause instanceof Error ? cause.message : 'Не удалось загрузить товары.'
-	}
-
-	function applyFilter(value: GridTableFilterValue): void {
-		const query = { ...route.query }
-		delete query.page
-		delete query.title
-		delete query.metricId
-		if (value.search.trim()) query.title = value.search.trim()
-		if (typeof value.values.metricId === 'string' && value.values.metricId) query.metricId = value.values.metricId
-		void router.replace({ query })
-	}
-
-	function openCreate(): void {
+	async function openCreate(): Promise<void> {
 		selectedProduct.value = null
 		drawerMode.value = 'create'
 		formState.value = { metricRate: '' }
 		saveError.value = ''
+		unitsError.value = false
 		drawerOpen.value = true
+		await ensureUnits()
 	}
 
 	function editProduct(product: Product): void {
@@ -160,7 +100,7 @@
 			}
 			drawerOpen.value = false
 			selectedProduct.value = null
-			await loadPage()
+			await grid.value?.refresh()
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить товар.'
 		} finally {
@@ -182,7 +122,7 @@
 			await deleteProduct(client, productToDelete.value.id)
 			deleteModalOpen.value = false
 			productToDelete.value = null
-			await loadPage()
+			await grid.value?.refresh()
 		} catch (cause) {
 			deleteError.value = cause instanceof Error ? cause.message : 'Не удалось удалить товар.'
 		} finally {
@@ -205,34 +145,20 @@
 			<h1>Товары</h1>
 			<p>Список товаров и нормы расхода.</p>
 		</header>
-		<div v-if="state === 'loading' || state === 'idle'" class="products-page__loading" aria-label="Загрузка товаров">
-			<USkeleton class="h-12 w-full" />
-			<USkeleton class="h-64 w-full" />
-		</div>
-		<div v-else-if="state === 'error'" class="products-page__error" role="alert">
-			<span>{{ error }}</span>
-			<UButton color="neutral" variant="outline" @click="void loadPage()">Повторить</UButton>
-		</div>
-		<template v-else>
-			<GridTable name="catalog-products" :data="products" :columns="columns" :row-actions="rowActions"
-				:pagination="{ total, pageSize: PRODUCT_PAGE_SIZE }"
-				:filters="filterFields" :filter-value="filterValue" search-title="названию товара"
-				empty="Товары не найдены." @filter="applyFilter">
-				<template #actions>
-					<UButton trailing-icon="i-lucide-plus" color="info" @click="openCreate">Создать</UButton>
-				</template>
-			</GridTable>
-		</template>
-
+		<ResourceGrid ref="grid" uri="/products" :row-actions="rowActions" empty="Товары не найдены.">
+			<template #actions>
+				<UButton trailing-icon="i-lucide-plus" color="info" @click="void openCreate()">Создать</UButton>
+			</template>
+		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle"
 			:description="drawerMode === 'edit' ? selectedProduct?.metricTitle : undefined"
 			:ui="{ overlay: 'z-[100]', content: 'products-drawer z-[101]' }">
 			<template #body>
-				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving" @submit="saveProduct">
+				<DynamicForm v-if="drawerOpen" :definition="formDefinition" :state="formState" :busy="saving || unitsLoading || unitsError" @submit="saveProduct">
 					<template #actions="{ submit }">
 						<div class="products-page__actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton :loading="saving" @click="submit">Сохранить</UButton>
+							<UButton :loading="saving || unitsLoading" :disabled="unitsError" @click="submit">Сохранить</UButton>
 						</div>
 					</template>
 				</DynamicForm>

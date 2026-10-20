@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="TData extends object">
 	import { computed, h, nextTick, onBeforeUnmount, onMounted, resolveComponent, useTemplateRef, watch } from 'vue'
-	import type { HeaderContext, Row, Table } from '@tanstack/vue-table'
+	import type { HeaderContext, Row, SortingState, Table } from '@tanstack/vue-table'
 	import type { TableColumn } from '@nuxt/ui'
 	import { useRoute, useRouter } from 'vue-router'
 	import type { FormOptionsLoader } from '@/shared/lib/dynamic-form/core'
@@ -15,6 +15,7 @@
 		columns: GridTableColumn<TData>[]
 		filters?: GridTableFilterField[]
 		filterValue?: GridTableFilterValue
+		sortingValue?: SortingState
 		pagination?: GridTablePagination
 		searchTitle?: string
 		optionsLoader?: FormOptionsLoader
@@ -36,6 +37,7 @@
 
 	const emit = defineEmits<{
 		(e: 'filter', value: GridTableFilterValue)
+		(e: 'sort', value: SortingState)
 	}>()
 
 	defineSlots<Record<string, (scope: any) => any>>()
@@ -62,7 +64,13 @@
 	}
 	const storage = useGridTableStorage(props.name)
 	const columnOrder = storage.columnOrder
-	const sorting = storage.sorting
+	const sorting = computed<SortingState>({
+		get: () => props.sortingValue ?? storage.sorting.value,
+		set: value => {
+			if (props.sortingValue !== undefined) emit('sort', value)
+			else storage.sorting.value = value
+		},
+	})
 	const columnVisibility = storage.columnVisibility
 	const columnReorder = useColumnReorder()
 	const tableApi = computed(() => table.value?.tableApi)
@@ -229,6 +237,7 @@
 				v-model:column-order="columnOrder"
 				v-model:column-visibility="columnVisibility"
 				v-model:sorting="sorting"
+				:sorting-options="sortingValue !== undefined ? { manualSorting: true } : undefined"
 				:loading="loading"
 				:empty="empty"
 				:ui="cellClass ? { td: cellClass } : undefined"
