@@ -7,7 +7,7 @@
 	import { createProduct, deleteProduct, loadMeasurementUnits, type MeasurementUnit, type Product, updateProduct, } from '../api'
 	import { useStyledToast } from "@/app/composable/useStyledToast";
 
-	const { apiSuccess, apiError } = useStyledToast();
+	const { apiSuccess } = useStyledToast();
 
 	type DrawerMode = 'create' | 'edit'
 
@@ -108,7 +108,6 @@
 			apiSuccess('Мы сохранили товар')
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить товар.'
-			apiError(cause)
 		} finally {
 			saving.value = false
 		}

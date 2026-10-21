@@ -3,12 +3,10 @@
 	import { useRouter } from 'vue-router'
 	import { useApiClient } from '@/shared/api'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
-	import { useStyledToast } from '@/app/composable/useStyledToast'
 	import { loadProductStockMovements, loadProductWarehouseBalances, type InventoryBalance, type ProductStockMovement, type ProductWarehouseBalance } from '../api'
 
 	const client = useApiClient()
 	const router = useRouter()
-	const { apiError } = useStyledToast()
 	const drawerOpen = ref(false)
 	const selected = ref<InventoryBalance | null>(null)
 	const warehouseBalances = ref<ProductWarehouseBalance[]>([])
@@ -36,7 +34,6 @@
 			])
 		} catch (cause) {
 			detailsError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить распределение остатков.'
-			apiError(cause)
 		} finally {
 			loadingDetails.value = false
 		}

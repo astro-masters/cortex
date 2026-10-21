@@ -14,13 +14,17 @@ export interface ApiClientOptions {
 
 export class ApiClient {
 	private readonly provider: HttpProvider
-	private readonly errorHandler?: ApiErrorHandler
+	private errorHandler?: ApiErrorHandler
 	private readonly normalizeError: (error: unknown) => AppApiError
 
 	public constructor(options: ApiClientOptions) {
 		this.provider = options.provider
 		this.errorHandler = options.errorHandler
 		this.normalizeError = options.normalizeError ?? createUnknownApiError
+	}
+
+	public setErrorHandler(errorHandler?: ApiErrorHandler): void {
+		this.errorHandler = errorHandler
 	}
 
 	public async request<TResponse, TBody = unknown>(config: ApiRequestConfig<TBody>): Promise<TResponse> {

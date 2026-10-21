@@ -8,7 +8,7 @@
 	import { createRole, deleteRole, loadPermissions, updateRole } from '../api'
 	import IdentityPageShell from './IdentityPageShell.vue'
 	import { useStyledToast } from "@/app/composable/useStyledToast";
-	const { apiError, apiSuccess } = useStyledToast();
+	const { apiSuccess } = useStyledToast();
 
 	type DrawerMode = 'create' | 'edit'
 
@@ -116,7 +116,6 @@
 			apiSuccess('Мы сохранили роль')
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить роль.'
-			apiError(cause)
 		} finally {
 			saving.value = false
 		}

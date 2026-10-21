@@ -67,3 +67,4 @@ gen
 deploy/production.env
 deploy/runtime/
 .perfect-ui/*
+.DS_Store

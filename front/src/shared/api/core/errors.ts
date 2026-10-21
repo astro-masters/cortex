@@ -30,6 +30,7 @@ export class AppApiError extends Error {
 }
 
 export interface ApiErrorHandler {
+	onError?(error: AppApiError): void | Promise<void>
 	onValidation?(error: AppApiError): void | Promise<void>
 	onUnauthorized?(error: AppApiError): void | Promise<void>
 	onForbidden?(error: AppApiError): void | Promise<void>
@@ -57,22 +58,22 @@ export async function dispatchApiError(error: AppApiError, handler?: ApiErrorHan
 			await handler.onValidation?.(error)
 			return
 		case 'unauthorized':
-			await handler.onUnauthorized?.(error)
+			await (handler.onUnauthorized ?? handler.onError)?.(error)
 			return
 		case 'forbidden':
-			await handler.onForbidden?.(error)
+			await (handler.onForbidden ?? handler.onError)?.(error)
 			return
 		case 'not_found':
-			await handler.onNotFound?.(error)
+			await (handler.onNotFound ?? handler.onError)?.(error)
 			return
 		case 'network':
-			await handler.onNetwork?.(error)
+			await (handler.onNetwork ?? handler.onError)?.(error)
 			return
 		case 'timeout':
-			await handler.onTimeout?.(error)
+			await (handler.onTimeout ?? handler.onError)?.(error)
 			return
 		case 'unknown':
-			await handler.onUnknown?.(error)
+			await (handler.onUnknown ?? handler.onError)?.(error)
 			return
 	}
 }

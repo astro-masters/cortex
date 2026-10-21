@@ -32,14 +32,22 @@ export const useSessionStore = defineStore('session', () => {
     }
 
     async function login(client: ApiClient, identifier: string, password: string): Promise<SessionUser> {
-        return setUser(await client.post<unknown>('/auth/login', { identifier, password }, { skipErrorHandler: true }))
+        return setUser(await client.post<unknown>('/auth/login', { identifier, password }))
+    }
+
+    async function logout(client: ApiClient): Promise<void> {
+        try {
+            await client.post<unknown>('/auth/logout')
+        } finally {
+            clear()
+        }
     }
 
     function clear(): void {
         user.value = null
     }
 
-    return { user, loadCurrentUser, refresh, login, clear }
+    return { user, loadCurrentUser, refresh, login, logout, clear }
 })
 
 if (import.meta.hot) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 	import TransitionRoute from "@/shared/ui/route/TransitionRoute.vue";
+	import ApiErrorToastHandler from '@/app/ui/ApiErrorToastHandler.vue'
 
 	const toaster = {
 		position: 'bottom-center' as const,
@@ -45,6 +46,7 @@
 	<UApp :toaster="toaster">
 		<div class="bg-default" data-vaul-drawer-wrapper>
 			<UTheme :ui="ui">
+				<ApiErrorToastHandler />
 				<TransitionRoute />
 			</UTheme>
 		</div>
