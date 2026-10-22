@@ -8,6 +8,7 @@ import {
 	resolveFieldWidget,
 	type DynamicFormDefinition,
 	type DynamicFormError,
+	type FormOptionItem,
 	type FormOptionsLoader,
 	type FormState,
 } from '../lib/dynamic-form/core'
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 	(e: 'state', state: FormState, dirtyFields: string[]): void
 	(e: 'dirtyFields', fields: string[]): void
 	(e: 'submit', state: FormState, dirtyFields: string[]): void
+	(e: 'field-select', name: string, item: FormOptionItem | undefined): void
 }>()
 
 const state = ref<FormState>(createInitialFormState(props.definition, props.state))
@@ -100,6 +102,7 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 					:disabled="busy"
 					class="dynamic-form__control"
 					@update:model-value="updateField(field.name, $event)"
+					@option-select="emit('field-select', field.name, $event)"
 				/>
 			</UFormField>
 		</div>

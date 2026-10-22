@@ -1,7 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-const placeholder = () => import('../../pages/WarehousePlaceholderPage.vue')
-
 const routes: RouteRecordRaw[] = [
 	{
 		path: 'inventory',
@@ -12,23 +10,19 @@ const routes: RouteRecordRaw[] = [
 	{
 		path: 'documents',
 		name: 'warehouse-documents',
-		component: placeholder,
-		props: {
-			title: 'Документы',
-			description: 'Приходы, перемещения и другие складские операции.',
-			icon: 'i-lucide-files',
-		},
+		component: () => import('../../pages/DocumentsPage.vue'),
 		meta: { title: 'Документы' },
+	},
+	{
+		path: 'documents/new',
+		name: 'warehouse-document-create',
+		component: () => import('../../pages/ReceiptCreatePage.vue'),
+		meta: { title: 'Приёмка материалов' },
 	},
 	{
 		path: 'warehouses',
 		name: 'warehouses',
-		component: placeholder,
-		props: {
-			title: 'Склады',
-			description: 'Места хранения материалов и их адреса.',
-			icon: 'i-lucide-warehouse',
-		},
+		component: () => import('../../pages/WarehousesPage.vue'),
 		meta: { title: 'Склады' },
 	},
 ]

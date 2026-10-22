@@ -10,6 +10,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Metadata\Put;
 use Cortex\Module\Inventory\Api\Dto\InventoryDocumentRequest;
 use Cortex\Module\Inventory\Api\Dto\InventoryReversalRequest;
@@ -20,7 +21,12 @@ use Cortex\Module\Inventory\Api\State\InventoryDocumentProvider;
 #[ApiResource(shortName: 'InventoryDocument', operations: [
     new GetCollection(
         uriTemplate: '/inventory-documents', paginationItemsPerPage: 30, paginationMaximumItemsPerPage: 100, paginationClientItemsPerPage: true,
-        security: "is_granted('inventory.view')", provider: InventoryDocumentProvider::class
+        security: "is_granted('inventory.view')", provider: InventoryDocumentProvider::class,
+        parameters: [
+            'number' => new QueryParameter(description: 'Поиск по номеру документа'),
+            'status' => new QueryParameter(description: 'Статус документа'),
+            'type' => new QueryParameter(description: 'Тип документа'),
+        ]
     ),
     new Get(
         uriTemplate: '/inventory-documents/{id}',

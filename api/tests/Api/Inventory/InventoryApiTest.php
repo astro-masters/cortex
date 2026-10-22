@@ -84,6 +84,31 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertSame('inventory_request_key_conflict', $conflict->toArray(false)['type']);
     }
 
+    public function testWarehouseGridCollectionAndLegacyPagination(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $suffix = bin2hex(random_bytes(4));
+        $warehouseA = $this->post('/warehouses', ['title' => 'Склад A '.$suffix, 'address' => 'Москва'], $this->csrfHeaders());
+        self::assertCreated($warehouseA);
+        $warehouseZ = $this->post('/warehouses', ['title' => 'Склад Z '.$suffix, 'address' => 'Тула'], $this->csrfHeaders());
+        self::assertCreated($warehouseZ);
+
+        $grid = $this->get('/warehouses?filter%5Bquery%5D='.$suffix.'&sort%5Btitle%5D=desc&perPage=30');
+        self::assertOk($grid);
+        $data = $grid->toArray();
+        self::assertSame('inventory-warehouses', $data['table']['code']);
+        self::assertSame(['title', 'address'], array_column($data['table']['columns'], 'key'));
+        self::assertSame(2, $data['meta']['total']);
+        self::assertSame($warehouseZ->toArray()['id'], $data['collection'][0]['id']);
+        self::assertSame($warehouseA->toArray()['id'], $data['collection'][1]['id']);
+
+        $legacy = $this->get('/warehouses?itemsPerPage=50&page=1');
+        self::assertOk($legacy);
+        $legacyData = $legacy->toArray();
+        self::assertTrue(array_is_list($legacyData) || isset($legacyData['hydra:member']) || isset($legacyData['member']) || isset($legacyData['collection']));
+    }
+
     /** @return array{string, string} */
     private function createProduct(User $actor): array
     {

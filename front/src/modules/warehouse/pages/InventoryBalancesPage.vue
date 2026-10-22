@@ -48,7 +48,7 @@
 	}
 
 	function openReceipt(): void {
-		void router.push({ name: 'warehouse-documents', query: { action: 'receipt' } })
+		void router.push({ name: 'warehouse-document-create' })
 	}
 </script>
 

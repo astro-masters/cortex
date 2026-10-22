@@ -112,17 +112,105 @@ button:not(:disabled),
   outline-offset: 2px;
 }
 
+:is(input, textarea, select, [role="combobox"]):focus-visible {
+  outline: 1px solid var(--cx-green-ink);
+  outline-offset: -1px;
+}
+
 .cortex-grid-drawer {
   width: min(520px, 100vw);
   max-width: none;
+  box-shadow: -12px 0 28px rgb(28 41 37 / 16%);
+}
+
+.cortex-grid-drawer button {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .cortex-grid-drawer [data-slot="container"] {
   height: 100%;
+  min-height: 0;
+  gap: 0;
+  overflow: hidden;
+  padding: 24px;
+}
+
+.cortex-grid-drawer [data-slot="header"] {
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 20px;
+}
+
+.cortex-grid-drawer [data-slot="title"] {
+  color: var(--cx-text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.cortex-grid-drawer [data-slot="description"] {
+  margin-top: 6px;
+  color: var(--cx-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.cortex-grid-drawer [data-slot="actions"] {
+  align-self: flex-start;
+  margin-top: -4px;
+}
+
+.cortex-grid-drawer [data-slot="close"] {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--cx-text-2);
+}
+
+.cortex-grid-drawer [data-slot="close"]:hover {
+  background: var(--cx-surface);
+  color: var(--cx-text);
 }
 
 .cortex-grid-drawer [data-slot="body"] {
   min-height: 0;
   flex: 1;
   overflow: auto;
+  padding-top: 4px;
+}
+
+.cortex-grid-drawer .dynamic-form--drawer .dynamic-form__actions {
+  justify-content: stretch;
+  padding-top: 20px;
+}
+
+.cortex-grid-drawer .dynamic-form--drawer .dynamic-form__actions > div {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cortex-grid-drawer .dynamic-form--drawer .dynamic-form__actions button {
+  width: 100%;
+  min-height: 40px;
+}
+
+.cortex-grid-drawer [data-slot="footer"] {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cx-border);
+}
+
+@media (max-width: 640px) {
+  .cortex-grid-drawer [data-slot="container"] {
+    padding: 20px;
+  }
 }

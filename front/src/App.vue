@@ -45,7 +45,7 @@
 <template>
 	<UApp :toaster="toaster">
 		<div class="bg-default" data-vaul-drawer-wrapper>
-			<UTheme :ui="ui">
+			<UTheme :ui="ui" :props="{ drawer: { close: true, closeIcon: 'i-lucide-x' } }">
 				<ApiErrorToastHandler />
 				<TransitionRoute />
 			</UTheme>
