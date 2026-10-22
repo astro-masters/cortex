@@ -60,6 +60,7 @@ final readonly class ProductResource
         public string $updatedAt,
         public string $userCreatedId,
         public string $userUpdatedId,
+        public ?string $quantity = null,
     ) {
     }
 }

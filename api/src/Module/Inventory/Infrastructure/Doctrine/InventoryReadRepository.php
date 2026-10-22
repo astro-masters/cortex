@@ -93,6 +93,43 @@ final readonly class InventoryReadRepository
         );
     }
 
+    /**
+     * @param list<string> $productIds
+     * @return array<string, string>
+     */
+    public function findProductQuantities(array $productIds): array
+    {
+        $productIds = array_values(array_unique($productIds));
+        if ($productIds === []) {
+            return [];
+        }
+
+        $parameters = [];
+        $placeholders = [];
+        foreach ($productIds as $index => $productId) {
+            $key = 'product_'.$index;
+            $placeholders[] = ':'.$key;
+            $parameters[$key] = $productId;
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT wp.product_id, SUM(COALESCE(b.quantity, 0.0000)) AS quantity '
+            .'FROM inventory_warehouse_product wp '
+            .'JOIN inventory_warehouse w ON w.id = wp.warehouse_id AND w.deleted_at IS NULL '
+            .'LEFT JOIN inventory_stock_balance b ON b.warehouse_product_id = wp.id '
+            .'WHERE wp.product_id IN ('.implode(', ', $placeholders).') '
+            .'GROUP BY wp.product_id',
+            $parameters,
+        );
+
+        $quantities = [];
+        foreach ($rows as $row) {
+            $quantities[(string)$row['product_id']] = (string)$row['quantity'];
+        }
+
+        return $quantities;
+    }
+
     /** @return array<string, mixed>|null */
     public function findProductBalanceDetails(string $productId): ?array
     {
