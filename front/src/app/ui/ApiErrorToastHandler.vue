@@ -4,7 +4,10 @@
 	import { useStyledToast } from '@/app/composable/useStyledToast'
 
 	const { apiError } = useStyledToast()
-	client.setErrorHandler({ onError: apiError })
+	client.setErrorHandler({
+		onError: apiError,
+		onNotFound: () => undefined,
+	})
 
 	onBeforeUnmount(() => client.setErrorHandler(undefined))
 </script>
