@@ -14,9 +14,9 @@ use Cortex\Module\Identity\Domain\Entity\PasswordResetLink;
 use Cortex\Module\Identity\Infrastructure\Doctrine\PasswordResetLinkRepository;
 use DateTimeImmutable;
 use DateTimeZone;
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
 
 final class PasswordResetTest extends IdentityApiTestCase
@@ -49,9 +49,11 @@ final class PasswordResetTest extends IdentityApiTestCase
 
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects(self::once())->method('send')->with(self::callback(
-            static fn (RawMessage $message): bool => $message instanceof Email
+            static fn (RawMessage $message): bool => $message instanceof TemplatedEmail
                 && $message->getTo()[0]->getAddress() === $user->getEmail()
-                && str_contains((string)$message->getTextBody(), 'https://cortex.local/login/reset-password?token='.$token),
+                && $message->getTextTemplate() === 'emails/password_reset.txt.twig'
+                && $message->getHtmlTemplate() === 'emails/password_reset.html.twig'
+                && ($message->getContext()['resetUrl'] ?? null) === 'https://cortex.local/login/reset-password?token='.$token,
         ));
         $handler = new SendPasswordResetEmailHandler(
             $this->service(PasswordResetLinkRepository::class),
