@@ -41,13 +41,13 @@ class OutboxMessage
     #[ORM\Column(name: 'published_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $publishedAt = null;
 
-    public function __construct(string $messageClass, string $payload)
+    public function __construct(string $messageClass, string $payload, ?DateTimeImmutable $availableAt = null)
     {
         $this->id = Uuid::v7();
         $this->messageClass = $messageClass;
         $this->payload = $payload;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $this->availableAt = $this->createdAt;
+        $this->availableAt = $availableAt ?? $this->createdAt;
     }
 
     public function markPublished(): void

@@ -11,6 +11,9 @@ parameters:
     env(S3_ENDPOINT): http://minio:9000
     env(S3_REGION): us-east-1
     env(S3_BUCKET): cortex-files
+    env(MAILER_DSN): smtp://mailpit:1025
+    env(MAIL_FROM_ADDRESS): noreply@cortex.local
+    env(PASSWORD_RESET_URL): https://cortex.local/login/reset-password
 
 services:
     # default configuration for services in *this* file

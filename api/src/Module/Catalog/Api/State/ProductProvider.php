@@ -11,6 +11,7 @@ use Cortex\Module\Catalog\Application\Service\CatalogResourceFactory;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitRepository;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\ProductRepository;
+use Cortex\Module\Inventory\Infrastructure\Doctrine\InventoryReadRepository;
 use Cortex\Shared\Api\Grid\GridCollectionResponse;
 use Cortex\Shared\Api\Grid\GridQuery;
 use Cortex\Shared\Api\Response\PaginatedCollectionResponse;
@@ -24,6 +25,7 @@ final readonly class ProductProvider implements ProviderInterface
         private ProductRepository $products,
         private MeasurementUnitRepository $units,
         private CatalogResourceFactory $resources,
+        private InventoryReadRepository $inventory,
     ) {
     }
 
@@ -46,6 +48,11 @@ final readonly class ProductProvider implements ProviderInterface
                 static fn($unit): array => ['id' => (string) $unit->getId(), 'title' => $unit->getTitle()],
                 $this->units->findAllActive(),
             );
+            $products = $this->products->findGridPage($grid);
+            $quantities = $this->inventory->findProductQuantities(array_map(
+                static fn($product): string => (string)$product->getId(),
+                $products,
+            ));
 
             return new GridCollectionResponse([
                 'code' => 'catalog-products',
@@ -53,7 +60,7 @@ final readonly class ProductProvider implements ProviderInterface
                 'columns' => [
                     ['key' => 'title', 'label' => 'Товар', 'sortable' => true, 'wrap' => true],
                     ['key' => 'metricTitle', 'label' => 'Единица', 'sortable' => true],
-                    ['key' => 'metricRate', 'label' => 'Норма расхода', 'sortable' => true],
+                    ['key' => 'quantity', 'label' => 'Количество', 'sortable' => false],
                 ],
                 'filters' => [
                     ['name' => 'metricId', 'key' => 'metricId', 'widget' => 'select', 'label' => 'Единица измерения', 'placeholder' => 'Все единицы', 'items' => $unitOptions],
@@ -61,7 +68,10 @@ final readonly class ProductProvider implements ProviderInterface
                     ['name' => 'createdTo', 'key' => 'createdAt', 'operator' => '<=', 'widget' => 'datetime', 'label' => 'Создан до'],
                 ],
                 'pagination' => ['defaultPerPage' => 30, 'allowedPerPage' => [30, 50, 100]],
-            ], array_map($this->resources->product(...), $this->products->findGridPage($grid)), $grid, $this->products->countGrid($grid));
+            ], array_map(
+                fn($product) => $this->resources->product($product, $quantities[(string)$product->getId()] ?? '0.0000'),
+                $products,
+            ), $grid, $this->products->countGrid($grid));
         }
         $id = CatalogId::normalizeUriVariable($uriVariables['id'] ?? null);
         if ($id === null) {

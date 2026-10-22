@@ -1,4 +1,5 @@
 export * from './core'
 export * from './providers'
+export * from './address-suggestions'
 export * from './vue'
 export * from './dynamic-form'

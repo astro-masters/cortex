@@ -13,8 +13,10 @@ declare module 'vue' {
   export interface GlobalComponents {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    UAlert: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']
     UApp: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UBadge: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Badge.vue')['default']
+    UBanner: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Banner.vue')['default']
     UButton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Button.vue')['default']
     UCard: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Card.vue')['default']
     UCheckbox: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Checkbox.vue')['default']
@@ -34,6 +36,7 @@ declare module 'vue' {
     USkeleton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']
     UStepper: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Stepper.vue')['default']
     UTable: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Table.vue')['default']
+    UTextarea: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTheme: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Theme.vue')['default']
     UTimeline: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Timeline.vue')['default']
   }

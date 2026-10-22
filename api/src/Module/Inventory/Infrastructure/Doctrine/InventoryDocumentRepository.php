@@ -8,6 +8,7 @@ use Cortex\Module\Inventory\Domain\Entity\InventoryDocument;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentStatus;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<InventoryDocument> */
@@ -46,20 +47,46 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
     }
 
     /** @return list<InventoryDocument> */
-    public function findPage(int $page, int $size): array
+    public function findPage(int $page, int $size, ?string $number = null, ?string $status = null, ?string $type = null): array
     {
-        return $this->createQueryBuilder('d')
+        $query = $this->createQueryBuilder('d')
             ->addSelect('warehouse')
-            ->innerJoin('d.warehouse', 'warehouse')
-            ->orderBy('d.createdAt', 'DESC')
+            ->innerJoin('d.warehouse', 'warehouse');
+        $this->applyFilters($query, $number, $status, $type);
+
+        return $query
+            ->orderBy('d.documentDate', 'DESC')
+            ->addOrderBy('d.createdAt', 'DESC')
+            ->addOrderBy('d.id', 'DESC')
             ->setFirstResult(($page - 1) * $size)
             ->setMaxResults($size)
             ->getQuery()
             ->getResult();
     }
 
+    public function countFiltered(?string $number = null, ?string $status = null, ?string $type = null): int
+    {
+        $query = $this->createQueryBuilder('d')->select('COUNT(d.id)');
+        $this->applyFilters($query, $number, $status, $type);
+
+        return (int)$query->getQuery()->getSingleScalarResult();
+    }
+
     public function countAll(): int
     {
-        return (int)$this->count([]);
+        return $this->countFiltered();
+    }
+
+    private function applyFilters(QueryBuilder $query, ?string $number, ?string $status, ?string $type): void
+    {
+        if ($number !== null && $number !== '') {
+            $query->andWhere('LOWER(d.number) LIKE LOWER(:number)')->setParameter('number', '%'.$number.'%');
+        }
+        if ($status !== null) {
+            $query->andWhere('d.status = :status')->setParameter('status', $status);
+        }
+        if ($type !== null) {
+            $query->andWhere('d.type = :type')->setParameter('type', $type);
+        }
     }
 }

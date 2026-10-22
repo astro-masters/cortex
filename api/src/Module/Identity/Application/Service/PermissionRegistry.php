@@ -51,7 +51,7 @@ readonly class PermissionRegistry
         PermissionCode::InventoryUpdate->value => ['name' => 'Изменение складов и черновиков прихода', 'module' => 'inventory'],
         PermissionCode::InventoryDelete->value => ['name' => 'Удаление складов и черновиков прихода', 'module' => 'inventory'],
         PermissionCode::InventoryPost->value => ['name' => 'Проведение прихода', 'module' => 'inventory'],
-        PermissionCode::InventoryReverse->value => ['name' => 'Сторнирование прихода', 'module' => 'inventory'],
+        PermissionCode::InventoryReverse->value => ['name' => 'Отмена прихода', 'module' => 'inventory'],
     ];
 
     /** @var array<string, array{name: string, permissions: list<string>|string}> */

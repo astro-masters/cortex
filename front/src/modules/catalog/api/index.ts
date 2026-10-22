@@ -6,6 +6,7 @@ export interface Product {
 	metricId: string
 	metricTitle: string
 	metricRate: string
+	quantity?: string | null
 	createdAt: string
 	updatedAt: string
 	userCreatedId: string

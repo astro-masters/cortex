@@ -3,12 +3,10 @@
 	import { useRouter } from 'vue-router'
 	import { useApiClient } from '@/shared/api'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
-	import { useStyledToast } from '@/app/composable/useStyledToast'
 	import { loadProductStockMovements, loadProductWarehouseBalances, type InventoryBalance, type ProductStockMovement, type ProductWarehouseBalance } from '../api'
 
 	const client = useApiClient()
 	const router = useRouter()
-	const { apiError } = useStyledToast()
 	const drawerOpen = ref(false)
 	const selected = ref<InventoryBalance | null>(null)
 	const warehouseBalances = ref<ProductWarehouseBalance[]>([])
@@ -36,22 +34,13 @@
 			])
 		} catch (cause) {
 			detailsError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить распределение остатков.'
-			apiError(cause)
 		} finally {
 			loadingDetails.value = false
 		}
 	}
 
-	function rowActions(row: { original: InventoryBalance }): Record<string, unknown>[] {
-		return [{
-			label: 'Распределение по складам',
-			icon: 'i-lucide-warehouse',
-			onSelect: () => void openDetails(row.original),
-		}]
-	}
-
 	function openReceipt(): void {
-		void router.push({ name: 'warehouse-documents', query: { action: 'receipt' } })
+		void router.push({ name: 'warehouse-document-create' })
 	}
 </script>
 
@@ -66,9 +55,16 @@
 			<UButton trailing-icon="i-lucide-plus" color="secondary" @click="openReceipt">Принять материалы</UButton>
 		</header>
 
-		<ResourceGrid ref="grid" uri="/inventory-balances" :row-actions="rowActions" empty="Материалы не найдены.">
+		<ResourceGrid ref="grid" uri="/inventory-balances" :with-row-actions="false" empty="Материалы не найдены.">
 			<template #actions>
 				<span class="inventory-balances-page__hint">Остатки сгруппированы по материалам</span>
+			</template>
+			<template #productTitle-cell="{ row }">
+				<button type="button" class="inventory-balances-page__product-link"
+					:aria-label="`Открыть остатки материала ${row.original.productTitle}`"
+					@click="openDetails(row.original)">
+					{{ row.original.productTitle }}
+				</button>
 			</template>
 		</ResourceGrid>
 
@@ -165,6 +161,22 @@
 		align-self: center;
 		color: var(--cx-text-2);
 		font-size: 12px;
+	}
+
+	.inventory-balances-page__product-link {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--cx-green-ink, #286b55);
+		cursor: pointer;
+		font: inherit;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.inventory-balances-page__product-link:hover {
+		color: var(--cx-green-strong, #1f5945);
 	}
 
 	.inventory-balance-details {

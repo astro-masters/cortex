@@ -16,6 +16,9 @@ APP_SECRET=
 DEFAULT_URI=https://api.cortex.astromasters.ru
 CORS_ALLOW_ORIGIN='^https://cortex\.astromasters\.ru$'
 CSRF_COOKIE_DOMAIN=.cortex.astromasters.ru
+MAILER_DSN=smtp://user:password@smtp.example.com:587
+MAIL_FROM_ADDRESS=noreply@cortex.astromasters.ru
+PASSWORD_RESET_URL=https://cortex.astromasters.ru/login/reset-password
 
 JWT_SECRET_KEY=/var/www/api/config/jwt/private.pem
 JWT_PUBLIC_KEY=/var/www/api/config/jwt/public.pem

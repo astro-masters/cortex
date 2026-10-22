@@ -7,10 +7,13 @@ namespace Cortex\Module\Inventory\Api\State;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use Cortex\Shared\Api\Grid\GridCollectionResponse;
+use Cortex\Shared\Api\Grid\GridQuery;
 use Cortex\Shared\Api\State\ResourcePaginator;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Application\Service\WarehouseResourceFactory;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
+use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<object> */
 final readonly class WarehouseProvider implements ProviderInterface
@@ -22,6 +25,24 @@ final readonly class WarehouseProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
     {
         if ($operation instanceof GetCollection) {
+            $request = $context['request'] ?? null;
+            if (!$request instanceof Request) {
+                throw new \LogicException('Запрос коллекции складов недоступен.');
+            }
+            if (!$request->query->has('itemsPerPage')) {
+                $grid = GridQuery::fromRequest($request, ['query'], ['title', 'address'], 30);
+
+                return new GridCollectionResponse([
+                    'code' => 'inventory-warehouses',
+                    'searchTitle' => 'названию склада',
+                    'columns' => [
+                        ['key' => 'title', 'label' => 'Название', 'sortable' => true],
+                        ['key' => 'address', 'label' => 'Адрес', 'sortable' => true, 'wrap' => true],
+                    ],
+                    'filters' => [],
+                    'pagination' => ['defaultPerPage' => 30, 'allowedPerPage' => [30, 50, 100]],
+                ], array_map($this->resources->create(...), $this->warehouses->findGridPage($grid)), $grid, $this->warehouses->countGrid($grid));
+            }
             $page = max(1, (int)($context['filters']['page'] ?? 1));
             $size = min(100, max(1, (int)($context['filters']['itemsPerPage'] ?? 30)));
             $items = array_map($this->resources->create(...), $this->warehouses->findPage($page, $size));

@@ -26,7 +26,7 @@ readonly class CatalogResourceFactory
         );
     }
 
-    public function product(Product $product): ProductResource
+    public function product(Product $product, ?string $quantity = null): ProductResource
     {
         return new ProductResource(
             (string)$product->getId(),
@@ -37,7 +37,8 @@ readonly class CatalogResourceFactory
             $product->getCreatedAt()->format(DATE_ATOM),
             $product->getUpdatedAt()->format(DATE_ATOM),
             $product->getUserCreated()->getId()->toRfc4122(),
-            $product->getUserUpdated()->getId()->toRfc4122()
+            $product->getUserUpdated()->getId()->toRfc4122(),
+            $quantity,
         );
     }
 

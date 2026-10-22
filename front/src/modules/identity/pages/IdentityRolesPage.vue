@@ -8,7 +8,7 @@
 	import { createRole, deleteRole, loadPermissions, updateRole } from '../api'
 	import IdentityPageShell from './IdentityPageShell.vue'
 	import { useStyledToast } from "@/app/composable/useStyledToast";
-	const { apiError, apiSuccess } = useStyledToast();
+	const { apiSuccess } = useStyledToast();
 
 	type DrawerMode = 'create' | 'edit'
 
@@ -116,7 +116,6 @@
 			apiSuccess('Мы сохранили роль')
 		} catch (cause) {
 			saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить роль.'
-			apiError(cause)
 		} finally {
 			saving.value = false
 		}
@@ -161,7 +160,10 @@
 		</ResourceGrid>
 		<UDrawer v-model:open="drawerOpen" direction="right" :title="drawerTitle" :description="drawerDescription" :ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
 			<template #body>
-				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="roleFormDefinition" :state="formState" :busy="saving || permissionsLoading || permissionsError" @submit="saveRole">
+				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="roleFormDefinition"
+					:state="formState"
+					:busy="saving || permissionsLoading || permissionsError" @submit="saveRole"
+				>
 					<template #actions="{ submit }">
 						<div class="identity-roles__form-actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>

@@ -31,6 +31,18 @@ export const createAppRouter = (pinia: Pinia, apiClient: ApiClient = client) => 
                         name: RouteNames.LOGIN,
                         component: () => import('../pages/LoginPage.vue'),
                         meta: { title: 'Вход' }
+                    },
+                    {
+                        path: 'forgot-password',
+                        name: RouteNames.FORGOT_PASSWORD,
+                        component: () => import('../pages/ForgotPasswordPage.vue'),
+                        meta: { title: 'Восстановление доступа' }
+                    },
+                    {
+                        path: 'reset-password',
+                        name: RouteNames.RESET_PASSWORD,
+                        component: () => import('../pages/ResetPasswordPage.vue'),
+                        meta: { title: 'Новый пароль' }
                     }
                 ]
             }

@@ -9,10 +9,10 @@
 
 <style scoped lang="scss">
 	.login-layout {
-		min-height: 100vh;
+		min-height: 100dvh;
 		display: grid;
 		place-items: center;
-		padding: var(--cx-space-4);
-		background: var(--cx-bg);
+		padding: clamp(16px, 4vw, 32px);
+		background: var(--cx-nav);
 	}
 </style>

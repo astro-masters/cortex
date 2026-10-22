@@ -35,6 +35,7 @@
 		empty?: string
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
+		withRowActions?: boolean
 	}>()
 	defineSlots<Record<string, (scope: any) => any>>()
 
@@ -169,6 +170,7 @@
 	</div>
 	<GridTable v-else-if="response" :name="response.table.code" :data="response.collection" :columns="columns"
 		:row-actions="rowActions" :with-selection="withSelection" :loading="loading" :empty="empty"
+		:with-row-actions="withRowActions"
 		:filters="response.table.filters" :filter-value="query.filterValue.value" :search-title="response.table.searchTitle"
 		:options-loader="optionsLoader" :sorting-value="query.sorting.value"
 		:pagination="{ total: response.meta.total, pageSize: response.meta.perPage }"

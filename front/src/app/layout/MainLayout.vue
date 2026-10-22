@@ -1,18 +1,22 @@
 <script setup lang="ts">
 	import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 	import { storeToRefs } from 'pinia'
-	import { useRoute } from 'vue-router'
+	import { useRoute, useRouter } from 'vue-router'
 	import { useAppShellStore } from '../model/useAppShellStore'
 	import { useSessionStore } from '../model/useSessionStore'
+	import { client } from '@/shared/api/bootstrap'
+	import { RouteNames } from '@/app/router/RouteNames'
 	import TransitionRoute from "@/shared/ui/route/TransitionRoute.vue";
 
 	const route = useRoute()
+	const router = useRouter()
 	const shell = useAppShellStore()
 	const session = useSessionStore()
 	const { sidebarOpen } = storeToRefs(shell)
 	const mobileMedia = window.matchMedia('(max-width: 1023px)')
 	const isMobile = shallowRef(mobileMedia.matches)
 	const mobileOpen = shallowRef(false)
+	const isLoggingOut = shallowRef(false)
 
 	const pageTitle = computed(() => String(route.meta.title ?? 'Cortex'))
 	const isEstimateDetail = computed(() => route.name === 'estimate-detail' || route.name === 'estimate-detail-flat')
@@ -56,6 +60,20 @@
 
 	function closeMobileSidebar(): void {
 		mobileOpen.value = false
+	}
+
+	async function logout(): Promise<void> {
+		if (isLoggingOut.value) return
+
+		isLoggingOut.value = true
+		try {
+			await session.logout(client)
+		} catch {
+			// API-клиент уже показывает ошибку через общий toast; локальную сессию всё равно закрываем.
+			session.clear()
+		} finally {
+			await router.replace({ name: RouteNames.LOGIN })
+		}
 	}
 
 	onMounted(() => mobileMedia.addEventListener('change', updateMobileMode))
@@ -229,6 +247,16 @@
 						<span>Cortex</span><UIcon name="i-lucide-chevron-right" aria-hidden="true" /><strong>{{ pageTitle }}</strong>
 					</template>
 				</div>
+				<UButton
+					class="topbar__logout"
+					icon="i-lucide-log-out"
+					color="neutral"
+					variant="ghost"
+					:loading="isLoggingOut"
+					@click="logout"
+				>
+					Выйти
+				</UButton>
 			</header>
 
 			<main class="workspace__main">
@@ -444,6 +472,7 @@
 		}
 
 		&__path {
+			flex: 1;
 			display: flex;
 			align-items: center;
 			gap: 8px;

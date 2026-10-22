@@ -39,6 +39,7 @@ export function useContractCreateWizard() {
     const requisiteForm = shallowRef<CustomerRequisitesFormResponse | null>(null)
     const responsibleForm = shallowRef<DynamicFormResponse | null>(null)
     const contractState = ref<FormState>({ number: '', description: '', address: '' })
+    const contractCoordinates = ref<{ latitude: string | null; longitude: string | null }>({ latitude: null, longitude: null })
     const customerState = ref<FormState>({ title: '' })
     const requisiteState = ref<FormState>({})
     const requisiteInitialState = ref<FormState>({})
@@ -155,7 +156,7 @@ export function useContractCreateWizard() {
                 await saveRequisites(customerId.value, write => { currentWrite = write })
                 currentWrite = null
             }
-            const payload = formStateToContractPayload(contractState.value, customerId.value, null)
+            const payload = formStateToContractPayload(contractState.value, customerId.value, null, contractCoordinates.value)
             if (contract.value) {
                 contract.value = await updateContract(client, contract.value.id, payload)
             } else {
@@ -353,6 +354,7 @@ export function useContractCreateWizard() {
         activeStep.value = 0
         completedSteps.value = [false, false, false, false]
         contractState.value = { number: '', description: '', address: '' }
+        contractCoordinates.value = { latitude: null, longitude: null }
         customerState.value = { title: '' }
         requisiteState.value = {}
         requisiteInitialState.value = {}
@@ -377,7 +379,7 @@ export function useContractCreateWizard() {
 
     return {
         activeStep, completedSteps, contractForm, customerForm, requisiteForm, responsibleForm,
-        contractState, customerState, requisiteState, responsibleState, customers,
+        contractState, contractCoordinates, customerState, requisiteState, responsibleState, customers,
         existingCustomerId, createCustomerMode, customerId, savedRequisiteIdsByType,
         responsibleId, selectedResponsibleId, createResponsibleMode, contract,
         loading, saving, stepTwoSaved, error, fieldErrors, pendingWrite, isReady,

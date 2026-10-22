@@ -27,6 +27,9 @@ security:
                 password_path: password
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
+        password_reset:
+            pattern: ^/auth/password-reset/(request|confirm)$
+            security: false
         main:
             pattern: ^/
             stateless: true
@@ -40,6 +43,7 @@ security:
     access_control:
         - { path: ^/auth/login$, roles: PUBLIC_ACCESS }
         - { path: ^/auth/refresh$, roles: PUBLIC_ACCESS }
+        - { path: ^/auth/password-reset/(request|confirm)$, roles: PUBLIC_ACCESS }
         - { path: ^/health$, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: IS_AUTHENTICATED_FULLY }
 
