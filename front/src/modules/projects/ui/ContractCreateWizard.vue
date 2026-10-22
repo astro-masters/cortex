@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 	import { computed, onMounted, ref } from 'vue'
+	import { createAddressSuggestionLoader, useApiClient } from '../../../shared/api'
+	import type { FormOptionItem, FormOptionsLoader, FormState } from '../../../shared/lib/dynamic-form/core'
 	import { createDynamicFormValidator } from '../../../shared/lib/dynamic-form/core'
 	import ContractDetailsForm from './ContractDetailsForm.vue'
 	import CustomerRequisitesForm from './CustomerRequisitesForm.vue'
@@ -14,6 +16,8 @@
 
 	const emit = defineEmits<{ completed: [] }>()
 	const wizard = useContractCreateWizard()
+	const client = useApiClient()
+	const addressOptionsLoader: FormOptionsLoader = createAddressSuggestionLoader(client)
 	const estimateImport = useEstimateImport()
 	const importOpen = ref(false)
 	const documentBusy = ref(false)
@@ -38,25 +42,88 @@
 	})
 	const responsibleTitle = computed(() => selectedResponsibleTitle.value || stringValue(wizard.responsibleState.value.fio) || 'Не выбран')
 	const contractTitle = computed(() => stringValue(wizard.contractState.value.number) || '—')
+	const contractValidationDescription = computed(() => Object.entries(localFieldErrors.value)
+		.map(([name, message]) => fieldErrorDescription(name, message))
+		.join(' '))
+	const stepTwoValidationDescription = computed(() => {
+		const errors = Object.entries(wizard.fieldErrors.value)
+			.map(([name, message]) => fieldErrorDescription(name, message))
+		return errors.length > 0 ? errors.join(' ') : wizard.error.value
+	})
 
 	onMounted(() => { void wizard.load() })
 
 	function navigateStep(step: number | string | undefined): void {
 		if (step === undefined) return
 		const target = Number(step)
+		if (target > wizard.activeStep.value && wizard.activeStep.value === 0 && !validateContractStep()) return
 		if (target <= wizard.activeStep.value || wizard.completedSteps.value[target - 1]) wizard.activeStep.value = target
 	}
 
 	function nextFromContract(): void {
-		if (!wizard.contractForm.value) return
-		const errors = createDynamicFormValidator(
-			wizard.contractForm.value.definition.schema,
-			wizard.contractForm.value.definition.ui.fields,
-		)(wizard.contractState.value)
-		localFieldErrors.value = Object.fromEntries(errors.map(error => [error.name, error.message]))
-		if (errors.length > 0) return
+		if (!validateContractStep()) return
 		wizard.completedSteps.value[0] = true
 		wizard.activeStep.value = 1
+	}
+
+	function validateContractStep(): boolean {
+		if (!wizard.contractForm.value) return false
+		const normalizedState = {
+			...wizard.contractState.value,
+			number: stringValue(wizard.contractState.value.number).trim(),
+			address: stringValue(wizard.contractState.value.address).trim(),
+		}
+		const fieldErrors: Record<string, string> = {}
+		if (!normalizedState.number) fieldErrors.number = 'Укажите номер договора'
+		if (!normalizedState.address) fieldErrors.address = 'Укажите адрес объекта, выбрав подсказку DaData'
+		const schemaErrors = createDynamicFormValidator(
+			wizard.contractForm.value.definition.schema,
+			wizard.contractForm.value.definition.ui.fields,
+		)(normalizedState)
+		for (const error of schemaErrors) fieldErrors[error.name] ??= error.message
+		localFieldErrors.value = fieldErrors
+		if (Object.keys(fieldErrors).length > 0) return false
+		wizard.contractState.value = normalizedState
+		return true
+	}
+
+	function onContractFieldSelect(name: string, item: FormOptionItem | undefined): void {
+		if (name !== 'address') return
+		wizard.contractCoordinates.value = {
+			latitude: coordinate(item?.latitude),
+			longitude: coordinate(item?.longitude),
+		}
+	}
+
+	function updateContractState(state: FormState): void {
+		if (state.address !== wizard.contractState.value.address) {
+			wizard.contractCoordinates.value = { latitude: null, longitude: null }
+		}
+		wizard.contractState.value = state
+	}
+
+	function coordinate(value: unknown): string | null {
+		if (typeof value !== 'string') return null
+		const normalized = value.trim()
+		return normalized === '' ? null : normalized
+	}
+
+	function fieldTitle(name: string): string {
+		return ({ number: 'Номер договора', address: 'Адрес объекта', title: 'Название заказчика' } as Record<string, string>)[name] ?? name
+	}
+
+	function fieldErrorDescription(name: string, message: string): string {
+		const normalizedMessage = message.toLocaleLowerCase()
+		if (name === 'number' && (normalizedMessage.includes('обязательно') || normalizedMessage.includes('номер договора'))) {
+			return 'Укажите номер договора.'
+		}
+		if (name === 'address' && (normalizedMessage.includes('обязательно') || normalizedMessage.includes('адрес объекта'))) {
+			return 'Укажите адрес объекта, выбрав подсказку DaData.'
+		}
+		if (name === 'title' && (normalizedMessage.includes('обязательно') || normalizedMessage.includes('название заказчика'))) {
+			return 'Укажите название заказчика.'
+		}
+		return `${fieldTitle(name)}: ${message.trim().replace(/[.!?]+$/, '')}.`
 	}
 
 	function setCustomerMode(value: boolean): void {
@@ -144,10 +211,25 @@
 						:busy="wizard.saving.value"
 						:errors="{ ...localFieldErrors, ...wizard.fieldErrors.value }"
 						:form="wizard.contractForm.value"
+						:options-loader="addressOptionsLoader"
 						:state="wizard.contractState.value"
-						@state="value => wizard.contractState.value = value"
+						@state="updateContractState"
+						@field-select="onContractFieldSelect"
 					/>
-					<div v-if="wizard.error.value" class="contract-wizard__error" role="alert">{{ wizard.error.value }}</div>
+					<UAlert
+						v-if="contractValidationDescription"
+						color="error"
+						icon="i-lucide-circle-alert"
+						title="Проверьте данные договора"
+						:description="contractValidationDescription"
+					/>
+					<UAlert
+						v-else-if="wizard.error.value"
+						color="error"
+						icon="i-lucide-circle-alert"
+						title="Не удалось выполнить действие"
+						:description="wizard.error.value"
+					/>
 					<div class="contract-wizard__actions">
 						<UButton :disabled="wizard.saving.value" @click="nextFromContract">Продолжить</UButton>
 					</div>
@@ -195,7 +277,13 @@
 							<UButton size="xs" variant="outline" @click="documentSkipped = true">Продолжить без документа</UButton>
 						</div>
 					</template>
-					<div v-if="wizard.error.value" class="contract-wizard__error" role="alert">{{ wizard.error.value }}</div>
+					<UAlert
+						v-if="stepTwoValidationDescription"
+						color="error"
+						icon="i-lucide-circle-alert"
+						title="Проверьте данные заказчика и договора"
+						:description="stepTwoValidationDescription"
+					/>
 					<div class="contract-wizard__actions">
 						<UButton :disabled="wizard.saving.value" color="neutral" variant="outline" @click="wizard.activeStep.value = 0">Назад</UButton>
 						<template v-if="wizard.pendingWrite.value">
