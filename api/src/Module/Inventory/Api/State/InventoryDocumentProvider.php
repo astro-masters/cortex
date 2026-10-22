@@ -32,13 +32,14 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
             }
             $page = max(1, (int)($context['filters']['page'] ?? 1));
             $size = min(100, max(1, (int)($context['filters']['itemsPerPage'] ?? 30)));
-            $numberValue = $request->query->get('number', '');
+            $query = $request->query->all();
+            $numberValue = $query['number'] ?? '';
             if (!is_string($numberValue)) {
                 throw new BadRequestHttpException('Некорректный номер документа.');
             }
             $number = trim($numberValue);
-            $status = $this->queryValue($request, 'status');
-            $type = $this->queryValue($request, 'type');
+            $status = $this->queryValue($query, 'status');
+            $type = $this->queryValue($query, 'type');
             if (strlen($number) > 100) {
                 throw new BadRequestHttpException('Номер документа слишком длинный.');
             }
@@ -68,9 +69,10 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
         return $this->resources->create($document, $reversal);
     }
 
-    private function queryValue(Request $request, string $name): ?string
+    /** @param array<string, mixed> $query */
+    private function queryValue(array $query, string $name): ?string
     {
-        $value = $request->query->get($name);
+        $value = $query[$name] ?? null;
         if ($value === null) {
             return null;
         }

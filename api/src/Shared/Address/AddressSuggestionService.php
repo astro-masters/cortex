@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\Shared\Address;
 
-use Velhron\DadataBundle\Model\Response\Suggest\AddressResponse;
 use Velhron\DadataBundle\Service\DadataSuggest;
 
 final readonly class AddressSuggestionService
@@ -26,19 +25,25 @@ final readonly class AddressSuggestionService
 
         $suggestions = [];
         foreach ($this->dadata->suggestAddress($query, ['count' => 10]) as $address) {
-            if (!$address instanceof AddressResponse || !is_string($address->value) || trim($address->value) === '') {
+            $value = $this->stringValue($address->value);
+            if ($value === null || trim($value) === '') {
                 continue;
             }
 
             $suggestions[] = [
-                'value' => $address->value,
-                'unrestrictedValue' => is_string($address->unrestrictedValue) ? $address->unrestrictedValue : $address->value,
+                'value' => $value,
+                'unrestrictedValue' => $this->stringValue($address->unrestrictedValue) ?? $value,
                 'latitude' => $this->coordinate($address->geoLat),
                 'longitude' => $this->coordinate($address->geoLon),
             ];
         }
 
         return $suggestions;
+    }
+
+    private function stringValue(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
     }
 
     private function coordinate(mixed $coordinate): ?string
