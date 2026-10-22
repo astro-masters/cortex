@@ -1,8 +1,10 @@
 <script setup lang="ts">
-	import { computed, reactive, ref } from 'vue'
+	import { computed, reactive, ref, useTemplateRef } from 'vue'
 	import { z } from 'zod'
-	import type { FormSubmitEvent } from '@nuxt/ui'
+	import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 	import { vMaska } from 'maska/vue'
+	import { client } from '@/shared/api/bootstrap'
+	import { createUnknownApiError } from '@/shared/api'
 	import { RouteNames } from '@/app/router/RouteNames'
 
 	type ContactMethod = 'email' | 'phone'
@@ -10,6 +12,10 @@
 	const method = ref<ContactMethod>('email')
 	const state = reactive({ contact: '' })
 	const submitted = ref(false)
+	const isLoading = ref(false)
+	const errorMessage = ref('')
+	const successMessage = ref('')
+	const form = useTemplateRef<{ setErrors: (errors: FormError[]) => void }>('forgotForm')
 
 	const contactSchema = computed(() => z.object({
 		contact: method.value === 'email'
@@ -20,31 +26,56 @@
 	function selectMethod(nextMethod: ContactMethod): void {
 		method.value = nextMethod
 		state.contact = ''
-		submitted.value = false
+		resetFeedback()
 	}
 
-	function submit(_event: FormSubmitEvent<{ contact: string }>): void {
-		// Отправка появится после реализации API восстановления пароля.
-		submitted.value = true
+	function resetFeedback(): void {
+		submitted.value = false
+		errorMessage.value = ''
+		successMessage.value = ''
+	}
+
+	async function submit(event: FormSubmitEvent<{ contact: string }>): Promise<void> {
+		if (isLoading.value) return
+
+		isLoading.value = true
+		errorMessage.value = ''
+		try {
+			const response = await client.post<{ message: string }>('/auth/password-reset/request', {
+				method: method.value,
+				contact: event.data.contact
+			})
+			successMessage.value = response.message
+			submitted.value = true
+		} catch (error) {
+			const normalized = createUnknownApiError(error)
+			if (normalized.type === 'validation') {
+				form.value?.setErrors((normalized.validation?.fieldErrors.contact ?? []).map(message => ({ name: 'contact', message })))
+				errorMessage.value = normalized.validation?.formErrors[0] ?? ''
+			}
+		} finally {
+			isLoading.value = false
+		}
 	}
 </script>
 
 <template>
 	<UCard class="forgot-card" :ui="{ body: 'p-5 sm:p-12' }">
-		<UForm :key="method" :schema="contactSchema" :state="state" class="forgot-form" @submit="submit">
+		<UForm ref="forgotForm" :key="method" :schema="contactSchema" :state="state" class="forgot-form" @submit="submit">
 			<div class="forgot-form__intro">
 				<div class="forgot-form__brand" aria-label="Cortex Control system">
 					<span class="forgot-form__mark">CX</span>
 					<span><strong>CORTEX</strong><small>Control system</small></span>
 				</div>
 				<h1>Восстановление доступа</h1>
-				<p>Выберите, куда отправить инструкцию</p>
+				<p>Укажите email или телефон учётной записи</p>
 			</div>
 
 			<div class="forgot-form__switch" role="group" aria-label="Способ восстановления">
 				<UButton type="button" block :color="method === 'email' ? 'primary' : 'neutral'"
 					:variant="method === 'email' ? 'solid' : 'outline'"
 					:aria-pressed="method === 'email'"
+					:disabled="isLoading"
 					@click="selectMethod('email')"
 				>
 					Email
@@ -52,6 +83,7 @@
 				<UButton type="button" block :color="method === 'phone' ? 'primary' : 'neutral'"
 					:variant="method === 'phone' ? 'solid' : 'outline'"
 					:aria-pressed="method === 'phone'"
+					:disabled="isLoading"
 					@click="selectMethod('phone')"
 				>
 					Телефон
@@ -68,7 +100,8 @@
 					size="xl"
 					autocomplete="email"
 					class="forgot-form__input"
-					@update:model-value="submitted = false"
+					:disabled="isLoading"
+					@update:model-value="resetFeedback"
 				/>
 				<UInput
 					v-else
@@ -80,14 +113,17 @@
 					size="xl"
 					autocomplete="tel"
 					class="forgot-form__input"
+					:disabled="isLoading"
+					@update:model-value="resetFeedback"
 				/>
 			</UFormField>
+			<UAlert v-if="errorMessage" :title="errorMessage" role="alert" color="error" />
 			<UAlert v-if="submitted" role="status"
-				title="Отправка инструкции появится после подключения API восстановления."
+				:title="successMessage"
 			/>
-			<UButton v-if="!submitted" type="submit" color="primary" block class="forgot-form__submit">Отправить инструкцию</UButton>
+			<UButton v-if="!submitted" type="submit" color="primary" block class="forgot-form__submit" :loading="isLoading">Отправить инструкцию</UButton>
 			<RouterLink class="forgot-form__back" :to="{ name: RouteNames.LOGIN }">← Вернуться ко входу</RouterLink>
-			<div class="forgot-form__note">Отправка инструкции станет доступна после подключения API восстановления</div>
+			<div class="forgot-form__note">Инструкция придёт на email, указанный в учётной записи. Ссылка действует 2 часа.</div>
 		</UForm>
 	</UCard>
 </template>

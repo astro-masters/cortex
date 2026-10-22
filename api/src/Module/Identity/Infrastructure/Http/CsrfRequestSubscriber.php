@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 final class CsrfRequestSubscriber implements EventSubscriberInterface
 {
     private const array SAFE_METHODS = [Request::METHOD_GET, Request::METHOD_HEAD, Request::METHOD_OPTIONS];
-    private const array PUBLIC_PATHS = ['/auth/login', '/auth/refresh'];
+    private const array PUBLIC_PATHS = ['/auth/login', '/auth/refresh', '/auth/password-reset/request', '/auth/password-reset/confirm'];
 
     public static function getSubscribedEvents(): array
     {

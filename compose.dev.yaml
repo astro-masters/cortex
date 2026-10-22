@@ -86,6 +86,9 @@ services:
       XDEBUG_IDEKEY: ${XDEBUG_IDEKEY}
       MESSENGER_LOG_LEVEL: emergency
       CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.cortex.local}
+      MAILER_DSN: ${MAILER_DSN:-smtp://mailpit:1025}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@cortex.local}
+      PASSWORD_RESET_URL: https://${TRAEFIK_FRONT_HOST}/login/reset-password
     depends_on:
       postgres:
         condition: service_healthy
@@ -114,6 +117,9 @@ services:
       <<: *api-s3-environment
       LOG_FILE_PREFIX: worker
       MESSENGER_LOG_LEVEL: info
+      MAILER_DSN: ${MAILER_DSN:-smtp://mailpit:1025}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@cortex.local}
+      PASSWORD_RESET_URL: https://${TRAEFIK_FRONT_HOST}/login/reset-password
     depends_on:
       api:
         condition: service_started

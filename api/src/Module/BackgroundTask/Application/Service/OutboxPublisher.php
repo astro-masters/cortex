@@ -7,6 +7,7 @@ namespace Cortex\Module\BackgroundTask\Application\Service;
 use Cortex\Module\BackgroundTask\Domain\Entity\OutboxMessage;
 use Cortex\Module\BackgroundTask\Infrastructure\Messenger\OutboxMessageSerializer;
 use Cortex\Shared\Application\Message\AsyncMessageInterface;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 
 readonly class OutboxPublisher
@@ -17,9 +18,9 @@ readonly class OutboxPublisher
     ) {
     }
 
-    public function enqueue(AsyncMessageInterface $message): OutboxMessage
+    public function enqueue(AsyncMessageInterface $message, ?DateTimeImmutable $availableAt = null): OutboxMessage
     {
-        $outbox = new OutboxMessage($message::class, $this->serializer->serialize($message));
+        $outbox = new OutboxMessage($message::class, $this->serializer->serialize($message), $availableAt);
         $this->entityManager->persist($outbox);
 
         return $outbox;

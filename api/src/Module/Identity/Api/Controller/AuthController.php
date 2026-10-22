@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Cortex\Module\Identity\Api\Controller;
 
 use Cortex\Module\Identity\Api\Dto\ChangePasswordRequest;
+use Cortex\Module\Identity\Api\Dto\ConfirmPasswordResetRequest;
+use Cortex\Module\Identity\Api\Dto\RequestPasswordResetRequest;
 use Cortex\Module\Identity\Application\Exception\IdentityException;
+use Cortex\Module\Identity\Application\Service\PasswordResetService;
 use Cortex\Module\Identity\Application\Service\RefreshSessionManager;
 use Cortex\Module\Identity\Application\Service\UserManager;
 use Cortex\Module\Identity\Application\Service\UserResourceFactory;
@@ -114,5 +117,27 @@ final class AuthController extends AbstractController
         $this->cookies->clear($response);
 
         return $response;
+    }
+
+    #[Route('/password-reset/request', name: 'Identity.PasswordResetRequest', methods: ['POST'])]
+    public function requestPasswordReset(
+        #[MapRequestPayload] RequestPasswordResetRequest $payload,
+        PasswordResetService $passwordReset,
+    ): JsonResponse {
+        $passwordReset->request($payload->method, $payload->contact);
+
+        return $this->json([
+            'message' => 'Если учётная запись найдена, инструкция придёт на её электронную почту.',
+        ], Response::HTTP_ACCEPTED);
+    }
+
+    #[Route('/password-reset/confirm', name: 'Identity.PasswordResetConfirm', methods: ['POST'])]
+    public function confirmPasswordReset(
+        #[MapRequestPayload] ConfirmPasswordResetRequest $payload,
+        PasswordResetService $passwordReset,
+    ): JsonResponse {
+        $passwordReset->confirm($payload->token, $payload->newPassword);
+
+        return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 }
