@@ -9,7 +9,7 @@ use Cortex\Module\Inventory\Domain\Entity\InventoryDocument;
 
 readonly class InventoryDocumentResourceFactory
 {
-    public function create(InventoryDocument $document): InventoryDocumentResource
+    public function create(InventoryDocument $document, ?InventoryDocument $reversalDocument = null): InventoryDocumentResource
     {
         return new InventoryDocumentResource(
             (string)$document->getId(),
@@ -29,6 +29,8 @@ readonly class InventoryDocumentResourceFactory
             $document->getUpdatedAt()->format(DATE_ATOM),
             $document->getUserCreated()->getId()->toRfc4122(),
             $document->getUserUpdated()->getId()->toRfc4122(),
+            $reversalDocument === null ? null : (string)$reversalDocument->getId(),
+            $reversalDocument?->getNumber(),
         );
     }
 }

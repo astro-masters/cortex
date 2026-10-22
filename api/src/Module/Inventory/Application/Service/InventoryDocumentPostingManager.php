@@ -169,7 +169,7 @@ readonly class InventoryDocumentPostingManager
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 1000) {
             throw new InventoryException(
-                'Укажите причину сторно длиной не более 1000 символов.',
+                'Укажите причину отмены прихода длиной не более 1000 символов.',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
                 'inventory_reversal_reason_invalid'
             );
@@ -182,7 +182,7 @@ readonly class InventoryDocumentPostingManager
                 return $existing;
             }
             if ($source->getType() !== InventoryDocumentType::Receipt || $source->getStatus() !== InventoryDocumentStatus::Posted) {
-                throw new InventoryException('Сторнировать можно только проведённый приход.', Response::HTTP_CONFLICT, 'inventory_document_not_posted_receipt');
+                throw new InventoryException('Отменить можно только проведённый приход.', Response::HTTP_CONFLICT, 'inventory_document_not_posted_receipt');
             }
 
             $warehouse = $source->getWarehouse();
@@ -240,17 +240,17 @@ readonly class InventoryDocumentPostingManager
         foreach ($totals as $productId => $quantity) {
             $pair = $this->warehouseProducts->findForPair($warehouse, $products[$productId]);
             if ($pair === null) {
-                throw new InventoryException('Невозможно сторнировать: складская связь не найдена.', Response::HTTP_CONFLICT, 'inventory_balance_missing');
+                throw new InventoryException('Невозможно отменить приход: складская связь не найдена.', Response::HTTP_CONFLICT, 'inventory_balance_missing');
             }
             $balance = $this->balances->findForWarehouseProduct($pair);
             if ($balance === null) {
-                throw new InventoryException('Невозможно сторнировать: остаток не найден.', Response::HTTP_CONFLICT, 'inventory_balance_missing');
+                throw new InventoryException('Невозможно отменить приход: остаток не найден.', Response::HTTP_CONFLICT, 'inventory_balance_missing');
             }
             $this->entityManager->refresh($balance, LockMode::PESSIMISTIC_WRITE);
             /** @var numeric-string $available */
             $available = $balance->getQuantity();
             if (bccomp($available, $quantity, 4) < 0) {
-                throw new InventoryException('Недостаточно остатка для сторно прихода.', Response::HTTP_CONFLICT, 'inventory_insufficient_balance');
+                throw new InventoryException('Недостаточно остатка для отмены прихода.', Response::HTTP_CONFLICT, 'inventory_insufficient_balance');
             }
             $balances[$productId] = [$pair, $balance];
         }

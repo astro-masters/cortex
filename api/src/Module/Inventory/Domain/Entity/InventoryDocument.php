@@ -80,7 +80,7 @@ class InventoryDocument
     {
         $document = new self(
             $source->getWarehouse(),
-            'СТОРНО-'.$source->getId(),
+            'ОТМЕНА-ПРИХОДА-'.$source->getId(),
             new DateTimeImmutable('today', new \DateTimeZone('UTC')),
             $source->getSourceFile(),
             null,

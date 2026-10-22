@@ -93,6 +93,8 @@ final readonly class InventoryDocumentResource
         public string $updatedAt,
         public string $userCreatedId,
         public string $userUpdatedId,
+        public ?string $reversalDocumentId = null,
+        public ?string $reversalDocumentNumber = null,
     ) {
     }
 }

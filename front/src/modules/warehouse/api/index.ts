@@ -59,6 +59,8 @@ export interface InventoryDocument {
 	documentDate: string
 	sourceFileId: string | null
 	reversesDocumentId?: string | null
+	reversalDocumentId?: string | null
+	reversalDocumentNumber?: string | null
 	reversalReason?: string | null
 	postedAt?: string | null
 }
@@ -89,6 +91,14 @@ export async function loadInventoryDocuments(client: ApiClient, query: {
 	type?: string
 }): Promise<InventoryDocumentPage> {
 	const payload = await client.get<unknown>('/inventory-documents', { params: query })
+	if (Array.isArray(payload)) {
+		return {
+			items: payload as InventoryDocument[],
+			total: (query.page - 1) * query.itemsPerPage + payload.length,
+			page: query.page,
+			perPage: query.itemsPerPage,
+		}
+	}
 	if (typeof payload === 'object' && payload !== null) {
 		const response = payload as { collection?: unknown; meta?: { total?: unknown; page?: unknown; perPage?: unknown } }
 		if (Array.isArray(response.collection) && typeof response.meta?.total === 'number') {
@@ -170,6 +180,10 @@ export function deleteInventoryDocumentLine(client: ApiClient, documentId: strin
 
 export function postInventoryDocument(client: ApiClient, id: string): Promise<InventoryDocument> {
 	return client.post<InventoryDocument>(`/inventory-documents/${id}/post`)
+}
+
+export function reverseInventoryDocument(client: ApiClient, id: string, reason: string): Promise<InventoryDocument> {
+	return client.post<InventoryDocument>(`/inventory-documents/${id}/reverse`, { reason })
 }
 
 export function createWarehouse(client: ApiClient, data: WarehouseWriteData): Promise<Warehouse> {

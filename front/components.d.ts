@@ -36,6 +36,7 @@ declare module 'vue' {
     USkeleton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']
     UStepper: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Stepper.vue')['default']
     UTable: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Table.vue')['default']
+    UTextarea: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTheme: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Theme.vue')['default']
     UTimeline: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Timeline.vue')['default']
   }

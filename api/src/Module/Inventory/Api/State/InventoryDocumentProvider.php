@@ -7,12 +7,12 @@ namespace Cortex\Module\Inventory\Api\State;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use Cortex\Shared\Api\State\ResourcePaginator;
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Application\Service\InventoryDocumentResourceFactory;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentStatus;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentType;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\InventoryDocumentRepository;
+use Cortex\Shared\Api\Response\PaginatedCollectionResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -49,8 +49,10 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
                 throw new BadRequestHttpException('Недопустимый тип документа.');
             }
 
-            return new ResourcePaginator(
-                array_map($this->resources->create(...), $this->documents->findPage($page, $size, $number ?: null, $status, $type)),
+            $items = array_map($this->resources->create(...), $this->documents->findPage($page, $size, $number ?: null, $status, $type));
+
+            return new PaginatedCollectionResponse(
+                $items,
                 $page,
                 $size,
                 $this->documents->countFiltered($number ?: null, $status, $type)
@@ -58,13 +60,20 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
         }
         $id = $uriVariables['id'] ?? null;
         $document = is_string($id) && CatalogId::isValid($id) ? $this->documents->find($id) : null;
+        if ($document === null) {
+            return null;
+        }
+        $reversal = $this->documents->findByReversesDocument($document);
 
-        return $document === null ? null : $this->resources->create($document);
+        return $this->resources->create($document, $reversal);
     }
 
     private function queryValue(Request $request, string $name): ?string
     {
         $value = $request->query->get($name);
+        if ($value === null) {
+            return null;
+        }
         if (!is_string($value)) {
             throw new BadRequestHttpException('Некорректный фильтр документов.');
         }

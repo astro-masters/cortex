@@ -5,6 +5,7 @@ import {
 	loadInventoryDocument,
 	loadInventoryDocumentLines,
 	loadInventoryDocuments,
+	reverseInventoryDocument,
 	type InventoryDocument,
 	type InventoryDocumentLine,
 } from '../api'
@@ -23,6 +24,10 @@ function dateLabel(value: string): string {
 	return year && month && day ? `${day}.${month}.${year}` : value
 }
 
+function displayDocumentNumber(value: string): string {
+	return value.replace(/^СТОРНО-/i, 'ОТМЕНА-ПРИХОДА-')
+}
+
 export function useInventoryDocuments() {
 	const client = useApiClient()
 	const route = useRoute()
@@ -39,6 +44,10 @@ export function useInventoryDocuments() {
 	const lines = ref<InventoryDocumentLine[]>([])
 	const loadingDetails = ref(false)
 	const detailsError = ref('')
+	const reversalModalOpen = ref(false)
+	const reversalReason = ref('')
+	const reversalError = ref('')
+	const reversing = ref(false)
 	let listRequest = 0
 	let detailRequest = 0
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined
@@ -69,8 +78,9 @@ export function useInventoryDocuments() {
 			if (request !== listRequest) return
 			documents.value = result.items.map(document => ({
 				...document,
+				number: displayDocumentNumber(document.number),
 				dateLabel: dateLabel(document.documentDate),
-				operation: document.type === 'receipt_reversal' ? 'Сторно прихода' : 'Приход',
+				operation: document.type === 'receipt_reversal' ? 'Отмена прихода' : 'Приход',
 			}))
 			total.value = result.total
 		} catch (cause) {
@@ -109,19 +119,61 @@ export function useInventoryDocuments() {
 		detailsError.value = ''
 		drawerOpen.value = true
 		loadingDetails.value = true
+		reversalModalOpen.value = false
+		reversalReason.value = ''
+		reversalError.value = ''
 		try {
 			const [document, documentLines] = await Promise.all([
 				loadInventoryDocument(client, row.id),
 				loadInventoryDocumentLines(client, row.id),
 			])
 			if (request !== detailRequest) return
-			selectedDocument.value = document
+			selectedDocument.value = { ...document, number: displayDocumentNumber(document.number) }
 			lines.value = documentLines
 		} catch (cause) {
 			if (request !== detailRequest) return
 			detailsError.value = cause instanceof Error ? cause.message : 'Не удалось открыть документ.'
 		} finally {
 			if (request === detailRequest) loadingDetails.value = false
+		}
+	}
+
+	function openReversal(): void {
+		reversalReason.value = ''
+		reversalError.value = ''
+		reversalModalOpen.value = true
+        drawerOpen.value = false
+	}
+
+	async function confirmReversal(): Promise<void> {
+		const document = selectedDocument.value
+		const reason = reversalReason.value.trim()
+		if (!document) return
+		if (!reason) {
+			reversalError.value = 'Укажите причину отмены проведения.'
+			return
+		}
+		if (reason.length > 1000) {
+			reversalError.value = 'Причина не должна превышать 1000 символов.'
+			return
+		}
+
+		reversing.value = true
+		reversalError.value = ''
+		try {
+			const reversal = await reverseInventoryDocument(client, document.id, reason)
+			selectedDocument.value = {
+				...document,
+				reversalDocumentId: reversal.id,
+				reversalDocumentNumber: displayDocumentNumber(reversal.number),
+			}
+			reversalModalOpen.value = false
+			reversalReason.value = ''
+			void refresh()
+		} catch (cause) {
+			reversalError.value = cause instanceof Error ? cause.message : 'Не удалось отменить проведение документа.'
+		} finally {
+			reversing.value = false
 		}
 	}
 
@@ -137,7 +189,8 @@ export function useInventoryDocuments() {
 
 	return {
 		documents, total, search, activeTab, page, loading, error, drawerOpen,
-		selectedDocument, lines, loadingDetails, detailsError, refresh, setTab,
-		openDocument, formatQuantity, pageSize: PAGE_SIZE,
+		selectedDocument, lines, loadingDetails, detailsError, reversalModalOpen, reversalReason,
+		reversalError, reversing, refresh, setTab, openDocument, openReversal, confirmReversal,
+		formatQuantity, pageSize: PAGE_SIZE,
 	}
 }

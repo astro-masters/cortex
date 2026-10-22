@@ -26,11 +26,13 @@
 		rowStyle?: (row: Row<TData>) => Record<string, string>
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
+		withRowActions?: boolean
 	}>(), {
 		loading: false,
 		empty: 'Данные не найдены.',
 		isDraggableColumn: true,
 		withSelection: true,
+		withRowActions: true,
 		filterValue: () => ({ search: '', values: {} }),
 		searchTitle: '',
 	})
@@ -166,7 +168,7 @@
 			})),
 		}
 
-		return [...(props.withSelection ? [selectionColumn] : []), actionsColumn, ...dataColumns]
+		return [...(props.withSelection ? [selectionColumn] : []), ...(props.withRowActions ? [actionsColumn] : []), ...dataColumns]
 	})
 
 	async function initSortableHeaders(): Promise<void> {
