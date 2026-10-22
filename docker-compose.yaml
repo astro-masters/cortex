@@ -26,7 +26,7 @@ x-api-base-environment: &api-base-environment
   APP_DEBUG: "0"
   MAILER_DSN: ${MAILER_DSN:?Укажите SMTP DSN}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?Укажите адрес отправителя}
-  PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?Укажите адрес страницы восстановления пароля}
+  PASSWORD_RESET_URL: https://${TRAEFIK_FRONT_HOST}/login/reset-password
 
 x-api-jwt-volume: &api-jwt-volume
   - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
