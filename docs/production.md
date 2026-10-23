@@ -4,13 +4,13 @@ GitHub Actions проверяет API через PHPStan и PHPUnit на отд�
 
 ## Сервер
 
-Для проекта выделите `/opt/projects/cortex` владельцу SSH-пользователя публикации. Проверьте общую сеть контейнеров `infra-traefik-1`, `infra-mercure-1` и `infra-rabbitmq-1`:
+Для проекта выделите `/opt/projects/cortex` владельцу SSH-пользователя публикации. Проверьте общую сеть Traefik `infra-traefik-1` и RabbitMQ `infra-rabbitmq-1`:
 
 ```sh
-docker inspect infra-traefik-1 infra-mercure-1 infra-rabbitmq-1 --format '{{.Name}} {{json .NetworkSettings.Networks}}'
+docker inspect infra-traefik-1 infra-rabbitmq-1 --format '{{.Name}} {{json .NetworkSettings.Networks}}'
 ```
 
-Укажите сеть Traefik в `INFRA_NETWORK`; на текущем сервере это `traefik-public`. У Traefik должен быть Docker provider, entrypoint `websecure` и TLS resolver с именем из `TRAEFIK_CERT_RESOLVER`. DNS имена `cortex.astromasters.ru`, `api.cortex.astromasters.ru`, `mercure.astromasters.ru` должны указывать на этот Traefik. Существующие Traefik и Mercure не входят в `docker-compose.yaml`.
+Укажите сеть Traefik в `INFRA_NETWORK`; на текущем сервере это `traefik-public`. У Traefik должен быть Docker provider, entrypoint `websecure` и TLS resolver с именем из `TRAEFIK_CERT_RESOLVER`. DNS имена `cortex.astromasters.ru`, `api.cortex.astromasters.ru`, `mercure.cortex.astromasters.ru` должны указывать на этот Traefik. Для `mercure.cortex.astromasters.ru` будет выпущен отдельный TLS-сертификат; сам hub работает внутри проекта, а Traefik проксирует к нему HTTPS-запросы.
 
 Перенесите `deploy/production.example` из репозитория в `/opt/projects/cortex/deploy/production.example` на сервер. Затем на сервере:
 
@@ -33,12 +33,12 @@ chmod 644 public.pem
 sudo chown 1000:1000 private.pem public.pem
 ```
 
-`RABBITMQ_DSN` должен вести к существующему сервису `rabbitmq` в сети `shared-backend`; указанный в DSN vhost и права пользователя нужно создать заранее. `MERCURE_URL` обращается к `mercure` внутри общей сети, а `MERCURE_PUBLIC_URL` — к `https://mercure.astromasters.ru/.well-known/mercure`. Секрет `MERCURE_JWT_SECRET` должен совпадать с ключами публикации и подписки существующего hub; его CORS должен разрешать `https://cortex.astromasters.ru`, а issuer — `https://api.cortex.astromasters.ru`. Эти настройки выполняются в существующем `infra`, отдельно от проекта Cortex.
+`RABBITMQ_DSN` должен вести к существующему сервису `rabbitmq` в сети `shared-backend`; указанный в DSN vhost и права пользователя нужно создать заранее. Mercure запускается отдельным контейнером проекта: API и фоновые процессы публикуют события по внутреннему адресу `http://mercure/.well-known/mercure`, браузер подписывается по `https://mercure.cortex.astromasters.ru/.well-known/mercure?match=<тема>`. Сгенерируйте уникальный `MERCURE_JWT_SECRET` командой `openssl rand -base64 32`: тот же ключ Compose передаёт API и hub. CORS hub разрешает `https://cortex.astromasters.ru`, issuer токенов — `https://api.cortex.astromasters.ru`. Для работы браузерной подписки нужен DNS имени `mercure.cortex.astromasters.ru` на сервер и HTTPS-маршрут Traefik.
 
 ## GitHub
 
 Создайте environment `production` и секреты `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Последний содержит проверенную строку `known_hosts` сервера; workflow не получает ключ хоста из сети вслепую. SSH-пользователь должен иметь доступ к Docker и запись в `/opt/projects/cortex`. GitHub `GITHUB_TOKEN` используется для публикации и получения образов GHCR. Если пакет `symfony-rr` закрыт, в его настройках разрешите репозиторию `cortex` доступ для Actions: иначе сборка не сможет скачать базовый образ даже после входа в GHCR.
 
-Для первого запуска сначала завершите настройку сервера. Следующий push в `main` после успешных проверок соберёт образы с тегом SHA, передаст `docker-compose.yaml` и `deploy.sh` на сервер, скачает готовые образы, применит миграции и запустит API, воркер, outbox relay, фронт и собственный PostgreSQL. Миграции выполняются только на сервере при публикации; CI применяет их исключительно к временной БД `cortex_ci`. Скрипт не удаляет тома. Перед первым заполнением важными данными настройте резервное копирование PostgreSQL и тома файлов.
+Для первого запуска сначала завершите настройку сервера, включая DNS `mercure.cortex.astromasters.ru` и `MERCURE_JWT_SECRET` в `.env`. Следующий push в `main` после успешных проверок соберёт образы с тегом SHA, передаст `docker-compose.yaml` и `deploy.sh` на сервер, скачает готовые образы, применит миграции и запустит API, воркер, outbox relay, фронт, Mercure и собственный PostgreSQL. Миграции выполняются только на сервере при публикации; CI применяет их исключительно к временной БД `cortex_ci`. Скрипт не удаляет тома. Перед первым заполнением важными данными настройте резервное копирование PostgreSQL, тома файлов и тома `mercure_data`.
 
 После публикации проверьте `https://api.cortex.astromasters.ru/health`, вход на `https://cortex.astromasters.ru`, загрузку файла и событие через Mercure. Состояние контейнеров покажет `docker compose --env-file .env -f docker-compose.yaml ps` в `/opt/projects/cortex`.

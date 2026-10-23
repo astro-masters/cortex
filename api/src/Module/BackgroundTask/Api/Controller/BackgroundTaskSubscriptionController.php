@@ -45,9 +45,14 @@ final class BackgroundTaskSubscriptionController extends AbstractController
         $topic = $realtime->topic($task);
         $authorization->setCookie($request, $topic);
 
-        return $this->json([
+        $response = $this->json([
             'hub' => $hub->getPublicUrl(),
             'topic' => $topic,
         ]);
+
+        // Удаляем cookie прежнего домена Mercure, чтобы она не перекрывала новый токен.
+        $response->headers->clearCookie($hub->getCookieName(), '/.well-known/mercure', '.astromasters.ru', true);
+
+        return $response;
     }
 }
