@@ -33,6 +33,7 @@ x-api-base-environment: &api-base-environment
   MERCURE_PUBLIC_URL: ${MERCURE_PUBLIC_URL:-https://${TRAEFIK_MERCURE_HOST}/.well-known/mercure}
   MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?Укажите MERCURE_JWT_SECRET}
   MERCURE_ISSUER: ${MERCURE_ISSUER:-https://${TRAEFIK_API_HOST}}
+  TASK_TOPIC_BASE: ${TASK_TOPIC_BASE:-https://${TRAEFIK_API_HOST}/background-tasks}
 
 x-api-jwt-volume: &api-jwt-volume
   - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
