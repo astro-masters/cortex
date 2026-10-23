@@ -16,6 +16,8 @@ volumes:
   postgres_data:
   file_storage:
   minio_data:
+  mercure_data:
+  mercure_config:
 
 x-api-env-file: &api-env-file
   - .env
@@ -27,6 +29,10 @@ x-api-base-environment: &api-base-environment
   MAILER_DSN: ${MAILER_DSN:?Укажите SMTP DSN}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?Укажите адрес отправителя}
   PASSWORD_RESET_URL: https://${TRAEFIK_FRONT_HOST}/login/reset-password
+  MERCURE_URL: ${MERCURE_URL:-http://mercure/.well-known/mercure}
+  MERCURE_PUBLIC_URL: ${MERCURE_PUBLIC_URL:-https://${TRAEFIK_MERCURE_HOST}/.well-known/mercure}
+  MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?Укажите MERCURE_JWT_SECRET}
+  MERCURE_ISSUER: ${MERCURE_ISSUER:-https://${TRAEFIK_API_HOST}}
 
 x-api-jwt-volume: &api-jwt-volume
   - ./deploy/runtime/jwt:/var/www/api/config/jwt:ro
@@ -179,6 +185,39 @@ services:
       - traefik.http.routers.cortex-front.tls=true
       - traefik.http.routers.cortex-front.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
       - traefik.http.services.cortex-front.loadbalancer.server.port=80
+
+  mercure:
+    container_name: cortex_mercure
+    image: dunglas/mercure:latest
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ':80'
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET:?Укажите MERCURE_JWT_SECRET}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET:?Укажите MERCURE_JWT_SECRET}
+      MERCURE_TRUSTED_ISSUERS: ${MERCURE_ISSUER:?Укажите MERCURE_ISSUER}
+      MERCURE_EXTRA_DIRECTIVES: |
+        cors_origins https://${TRAEFIK_FRONT_HOST:?Укажите домен фронтенда}
+        resource_identifier ${MERCURE_PUBLIC_URL:?Укажите MERCURE_PUBLIC_URL}
+    volumes:
+      - mercure_data:/data
+      - mercure_config:/config
+    networks:
+      - cortex-net
+      - traefik-public
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${INFRA_NETWORK}
+      - traefik.http.routers.cortex-mercure.rule=Host(`${TRAEFIK_MERCURE_HOST:?Укажите домен Mercure}`)
+      - traefik.http.routers.cortex-mercure.entrypoints=websecure
+      - traefik.http.routers.cortex-mercure.tls=true
+      - traefik.http.routers.cortex-mercure.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?Укажите TLS resolver Traefik}
+      - traefik.http.services.cortex-mercure.loadbalancer.server.port=80
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:2019/mercure/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
 
   minio:
     container_name: cortex_minio

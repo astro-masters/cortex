@@ -4,6 +4,7 @@ TRAEFIK_CERT_RESOLVER=letsencrypt
 TRAEFIK_FRONT_HOST=cortex.astromasters.ru
 TRAEFIK_API_HOST=api.cortex.astromasters.ru
 TRAEFIK_MINIO_HOST=minio.cortex.astromasters.ru
+TRAEFIK_MERCURE_HOST=mercure.cortex.astromasters.ru
 
 POSTGRES_DB=cortex
 POSTGRES_USER=cortex
@@ -26,8 +27,8 @@ JWT_PASSPHRASE=
 
 RABBITMQ_DSN=amqp://user:password@rabbitmq:5672/%2f
 MERCURE_URL=http://mercure/.well-known/mercure
-MERCURE_PUBLIC_URL=https://mercure.astromasters.ru/.well-known/mercure
-# Не менее 32 байт; тот же секрет используется существующим hub.
+MERCURE_PUBLIC_URL=https://mercure.cortex.astromasters.ru/.well-known/mercure
+# Сгенерируйте уникальный ключ, например: openssl rand -base64 32
 MERCURE_JWT_SECRET=
 MERCURE_ISSUER=https://api.cortex.astromasters.ru
 TASK_TOPIC_BASE=https://api.cortex.astromasters.ru/background-tasks
