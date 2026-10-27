@@ -101,6 +101,8 @@ jobs:
       DADATA_SECRET: ci-test-secret
     steps:
       - uses: actions/checkout@v6
+      - name: Проверить версию PHP
+        run: php -r 'if (PHP_VERSION_ID < 80512) { fwrite(STDERR, "Требуется PHP 8.5.12 или новее\n"); exit(1); }'
       - name: Подготовить пустой Symfony env-файл
         run: touch .env
       - name: Установить PHP-зависимости
