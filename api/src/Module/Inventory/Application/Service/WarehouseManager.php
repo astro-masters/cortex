@@ -10,6 +10,7 @@ use Cortex\Module\Inventory\Application\Exception\InventoryException;
 use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseProductRepository;
 use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -71,17 +72,21 @@ readonly class WarehouseManager
     {
         [$latitude, $longitude] = $this->coordinates($data);
 
-        return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude): Warehouse {
-            $this->entityManager->lock($warehouse, LockMode::PESSIMISTIC_WRITE);
-            $this->entityManager->refresh($warehouse);
-            if ($warehouse->getDeletedAt() !== null) {
-                throw new InventoryException('Удалённый склад нельзя изменить.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
-            }
-            $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor);
-            $this->entityManager->flush();
+        try {
+            return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude): Warehouse {
+                $this->entityManager->lock($warehouse, LockMode::PESSIMISTIC_WRITE);
+                $this->entityManager->refresh($warehouse);
+                if ($warehouse->getDeletedAt() !== null) {
+                    throw new InventoryException('Удалённый склад нельзя изменить.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
+                }
+                $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor);
+                $this->entityManager->flush();
 
-            return $warehouse;
-        });
+                return $warehouse;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new InventoryException('Склад с таким названием уже существует в договоре.', Response::HTTP_CONFLICT, 'warehouse_title_duplicate');
+        }
     }
 
     public function delete(Warehouse $warehouse, User $actor): void

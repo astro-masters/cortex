@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+	import type { ContractWarehouseDraft } from '../model/contractWarehouses'
 	import type { FormState } from '../../../shared/lib/dynamic-form/core'
 
 	defineProps<{
 		step: number
 		contract: FormState
+		warehouses: ContractWarehouseDraft[]
 		customer: FormState
 		responsible: FormState
 		customerTitle?: string
@@ -35,6 +37,13 @@
 				<dt>Адрес</dt>
 				<dd>{{ value(contract, 'address') }}</dd>
 			</dl>
+		</section>
+		<section>
+			<div class="wizard-summary__section-heading"><strong>Склады · 3</strong></div>
+			<div v-for="(warehouse, index) in warehouses" :key="index" class="wizard-summary__warehouse">
+				<strong>{{ warehouse.title.trim() || 'Без названия' }}</strong>
+				<span v-if="!warehouse.useContractAddress">{{ warehouse.address || 'Адрес не указан' }}</span>
+			</div>
 		</section>
 		<section>
 			<div class="wizard-summary__section-heading">
@@ -113,6 +122,9 @@
 			margin: 0;
 			color: var(--cx-text);
 		}
+
+		&__warehouse { display: grid; gap: 3px; font-size: 12px; overflow-wrap: anywhere; }
+		&__warehouse span { color: var(--cx-text-2); }
 
 		&__note {
 			margin: 0;

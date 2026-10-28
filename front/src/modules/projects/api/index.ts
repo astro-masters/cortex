@@ -97,6 +97,7 @@ export interface ContractPayload {
     latitude: string | null
     longitude: string | null
     responsibleId: string | null
+    warehouses?: Array<{ title: string; address: string; latitude: string | null; longitude: string | null }>
 }
 
 export interface ResponsibleUserPayload {

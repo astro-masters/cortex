@@ -6,6 +6,7 @@ namespace Cortex\Module\Project\Application\Service;
 
 use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Identity\Domain\Entity\User;
+use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
 use Cortex\Module\Project\Api\Dto\ContractRequest;
 use Cortex\Module\Project\Application\Exception\ProjectException;
@@ -32,6 +33,7 @@ readonly class ContractManager
     public function create(ContractRequest $data, User $actor): Contract
     {
         $this->validateCoordinates($data);
+        $warehouses = $this->warehouseData($data);
         $contract = new Contract(
             trim($data->number),
             trim($data->address),
@@ -43,9 +45,52 @@ readonly class ContractManager
             $this->description($data->description),
         );
         $this->entityManager->persist($contract);
+        foreach ($warehouses as $warehouse) {
+            $this->entityManager->persist(new Warehouse($warehouse['title'], null, $warehouse['address'], $warehouse['latitude'], $warehouse['longitude'], $actor, $contract));
+        }
         $this->entityManager->flush();
 
         return $contract;
+    }
+
+    /** @return list<array{title: string, address: string, latitude: ?string, longitude: ?string}> */
+    private function warehouseData(ContractRequest $data): array
+    {
+        $items = $data->warehouses ?? array_map(static fn (string $title): array => ['title' => $title], [
+            'Основные материалы', 'Расходники', 'Инструменты',
+        ]);
+        if (!array_is_list($items) || count($items) !== 3) {
+            throw new ProjectException('Укажите ровно три склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouses_invalid');
+        }
+        $result = [];
+        $titles = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['title'] ?? null) || trim($item['title']) === '' || mb_strlen(trim($item['title'])) > 255) {
+                throw new ProjectException('Укажите название каждого склада длиной до 255 символов.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_title_invalid');
+            }
+            $title = trim($item['title']);
+            if (in_array($title, $titles, true)) {
+                throw new ProjectException('Названия складов договора должны различаться.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_title_duplicate');
+            }
+            $titles[] = $title;
+            $address = array_key_exists('address', $item) ? $item['address'] : $data->address;
+            if (!is_string($address) || trim($address) === '' || mb_strlen(trim($address)) > 1000) {
+                throw new ProjectException('Укажите адрес каждого склада длиной до 1000 символов.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_address_invalid');
+            }
+            $usesContractAddress = !array_key_exists('address', $item) || trim($address) === trim($data->address);
+            $latitude = array_key_exists('latitude', $item) ? $item['latitude'] : ($usesContractAddress ? $data->latitude : null);
+            $longitude = array_key_exists('longitude', $item) ? $item['longitude'] : ($usesContractAddress ? $data->longitude : null);
+            if (($latitude === null) !== ($longitude === null) || ($latitude !== null && (!is_string($latitude) || !is_string($longitude)
+                || !is_numeric($latitude) || !is_numeric($longitude)
+                || !preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $latitude) || !preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $longitude)
+                || bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0
+                || bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0))) {
+                throw new ProjectException('Укажите корректные координаты склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_coordinates_invalid');
+            }
+            $result[] = ['title' => $title, 'address' => trim($address), 'latitude' => $latitude, 'longitude' => $longitude];
+        }
+
+        return $result;
     }
 
     private function validateCoordinates(ContractRequest $data): void

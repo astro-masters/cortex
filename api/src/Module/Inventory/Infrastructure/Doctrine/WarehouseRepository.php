@@ -65,6 +65,9 @@ final class WarehouseRepository extends ServiceEntityRepository
     private function applyGridFilters(\Doctrine\ORM\QueryBuilder $qb, array $filters): void
     {
         $qb->andWhere('w.deletedAt IS NULL');
+        if (isset($filters['contractId'])) {
+            $qb->andWhere('IDENTITY(w.contract) = :contractId')->setParameter('contractId', $filters['contractId']);
+        }
         if (isset($filters['query'])) {
             $qb->andWhere('LOWER(w.title) LIKE LOWER(:title)')
                 ->setParameter('title', '%'.addcslashes($filters['query'], '%_').'%');

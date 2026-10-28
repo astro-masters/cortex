@@ -4,6 +4,7 @@
 	import type { FormOptionItem, FormOptionsLoader, FormState } from '../../../shared/lib/dynamic-form/core'
 	import { createDynamicFormValidator } from '../../../shared/lib/dynamic-form/core'
 	import ContractDetailsForm from './ContractDetailsForm.vue'
+	import ContractWarehousesForm from './ContractWarehousesForm.vue'
 	import CustomerRequisitesForm from './CustomerRequisitesForm.vue'
 	import CustomerSelectOrCreate from './CustomerSelectOrCreate.vue'
 	import ResponsibleSelectOrCreate from './ResponsibleSelectOrCreate.vue'
@@ -81,6 +82,16 @@
 			wizard.contractForm.value.definition.ui.fields,
 		)(normalizedState)
 		for (const error of schemaErrors) fieldErrors[error.name] ??= error.message
+		const titles = new Set<string>()
+		wizard.warehouses.value.forEach((warehouse, index) => {
+			const title = warehouse.title.trim()
+			if (!title) fieldErrors[`warehouse.${index}.title`] = 'Укажите название склада'
+			else if (title.length > 255) fieldErrors[`warehouse.${index}.title`] = 'Название слишком длинное'
+			else if (titles.has(title)) fieldErrors[`warehouse.${index}.title`] = 'Названия складов должны различаться'
+			titles.add(title)
+			if (!warehouse.useContractAddress && !warehouse.address.trim()) fieldErrors[`warehouse.${index}.address`] = 'Укажите адрес склада'
+			else if (!warehouse.useContractAddress && warehouse.address.trim().length > 1000) fieldErrors[`warehouse.${index}.address`] = 'Адрес слишком длинный'
+		})
 		localFieldErrors.value = fieldErrors
 		if (Object.keys(fieldErrors).length > 0) return false
 		wizard.contractState.value = normalizedState
@@ -109,6 +120,7 @@
 	}
 
 	function fieldTitle(name: string): string {
+		if (name.startsWith('warehouse.')) return 'Склад'
 		return ({ number: 'Номер договора', address: 'Адрес объекта', title: 'Название заказчика' } as Record<string, string>)[name] ?? name
 	}
 
@@ -205,16 +217,26 @@
 
 				<article v-if="wizard.activeStep.value === 0" class="contract-wizard__panel">
 					<div class="contract-wizard__panel-heading"><span>01</span>
-						<div><h2>Договор</h2><p>Сначала укажите основные данные. Пока это только черновик в мастере.</p></div>
+						<div><h2>Договор</h2><p>{{ wizard.contract.value ? 'Договор и склады сохранены.' : 'Укажите данные объекта и проверьте склады.' }}</p></div>
 					</div>
 					<ContractDetailsForm
-						:busy="wizard.saving.value"
+						:busy="wizard.saving.value || Boolean(wizard.contract.value) || Boolean(wizard.pendingWrite.value)"
 						:errors="{ ...localFieldErrors, ...wizard.fieldErrors.value }"
 						:form="wizard.contractForm.value"
 						:options-loader="addressOptionsLoader"
 						:state="wizard.contractState.value"
 						@state="updateContractState"
 						@field-select="onContractFieldSelect"
+					/>
+					<ContractWarehousesForm
+						:warehouses="wizard.warehouses.value"
+						:contract-address="stringValue(wizard.contractState.value.address)"
+						:contract-coordinates="wizard.contractCoordinates.value"
+						:saved="Boolean(wizard.contract.value)"
+						:options-loader="addressOptionsLoader"
+						:errors="localFieldErrors"
+						:disabled="wizard.saving.value || Boolean(wizard.contract.value) || Boolean(wizard.pendingWrite.value)"
+						@update="wizard.warehouses.value = $event"
 					/>
 					<UAlert
 						v-if="contractValidationDescription"
@@ -350,6 +372,7 @@
 
 			<ContractWizardSummary
 				:contract="wizard.contractState.value"
+				:warehouses="wizard.warehouses.value"
 				:customer="wizard.customerState.value"
 				:customer-title="selectedCustomerTitle"
 				:responsible="wizard.responsibleState.value"
@@ -407,17 +430,23 @@
 	}
 
 	.contract-wizard__main {
+		display: grid;
+		grid-template-columns: 190px minmax(0, 1fr);
+		align-items: start;
+		gap: 18px;
 		min-width: 0;
 	}
 
 	.contract-wizard__stepper {
-		margin-bottom: 18px;
+		padding: 16px;
+		border: 1px solid var(--cx-border);
+		border-radius: var(--cx-radius-lg);
+		background: var(--cx-surface-raised);
 	}
 
 	.contract-wizard__panel {
 		display: grid;
 		gap: 18px;
-		margin-inline-start: 44px;
 		padding: 20px;
 		border: 1px solid var(--cx-border);
 		border-radius: var(--cx-radius-lg);
@@ -558,6 +587,9 @@
 	}
 
 	@media (max-width: 640px) {
+		.contract-wizard__main {
+			grid-template-columns: 1fr;
+		}
 		.contract-wizard__header {
 			flex-direction: column;
 		}

@@ -14,6 +14,8 @@ use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\Inventory\Application\Service\WarehouseResourceFactory;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\Uid\Uuid;
 
 /** @implements ProviderInterface<object> */
 final readonly class WarehouseProvider implements ProviderInterface
@@ -30,7 +32,11 @@ final readonly class WarehouseProvider implements ProviderInterface
                 throw new \LogicException('Запрос коллекции складов недоступен.');
             }
             if (!$request->query->has('itemsPerPage')) {
-                $grid = GridQuery::fromRequest($request, ['query'], ['title', 'address'], 30);
+                $grid = GridQuery::fromRequest($request, ['query', 'contractId'], ['title', 'address'], 30);
+
+                if (isset($grid->filters['contractId']) && !Uuid::isValid($grid->filters['contractId'])) {
+                    throw new BadRequestHttpException('Некорректный идентификатор договора.');
+                }
 
                 return new GridCollectionResponse([
                     'code' => 'inventory-warehouses',

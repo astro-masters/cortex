@@ -8,6 +8,7 @@ use Cortex\Module\Estimate\Domain\Entity\Estimate;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImport;
 use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface;
+use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
@@ -60,6 +61,13 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertSame('Первичное описание', $contract['description']);
         self::assertNotEmpty($contract['userCreatedId']);
         $id = $contract['id'];
+        $warehouses = $this->repo(Warehouse::class)->findBy(['contract' => $id]);
+        self::assertCount(3, $warehouses);
+        $titles = array_map(static fn (Warehouse $warehouse): string => $warehouse->getTitle(), $warehouses);
+        self::assertEqualsCanonicalizing(['Основные материалы', 'Расходники', 'Инструменты'], $titles);
+        foreach ($warehouses as $warehouse) {
+            self::assertSame('Москва, Тверская улица, 1', $warehouse->getAddress());
+        }
 
         $updated = $this->put('/contracts/'.$id, [
             'number' => 'Д-001/1',
@@ -90,6 +98,45 @@ final class ContractApiTest extends IdentityApiTestCase
 
         self::assertNoContent($this->delete('/contracts/'.$id, $this->csrfHeaders()));
         self::assertNotFound($this->get('/contracts/'.$id));
+    }
+
+    public function testContractCreatesThreeWarehousesWithOverrides(): void
+    {
+        $created = $this->post('/contracts', [
+            'number' => 'Склады-001', 'address' => 'Москва', 'customerId' => $this->customerId,
+            'latitude' => '55.000000', 'longitude' => '37.000000',
+            'warehouses' => [
+                ['title' => 'Материалы объекта'],
+                ['title' => 'Расходники', 'address' => 'Тула', 'latitude' => '54.200000', 'longitude' => '37.600000'],
+                ['title' => 'Инструменты'],
+            ],
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $id = $created->toArray()['id'];
+        $items = $this->repo(Warehouse::class)->findBy(['contract' => $id], ['title' => 'ASC']);
+        self::assertCount(3, $items);
+        $byTitle = [];
+        foreach ($items as $item) {
+            $byTitle[$item->getTitle()] = $item;
+        }
+        self::assertArrayHasKey('Инструменты', $byTitle);
+        self::assertSame('Москва', $byTitle['Материалы объекта']->getAddress());
+        self::assertSame('55.000000', $byTitle['Материалы объекта']->getLatitude());
+        self::assertSame('Тула', $byTitle['Расходники']->getAddress());
+        $grid = $this->get('/warehouses?filter%5BcontractId%5D='.$id)->toArray();
+        self::assertCount(3, $grid['collection']);
+        self::assertSame($id, $grid['collection'][0]['contractId']);
+    }
+
+    public function testInvalidWarehouseNamesDoNotCreateContract(): void
+    {
+        $response = $this->post('/contracts', [
+            'number' => 'Склады-ошибка', 'address' => 'Москва', 'customerId' => $this->customerId,
+            'warehouses' => [['title' => 'Один'], ['title' => ' Один '], ['title' => 'Три']],
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($response);
+        self::assertSame('warehouse_title_duplicate', $response->toArray(false)['type']);
+        self::assertSame([], $this->repo(Contract::class)->findBy(['number' => 'Склады-ошибка']));
     }
 
     public function testCoordinatesMustBeCompleteAndInRange(): void
