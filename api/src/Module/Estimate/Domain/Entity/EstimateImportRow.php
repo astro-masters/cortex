@@ -144,6 +144,36 @@ class EstimateImportRow
         $this->metricRate = $type === EstimateImportRowType::Material ? $metricRate : null;
     }
 
+    public function updatePreview(
+        string $externalCode,
+        string $name,
+        ?string $unit,
+        ?string $quantity,
+        ?string $materialUnitPrice,
+        ?string $workUnitPrice,
+        ?string $note,
+        ?string $accountMethod,
+        bool $isNominalMaterial,
+        ?string $metricRate,
+        ?string $materialTotal,
+        ?string $workTotal,
+        ?string $total,
+    ): void {
+        $this->externalCode = $externalCode;
+        $this->name = $name;
+        $this->unit = $unit;
+        $this->quantity = $quantity;
+        $this->materialUnitPrice = $materialUnitPrice;
+        $this->workUnitPrice = $workUnitPrice;
+        $this->note = $note;
+        $this->accountMethod = $this->type === EstimateImportRowType::Material ? $accountMethod : null;
+        $this->isNominalMaterial = $this->type === EstimateImportRowType::Material && $isNominalMaterial;
+        $this->metricRate = $this->type === EstimateImportRowType::Material ? $metricRate : null;
+        $this->materialTotal = $materialTotal;
+        $this->workTotal = $workTotal;
+        $this->total = $total;
+    }
+
     public function getId(): int
     {
         if ($this->id === null) {
@@ -166,6 +196,11 @@ class EstimateImportRow
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function setParent(?self $parent): void
+    {
+        $this->parent = $parent;
     }
 
     public function getParent(): ?self

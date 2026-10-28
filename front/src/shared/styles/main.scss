@@ -129,7 +129,7 @@ button:not(:disabled),
   text-align: center;
 }
 
-.cortex-grid-drawer [data-slot="container"] {
+.cortex-grid-drawer > [data-slot="container"] {
   height: 100%;
   min-height: 0;
   gap: 0;
@@ -210,7 +210,7 @@ button:not(:disabled),
 }
 
 @media (max-width: 640px) {
-  .cortex-grid-drawer [data-slot="container"] {
+  .cortex-grid-drawer > [data-slot="container"] {
     padding: 20px;
   }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Module\Estimate\Domain\Entity;
 
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
+use Cortex\Shared\Domain\Money\MoneyMath;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -197,6 +198,9 @@ class EstimatePosition
 
     public function update(string $name, ?string $unit, ?string $quantity, ?string $materialUnitPrice, ?string $workUnitPrice, ?string $note): void
     {
+        $amountsUnchanged = self::sameDecimal($this->quantity, $quantity, 4)
+            && self::sameDecimal($this->materialUnitPrice, $materialUnitPrice, 2)
+            && self::sameDecimal($this->workUnitPrice, $workUnitPrice, 2);
         $this->name = $name;
         $this->unit = $unit;
         $this->quantity = $quantity;
@@ -204,6 +208,9 @@ class EstimatePosition
         $this->workUnitPrice = $workUnitPrice;
         $this->note = $note;
 
+        if ($amountsUnchanged) {
+            return;
+        }
         if ($quantity === null) {
             $this->materialTotal = null;
             $this->workTotal = null;
@@ -216,21 +223,27 @@ class EstimatePosition
         $this->workTotal = $workUnitPrice === null ? null : self::calculateTotal(self::numeric($quantity), self::numeric($workUnitPrice));
         $materialTotal = $this->materialTotal ?? '0';
         $workTotal = $this->workTotal ?? '0';
-        $this->total = bcadd(self::numeric($materialTotal), self::numeric($workTotal), 2);
+        $this->total = MoneyMath::add(self::numeric($materialTotal), self::numeric($workTotal));
     }
 
     public function updateGroupTotals(string $materialTotal, string $workTotal): void
     {
         $this->materialTotal = $materialTotal;
         $this->workTotal = $workTotal;
-        $this->total = bcadd(self::numeric($materialTotal), self::numeric($workTotal), 2);
+        $this->total = MoneyMath::add(self::numeric($materialTotal), self::numeric($workTotal));
+    }
+
+    private static function sameDecimal(?string $left, ?string $right, int $scale): bool
+    {
+        if ($left === null || $right === null) {
+            return $left === $right;
+        }
+        return bccomp(self::numeric($left), self::numeric($right), $scale) === 0;
     }
 
     private static function calculateTotal(string $quantity, string $price): string
     {
-        $rounded = bcmul(self::numeric($quantity), self::numeric($price), 6);
-
-        return bcadd(self::numeric($rounded), $rounded[0] === '-' ? '-0.005' : '0.005', 2);
+        return MoneyMath::multiply(self::numeric($quantity), self::numeric($price));
     }
 
     /** @return numeric-string */

@@ -2,12 +2,14 @@ import { computed, ref, shallowRef } from 'vue'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { useSessionStore } from '../../../app/model/useSessionStore'
 import { useApiClient } from '../../../shared/api/vue'
+import { isAppApiError } from '../../../shared/api'
 import {
     type BackgroundTaskEvent,
     type BackgroundTaskSnapshot,
     confirmEstimateImport,
     createEstimateImport,
     createTaskSubscription,
+    deleteEstimateImport,
     type EstimateImportIssue,
     type EstimateImportResource,
     type EstimateImportRow,
@@ -15,7 +17,8 @@ import {
     getEstimateImport,
     getImportIssues,
     getImportRows,
-    resolveCatalogRate,
+    updateImportRow,
+    refreshImportPreview,
     retryBackgroundTask,
 } from '../api'
 
@@ -44,13 +47,14 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     const localStage = ref<'idle' | 'uploading' | 'queued' | 'loading_preview'>('idle')
     const isLoading = ref(false)
     const isConfirming = ref(false)
+    const isClearing = ref(false)
     const isConnected = ref(false)
     const isReconnecting = ref(false)
     const error = ref('')
     const fileId = ref('')
     const importId = computed(() => activeImport.value?.id ?? '')
     const taskId = computed(() => activeImport.value?.taskId ?? '')
-    const canConfirm = computed(() => activeImport.value?.state === 'preview_ready' && activeImport.value.errorsCount === 0)
+    const canConfirm = computed(() => activeImport.value?.state === 'preview_ready' && activeImport.value.errorsCount === 0 && localStage.value !== 'loading_preview')
     const isTerminal = computed(() => activeImport.value?.state === 'published' || activeImport.value?.state === 'failed')
     const currentMessage = computed(() => resolveTaskMessage(task.value))
 
@@ -106,6 +110,10 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
             }
             if (!isTerminal.value) await connect(saved.taskId)
         } catch (cause) {
+            if (isAppApiError(cause) && cause.type === 'not_found') {
+                reset()
+                return
+            }
             error.value = messageOf(cause, 'Не удалось восстановить состояние импорта.')
         } finally {
             isLoading.value = false
@@ -155,16 +163,19 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
         closeSource()
         connectionTaskId = id
         const subscription = await createTaskSubscription(client, id)
+        if (connectionTaskId !== id || taskId.value !== id || isClearing.value) return
         const url = new URL(subscription.hub)
         url.searchParams.append('match', subscription.topic)
         const eventSource = new EventSource(url, { withCredentials: true })
         source = eventSource
         eventSource.addEventListener('background-task.updated', event => {
+            if (source !== eventSource || taskId.value !== id) return
             const payload = parseTaskEvent((event as MessageEvent<string>).data)
             if (!payload || payload.taskId !== id) return
             applyTaskEvent(payload)
         })
         eventSource.onopen = () => {
+            if (source !== eventSource || taskId.value !== id) return
             isConnected.value = true
             isReconnecting.value = false
             subscriptionRenewing = false
@@ -216,10 +227,12 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
 
     async function refreshSnapshots(): Promise<void> {
         if (!activeImport.value || !taskId.value) return
+        const currentId = activeImport.value.id
         const [importSnapshot, taskSnapshot] = await Promise.all([
-            getEstimateImport(client, activeImport.value.id),
+            getEstimateImport(client, currentId),
             getBackgroundTask(client, taskId.value),
         ])
+        if (isClearing.value || activeImport.value?.id !== currentId) return
         applyImportSnapshot(importSnapshot)
         applyTaskSnapshot(taskSnapshot)
         if (['preview_ready', 'publishing', 'published'].includes(activeImport.value?.state ?? '')) await refreshPreview()
@@ -227,6 +240,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
 
     function applyTaskSnapshot(snapshot: BackgroundTaskSnapshot): void {
         if (task.value && snapshot.version < task.value.version) return
+        if (snapshot.state === 'cancelled') { reset(); return }
         task.value = snapshot
         if (snapshot.state === 'failed' || snapshot.state === 'succeeded') closeSource()
     }
@@ -234,6 +248,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     function applyTaskEvent(event: BackgroundTaskEvent): void {
         const previous = task.value
         if (previous && event.version <= previous.version) return
+        if (event.state === 'cancelled') { reset(); return }
         task.value = event
         if (event.state === 'failed' || event.state === 'succeeded') closeSource()
         if (!previous || previous.state !== event.state || previous.stage !== event.stage) {
@@ -245,6 +260,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
         try {
             await refreshSnapshots()
         } catch (cause) {
+            if (isAppApiError(cause) && cause.type === 'not_found') { reset(); return }
             error.value = messageOf(cause, 'Не удалось сверить состояние импорта.')
         }
     }
@@ -265,13 +281,27 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     async function refreshPreview(): Promise<void> {
         if (!activeImport.value || previewRefresh) return previewRefresh ?? Promise.resolve()
         localStage.value = 'loading_preview'
-        previewRefresh = Promise.all([
-            getImportRows(client, activeImport.value.id),
-            getImportIssues(client, activeImport.value.id),
-        ]).then(([nextRows, nextIssues]) => {
-            rows.value = nextRows
-            issues.value = nextIssues
-        }).finally(() => {
+        const importId = activeImport.value.id
+        previewRefresh = (async () => {
+            const [nextRows, nextIssues] = await Promise.all([
+                getImportRows(client, importId),
+                getImportIssues(client, importId),
+            ])
+            if (isClearing.value || activeImport.value?.id !== importId) return
+            if (activeImport.value?.state === 'preview_ready' && nextIssues.some(issue => issue.code === 'estimate_import_total_recalculated' || (issue.code.startsWith('catalog_') && nextRows.some(row => row.type === 'material' && row.excelRow === issue.excelRow)))) {
+                applyImportSnapshot(await refreshImportPreview(client, importId))
+                const [refreshedRows, refreshedIssues] = await Promise.all([
+                    getImportRows(client, importId),
+                    getImportIssues(client, importId),
+                ])
+                if (isClearing.value || activeImport.value?.id !== importId) return
+                rows.value = refreshedRows
+                issues.value = refreshedIssues
+            } else {
+                rows.value = nextRows
+                issues.value = nextIssues
+            }
+        })().finally(() => {
             localStage.value = activeImport.value?.state === 'queued' ? 'queued' : 'idle'
             previewRefresh = null
         })
@@ -293,22 +323,11 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
         }
     }
 
-    async function resolveRate(row: EstimateImportRow, decision: 'use_catalog_rate' | 'update_catalog_rate'): Promise<void> {
-        if (!activeImport.value || !row.catalogProductId || !row.resolvedMetricId || !row.catalogMetricRate) return
-        error.value = ''
-        try {
-            const result = await resolveCatalogRate(client, activeImport.value.id, {
-                rowId: String(row.id),
-                decision,
-                expectedProductId: row.catalogProductId,
-                expectedMetricId: row.resolvedMetricId,
-                expectedMetricRate: row.catalogMetricRate,
-            })
-            applyImportSnapshot(result)
-            await refreshPreview()
-        } catch (cause) {
-            error.value = messageOf(cause, 'Не удалось сохранить решение по норме товара.')
-        }
+    async function saveRow(row: EstimateImportRow, data: Record<string, unknown>): Promise<void> {
+        if (!activeImport.value) return
+        const result = await updateImportRow(client, activeImport.value.id, row.id, data)
+        applyImportSnapshot(result)
+        await refreshPreview()
     }
 
     async function retry(): Promise<void> {
@@ -321,6 +340,26 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
             if (!isTerminal.value) await connect(taskId.value)
         } catch (cause) {
             error.value = messageOf(cause, 'Не удалось повторить фоновую задачу.')
+        }
+    }
+
+    async function clearImport(): Promise<boolean> {
+        if (!activeImport.value || isClearing.value) return false
+        isClearing.value = true
+        error.value = ''
+        try {
+            await deleteEstimateImport(client, activeImport.value.id)
+            reset()
+            return true
+        } catch (cause) {
+            if (isAppApiError(cause) && cause.type === 'not_found') {
+                reset()
+                return true
+            }
+            error.value = messageOf(cause, 'Не удалось очистить результаты разбора.')
+            return false
+        } finally {
+            isClearing.value = false
         }
     }
 
@@ -343,6 +382,7 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     function closeSource(): void {
         source?.close()
         source = null
+        connectionTaskId = ''
         isConnected.value = false
         subscriptionRenewing = false
         if (subscriptionRenewTimer) clearTimeout(subscriptionRenewTimer)
@@ -350,9 +390,9 @@ export const useEstimateImportStore = defineStore('estimateImport', () => {
     }
 
     return {
-        activeContractId, activeImport, task, rows, issues, localStage, isLoading, isConfirming,
+        activeContractId, activeImport, task, rows, issues, localStage, isLoading, isConfirming, isClearing,
         isConnected, isReconnecting, error, fileId, importId, taskId, canConfirm, isTerminal, currentMessage,
-        restore, prepareContract, startFromStoredFile, setUploading, confirm, resolveRate, retry, reset, refreshSnapshots,
+        restore, prepareContract, startFromStoredFile, setUploading, confirm, saveRow, retry, clearImport, reset, refreshSnapshots,
     }
 })
 

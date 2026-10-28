@@ -170,13 +170,14 @@
 							</header>
 							<div class="grid-table-filter__fields">
 								<div v-for="field in fields" :key="field.name" class="grid-table-filter__field">
-									<label class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
+									<label v-if="resolveFieldWidget(field, getPropertySchema(schema, field.name)) !== 'checkbox'" class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
 									<component
 										:is="renderers[resolveFieldWidget(field, getPropertySchema(schema, field.name))]"
 										:field="field"
 										:property-schema="getPropertySchema(schema, field.name)"
 										:model-value="draft[field.name]"
 										:root-schema="schema"
+										v-bind="resolveFieldWidget(field, getPropertySchema(schema, field.name)) === 'checkbox' ? { label: getFieldLabel(definition, field) } : {}"
 										:options-loader="optionsLoader"
 										@update:model-value="draft[field.name] = $event"
 									/>

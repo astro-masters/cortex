@@ -28,8 +28,10 @@
 	const isPublished = computed(() => flow.activeImport?.state === 'published')
 	let importToastId: string | number | null = null
 	let importToastPhase = ''
+	const notifiedPreviewImports = new Set<string>()
 
 	watch(() => [
+		flow.activeImport?.id,
 		flow.activeImport?.state,
 		flow.activeImport?.rowsCount,
 		flow.activeImport?.errorsCount,
@@ -71,6 +73,18 @@
 		flow.prepareContract(value)
 	})
 
+	watch(() => flow.activeImport?.id, (current, previous) => {
+		if (previous && !current) selectedFile.value = null
+	})
+
+	async function clearResults(): Promise<void> {
+		if (await flow.clearImport()) {
+			selectedFile.value = null
+			uploadError.value = ''
+			clearImportToast()
+		}
+	}
+
 	async function beginImport(): Promise<void> {
 		if (!selectedFile.value || !selectedContractId.value) return
 		const currentContract = selectedContract.value
@@ -105,7 +119,7 @@
 		const importState = flow.activeImport?.state
 		const taskState = flow.task?.state
 		const isProcessing = flow.localStage === 'uploading'
-			|| flow.localStage === 'loading_preview'
+			|| flow.localStage === 'loading_preview' && importToastPhase === 'processing'
 			|| flow.isConfirming
 			|| flow.localStage === 'queued' && flow.isLoading
 			|| taskState === 'queued'
@@ -166,6 +180,13 @@
 		}
 
 		if (importState === 'preview_ready' || taskState === 'waiting_user') {
+			const id = flow.activeImport?.id
+			if (!id || wasPreviewNotified(id)) {
+				if (importToastPhase === 'processing') clearImportToast()
+				return
+			}
+			if (importToastPhase === 'preview_ready') clearImportToast()
+			markPreviewNotified(id)
 			showImportToastState('preview_ready', {
 				title: 'Разбор сметы завершён',
 				description: `${flow.activeImport?.rowsCount ?? 0} строк · ${flow.activeImport?.errorsCount ?? 0} ошибок · ${flow.activeImport?.warningsCount ?? 0} предупреждений. Предпросмотр готов.`,
@@ -176,6 +197,28 @@
 			return
 		}
 
+		clearImportToast()
+	}
+
+	function wasPreviewNotified(id: string): boolean {
+		if (notifiedPreviewImports.has(id)) return true
+		try {
+			return sessionStorage.getItem(`cortex.estimate-import.preview-notified:${id}`) === '1'
+		} catch {
+			return false
+		}
+	}
+
+	function markPreviewNotified(id: string): void {
+		notifiedPreviewImports.add(id)
+		try {
+			sessionStorage.setItem(`cortex.estimate-import.preview-notified:${id}`, '1')
+		} catch {
+			// Уведомление останется однократным на время жизни компонента.
+		}
+	}
+
+	function clearImportToast(): void {
 		if (importToastId !== null) toast.remove(importToastId)
 		importToastId = null
 		importToastPhase = ''
@@ -234,22 +277,27 @@
 						/>
 						<EstimateImportPreview
 							v-if="flow.activeImport.state === 'preview_ready' || flow.activeImport.state === 'publishing' || isPublished"
-							:busy="flow.isLoading || flow.isConfirming"
+							:busy="flow.isLoading || flow.isConfirming || flow.isClearing"
 							:import-resource="flow.activeImport"
 							:issues="flow.issues"
 							:rows="flow.rows"
-							@resolve-rate="flow.resolveRate"
+							:save-row="flow.saveRow"
 						/>
 						<div class="estimate-import__actions">
-							<UButton v-if="flow.canConfirm" :disabled="flow.isConfirming" :loading="flow.isConfirming" @click="flow.confirm">Опубликовать новую
+							<UButton v-if="flow.canConfirm" :disabled="flow.isConfirming || flow.isClearing" :loading="flow.isConfirming" @click="flow.confirm">Опубликовать новую
 								версию
 							</UButton>
 							<p v-else-if="flow.activeImport.state === 'preview_ready' && flow.activeImport.errorsCount > 0" class="estimate-import__blocked">
-								Исправьте ошибки и решения сопоставления перед публикацией.</p>
-							<UButton v-if="flow.task?.state === 'failed'" variant="outline" @click="flow.retry">Повторить обработку</UButton>
-							<UButton v-if="flow.activeImport.state === 'failed'" color="neutral" variant="outline" @click="flow.reset(); selectedFile = null">
-								Выбрать другой файл
-							</UButton>
+								Исправьте ошибки перед публикацией.</p>
+							<UButton v-if="flow.task?.state === 'failed'" :disabled="flow.isClearing" variant="outline" @click="flow.retry">Повторить обработку</UButton>
+							<UButton
+								v-if="flow.activeImport.state === 'preview_ready' || flow.activeImport.state === 'failed'"
+								color="neutral"
+								variant="outline"
+								:disabled="flow.isLoading || flow.isConfirming || flow.localStage === 'loading_preview' || (flow.task?.state !== 'waiting_user' && flow.task?.state !== 'failed')"
+								:loading="flow.isClearing"
+								@click="clearResults"
+							>Очистить результаты</UButton>
 							<UButton v-if="isPublished" @click="done">Завершить импорт</UButton>
 						</div>
 					</template>

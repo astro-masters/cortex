@@ -11,4 +11,5 @@ enum BackgroundTaskState: string
     case WaitingUser = 'waiting_user';
     case Succeeded = 'succeeded';
     case Failed = 'failed';
+    case Cancelled = 'cancelled';
 }

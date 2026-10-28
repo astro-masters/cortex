@@ -21,4 +21,16 @@ class EstimateImportRepository extends ServiceEntityRepository
     {
         return Uuid::isValid($id) ? $this->find(Uuid::fromString($id)) : null;
     }
+    public function hasOtherImportForFile(EstimateImport $import): bool
+    {
+        return (int)$this->createQueryBuilder('import')
+            ->select('COUNT(import.id)')
+            ->andWhere('import.fileId = :fileId')
+            ->andWhere('import.id != :importId')
+            ->setParameter('fileId', $import->getFileId(), 'uuid')
+            ->setParameter('importId', $import->getId(), 'uuid')
+            ->getQuery()
+            ->getSingleScalarResult() > 0;
+    }
+
 }
