@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 	import { computed, onMounted, ref } from 'vue'
-	import { createAddressSuggestionLoader, useApiClient } from '../../../shared/api'
-	import type { FormOptionItem, FormOptionsLoader, FormState } from '../../../shared/lib/dynamic-form/core'
-	import { createDynamicFormValidator } from '../../../shared/lib/dynamic-form/core'
+	import { createAddressSuggestionLoader, useApiClient } from '@/shared/api'
+	import type { FormOptionItem, FormOptionsLoader, FormState } from '@/shared/lib/dynamic-form'
+	import { createDynamicFormValidator } from '@/shared/lib/dynamic-form'
 	import ContractDetailsForm from './ContractDetailsForm.vue'
 	import ContractWarehousesForm from './ContractWarehousesForm.vue'
 	import CustomerRequisitesForm from './CustomerRequisitesForm.vue'

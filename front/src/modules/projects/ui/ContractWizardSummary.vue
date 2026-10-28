@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 	import type { ContractWarehouseDraft } from '../model/contractWarehouses'
-	import type { FormState } from '../../../shared/lib/dynamic-form/core'
+	import type { FormState } from '@/shared/lib/dynamic-form'
 
 	defineProps<{
 		step: number

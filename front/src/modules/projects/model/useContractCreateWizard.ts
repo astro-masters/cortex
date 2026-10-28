@@ -1,9 +1,9 @@
 import { computed, ref, shallowRef } from 'vue'
 import { initialContractWarehouses } from './contractWarehouses'
-import { createDynamicFormValidator, createInitialFormState, type DynamicFormResponse, type FormState } from '../../../shared/lib/dynamic-form/core'
-import { useApiClient } from '../../../shared/api/vue'
-import { isAppApiError } from '../../../shared/api/core'
-import { mapValidationErrorsToFormErrors } from '../../../shared/api/vue/useFormApi'
+import { createDynamicFormValidator, createInitialFormState, type DynamicFormResponse, type FormState } from '@/shared/lib/dynamic-form'
+import { useApiClient } from '@/shared/api'
+import { isAppApiError } from '@/shared/api'
+import { mapValidationErrorsToFormErrors } from '@/shared/api'
 import {
     type ContractResource,
     createContract,
@@ -247,7 +247,7 @@ export function useContractCreateWizard() {
                             ? responsibleState.value.roles.filter((role): role is string => typeof role === 'string')
                             : [],
                     }
-                    currentWrite = { kind: 'responsible', email: payload.email, checked: false }
+                    // currentWrite = { kind: 'responsible', email: payload.email, checked: false }
                     const created: UserResource = await createResponsibleUser(client, payload)
                     currentWrite = null
                     responsibleId.value = created.id

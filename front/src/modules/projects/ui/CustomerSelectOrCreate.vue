@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 	import { computed, ref, watch } from 'vue'
-	import type { FormState } from '../../../shared/lib/dynamic-form/core'
+	import type { FormState } from '@/shared/lib/dynamic-form'
 	import type { CustomerResource } from '../api'
 	import CustomerForm from './CustomerForm.vue'
 
