@@ -1,8 +1,8 @@
 import { computed, ref, shallowRef } from 'vue'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { useSessionStore } from '../../../app/model/useSessionStore'
-import { useApiClient } from '../../../shared/api/vue'
-import { isAppApiError } from '../../../shared/api'
+import { useSessionStore } from '@/app/model/useSessionStore'
+import { useApiClient } from '@/shared/api'
+import { isAppApiError } from '@/shared/api'
 import {
     type BackgroundTaskEvent,
     type BackgroundTaskSnapshot,
