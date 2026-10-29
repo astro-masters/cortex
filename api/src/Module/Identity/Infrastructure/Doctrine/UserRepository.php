@@ -6,10 +6,10 @@ namespace Cortex\Module\Identity\Infrastructure\Doctrine;
 
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
+use Cortex\Shared\Api\Grid\GridQuery;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
-use Cortex\Shared\Api\Grid\GridQuery;
 use SortDirection;
 use Symfony\Component\Uid\Uuid;
 
@@ -21,27 +21,27 @@ final class UserRepository extends ServiceEntityRepository
         parent::__construct($registry, User::class);
     }
 
-    public function findById(string $id): ?User
+    public function findById(string $id, bool $includeDeleted = false): ?User
     {
         if (!Uuid::isValid($id)) {
             return null;
         }
 
-        return $this->find(Uuid::fromString($id));
+        return $this->findOneBy(['id' => Uuid::fromString($id), ...($includeDeleted ? [] : ['deletedAt' => null])]);
     }
 
     public function findByEmail(string $email): ?User
     {
-        return $this->findOneBy(['email' => $email]);
+        return $this->findOneBy(['email' => $email, 'deletedAt' => null]);
     }
 
     public function findByPhone(string $phone): ?User
     {
-        return $this->findOneBy(['phone' => $phone]);
+        return $this->findOneBy(['phone' => $phone, 'deletedAt' => null]);
     }
 
     /** @return list<User> */
-    public function search(?string $query, int $page, int $perPage, ?string $roleCode = null, ?UserStatus $status = null): array
+    public function search(?string $query, int $page, int $perPage, ?string $roleCode = null, ?UserStatus $status = null, bool $includeDeleted = false): array
     {
         $qb = $this->createQueryBuilder('u')
             ->orderBy('u.fio', SortDirection::Ascending)
@@ -49,6 +49,9 @@ final class UserRepository extends ServiceEntityRepository
             ->setMaxResults($perPage);
 
         $this->applySearchFilters($qb, $query, $roleCode, $status);
+        if (!$includeDeleted) {
+            $qb->andWhere('u.deletedAt IS NULL');
+        }
 
         /** @var list<User> $users */
         $users = $qb->getQuery()->getResult();
@@ -66,20 +69,26 @@ final class UserRepository extends ServiceEntityRepository
         return $users;
     }
 
-    public function countSearch(?string $query, ?string $roleCode = null, ?UserStatus $status = null): int
+    public function countSearch(?string $query, ?string $roleCode = null, ?UserStatus $status = null, bool $includeDeleted = false): int
     {
         $qb = $this->createQueryBuilder('u')->select('COUNT(DISTINCT u.id)');
+        if (!$includeDeleted) {
+            $qb->andWhere('u.deletedAt IS NULL');
+        }
         $this->applySearchFilters($qb, $query, $roleCode, $status);
 
         return (int)$qb->getQuery()->getSingleScalarResult();
     }
 
     /** @return list<User> */
-    public function searchGrid(GridQuery $grid): array
+    public function searchGrid(GridQuery $grid, bool $includeDeleted = false): array
     {
         $qb = $this->createQueryBuilder('u');
+        if (!$includeDeleted) {
+            $qb->andWhere('u.deletedAt IS NULL');
+        }
         $this->applyGridFilters($qb, $grid->filters);
-        foreach ($grid->sort ?: ['fio' => 'ASC'] as $field => $direction) {
+        foreach ($grid->sort ? : ['fio' => 'ASC'] as $field => $direction) {
             $qb->addOrderBy('u.'.$field, $direction);
         }
         $qb->addOrderBy('u.id', 'ASC')
@@ -97,12 +106,15 @@ final class UserRepository extends ServiceEntityRepository
         return $users;
     }
 
-    public function countGrid(GridQuery $grid): int
+    public function countGrid(GridQuery $grid, bool $includeDeleted = false): int
     {
         $qb = $this->createQueryBuilder('u')->select('COUNT(DISTINCT u.id)');
+        if (!$includeDeleted) {
+            $qb->andWhere('u.deletedAt IS NULL');
+        }
         $this->applyGridFilters($qb, $grid->filters);
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        return (int)$qb->getQuery()->getSingleScalarResult();
     }
 
     /** @param array<string, string> $filters */
@@ -121,11 +133,13 @@ final class UserRepository extends ServiceEntityRepository
     private function applySearchFilters(QueryBuilder $qb, ?string $query, ?string $roleCode, ?UserStatus $status): void
     {
         if ($query !== null && $query !== '') {
-            $qb->andWhere($qb->expr()->orX(
-                'LOWER(u.fio) LIKE LOWER(:query)',
-                'LOWER(u.email) LIKE LOWER(:query)',
-                'u.phone LIKE :query',
-            ))
+            $qb->andWhere(
+                $qb->expr()->orX(
+                    'LOWER(u.fio) LIKE LOWER(:query)',
+                    'LOWER(u.email) LIKE LOWER(:query)',
+                    'u.phone LIKE :query',
+                )
+            )
                 ->setParameter('query', '%'.addcslashes($query, '%_').'%');
         }
 
@@ -148,6 +162,7 @@ final class UserRepository extends ServiceEntityRepository
             ->innerJoin('u.roles', 'role')
             ->andWhere('role.code = :roleCode')
             ->andWhere('u.status = :status')
+            ->andWhere('u.deletedAt IS NULL')
             ->setParameter('roleCode', $roleCode)
             ->setParameter('status', UserStatus::Active)
             ->getQuery()
@@ -160,6 +175,7 @@ final class UserRepository extends ServiceEntityRepository
             ->innerJoin('u.roles', 'role')
             ->andWhere('role.code = :roleCode')
             ->andWhere('u.status = :status')
+            ->andWhere('u.deletedAt IS NULL')
             ->setParameter('roleCode', 'ROLE_ADMIN')
             ->setParameter('status', UserStatus::Active)
             ->orderBy('u.createdAt', SortDirection::Ascending)

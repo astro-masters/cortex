@@ -70,6 +70,14 @@ export function createUser(
 	return client.post<IdentityUser>('/users', data)
 }
 
+export function updateUser(client: ApiClient, id: string, data: Pick<IdentityUser, 'email' | 'phone' | 'fio' | 'workPosition' | 'roles'>): Promise<IdentityUser> {
+	return client.patch<IdentityUser, typeof data>(`/users/${id}`, data)
+}
+
+export function deleteUser(client: ApiClient, id: string): Promise<void> { return client.delete<void>(`/users/${id}`) }
+export function restoreUser(client: ApiClient, id: string): Promise<IdentityUser> { return client.post<IdentityUser>(`/users/${id}/restore`, undefined) }
+export function impersonateUser(client: ApiClient, id: string): Promise<unknown> { return client.post<unknown>(`/auth/impersonate/${id}`) }
+
 export function deleteRole(client: ApiClient, roleId: string): Promise<void> {
 	return client.delete<void>(`/roles/${roleId}`)
 }

@@ -37,6 +37,8 @@ final readonly class UserProcessor implements ProcessorInterface
             'Identity.User.AssignRoles' => $this->assignRoles($this->findUser($uriVariables), $data),
             'Identity.User.Block' => $this->block($this->findUser($uriVariables)),
             'Identity.User.Unblock' => $this->unblock($this->findUser($uriVariables)),
+            'Identity.User.Delete' => $this->delete($this->findUser($uriVariables)),
+            'Identity.User.Restore' => $this->restore($this->findUser($uriVariables, true)),
             default => throw new \LogicException('Операция пользователя не поддерживается.'),
         };
 
@@ -70,7 +72,7 @@ final readonly class UserProcessor implements ProcessorInterface
             $data->phone ?? $user->getPhone(),
             $data->fio ?? $user->getFio(),
             $data->workPosition ?? $user->getWorkPosition(),
-            $this->roleCodes($user),
+            $data->roles ?? $this->roleCodes($user),
         );
 
         return $user;
@@ -83,10 +85,10 @@ final readonly class UserProcessor implements ProcessorInterface
     }
 
     /** @param array<string, mixed> $uriVariables */
-    private function findUser(array $uriVariables): User
+    private function findUser(array $uriVariables, bool $includeDeleted = false): User
     {
         $id = $uriVariables['id'] ?? null;
-        $user = is_string($id) ? $this->users->findById($id) : null;
+        $user = is_string($id) ? $this->users->findById($id, $includeDeleted) : null;
         if ($user === null) {
             throw new IdentityException('Пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
         }
@@ -121,6 +123,26 @@ final readonly class UserProcessor implements ProcessorInterface
             );
         }
         $this->manager->block($user);
+
+        return $user;
+    }
+
+    private function delete(User $user): User
+    {
+        if ($this->security->getUser() === $user) {
+            throw new IdentityException('Нельзя удалить собственную учётную запись.', Response::HTTP_CONFLICT, 'cannot_delete_self');
+        }
+        $this->manager->delete($user);
+
+        return $user;
+    }
+
+    private function restore(User $user): User
+    {
+        if ($user->getDeletedAt() === null) {
+            throw new IdentityException('Пользователь не удалён.', Response::HTTP_CONFLICT, 'user_not_deleted');
+        }
+        $this->manager->restore($user);
 
         return $user;
     }

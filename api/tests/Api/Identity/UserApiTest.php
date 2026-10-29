@@ -93,6 +93,34 @@ final class UserApiTest extends IdentityApiTestCase
         }
     }
 
+    public function testDeletedUsersCanBeListedRestoredAndBooleanFilterIsStrict(): void
+    {
+        $suffix = bin2hex(random_bytes(5));
+        $email = "restore-{$suffix}@example.com";
+        $created = $this->post('/users', [
+            'email' => $email,
+            'phone' => '+79'.random_int(10_000_000, 99_999_999),
+            'password' => self::PASSWORD,
+            'fio' => 'Удалённый пользователь',
+            'workPosition' => 'Оператор',
+            'roles' => ['ROLE_OBSERVER'],
+        ], $this->csrfHeaders());
+        self::assertCreated($created);
+        $id = $created->toArray()['id'];
+
+        self::assertNoContent($this->delete('/users/'.$id, $this->csrfHeaders()));
+        $deletedUsers = $this->get('/users?deletable=true&query='.urlencode($email));
+        self::assertOk($deletedUsers);
+        self::assertSame($id, $deletedUsers->toArray()['collection'][0]['id']);
+        self::assertNotNull($deletedUsers->toArray()['collection'][0]['deletedAt']);
+        self::assertStatus($this->get('/users?deletable=1'), 400);
+
+        $restored = $this->post('/users/'.$id.'/restore', headers: $this->csrfHeaders());
+        self::assertOk($restored);
+        self::assertNull($restored->toArray()['deletedAt']);
+        self::assertSame('active', $restored->toArray()['status']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

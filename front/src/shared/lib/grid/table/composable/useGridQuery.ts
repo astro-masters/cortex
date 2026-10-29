@@ -6,19 +6,22 @@ import type { GridTableFilterValue } from '../types'
 export interface GridQueryField {
 	name: string
 	key: string
+	queryKey?: string
+	valueType?: 'boolean'
 	operator?: '=' | '>=' | '<='
 }
 
 export function useGridQuery(fields: () => GridQueryField[]) {
 	const route = useRoute()
 	const router = useRouter()
-	const filterKey = (field: GridQueryField) => `filter[${field.operator && field.operator !== '=' ? field.operator : ''}${field.key}]`
+	const filterKey = (field: GridQueryField) => field.queryKey ?? `filter[${field.operator && field.operator !== '=' ? field.operator : ''}${field.key}]`
 
 	const filterValue = computed<GridTableFilterValue>(() => ({
 		search: typeof route.query['filter[query]'] === 'string' ? route.query['filter[query]'] : '',
 		values: Object.fromEntries(fields().flatMap(field => {
 			const value = route.query[filterKey(field)]
-			return typeof value === 'string' && value !== '' ? [[field.name, value]] : []
+			if (typeof value !== 'string' || value === '') return []
+			return [[field.name, field.valueType === 'boolean' ? value === 'true' : value]]
 		})),
 	}))
 	const sorting = computed<SortingState>(() => Object.entries(route.query).flatMap(([key, value]) => {
@@ -28,7 +31,7 @@ export function useGridQuery(fields: () => GridQueryField[]) {
 
 	function applyFilter(value: GridTableFilterValue): void {
 		const query = { ...route.query }
-		for (const key of Object.keys(query)) if (key.startsWith('filter[') || key === 'page') delete query[key]
+		for (const key of Object.keys(query)) if (key.startsWith('filter[') || key === 'page' || fields().some(field => field.queryKey === key)) delete query[key]
 		if (value.search.trim()) query['filter[query]'] = value.search.trim()
 		for (const field of fields()) {
 			const fieldValue = value.values[field.name]

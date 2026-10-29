@@ -5,6 +5,7 @@ export interface IdentityUser {
 	fio: string
 	workPosition: string
 	status: 'active' | 'blocked'
+	deletedAt: string | null
 	roles: string[]
 	permissions: string[]
 	lastLoginAt: string | null

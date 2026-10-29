@@ -149,9 +149,24 @@ readonly class UserManager
         $this->refreshSessions->revokeSessions($user);
     }
 
+    public function delete(User $user): void
+    {
+        if ($user->hasRole(self::ADMIN_ROLE) && $this->users->countActiveByRoleCode(self::ADMIN_ROLE) <= 1) {
+            throw new IdentityException('Нельзя удалить последнего активного администратора.', Response::HTTP_CONFLICT, 'last_admin_cannot_be_deleted');
+        }
+        $user->softDelete();
+        $this->refreshSessions->revokeSessions($user);
+    }
+
     public function activate(User $user): void
     {
         $user->activate();
+        $this->entityManager->flush();
+    }
+
+    public function restore(User $user): void
+    {
+        $user->restore();
         $this->entityManager->flush();
     }
 }

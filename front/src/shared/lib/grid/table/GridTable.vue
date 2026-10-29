@@ -157,7 +157,17 @@
 			cell: ({ row }) => h(resolveComponent('UDropdownMenu'), {
 				content: { align: 'start' },
 				arrow: true,
-				items: props.rowActions?.(row) ?? [],
+				items: (props.rowActions?.(row) ?? []).map((item) => {
+					const onSelect = item.onSelect
+					if (typeof onSelect !== 'function') return item
+					return {
+						...item,
+						onSelect: () => {
+							// Дайте Reka закрыть dropdown и восстановить фокус до открытия drawer/modal.
+							setTimeout(() => (onSelect as () => void)(), 0)
+						},
+					}
+				}),
 				ui: { item: 'cursor-pointer' },
 				'aria-label': 'Действия со строкой',
 			}, () => h(resolveComponent('UButton'), {
