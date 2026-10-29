@@ -32,6 +32,10 @@ export class AxiosHttpProvider implements HttpProvider {
 }
 
 export function normalizeAxiosError(error: unknown): AppApiError {
+	if (axios.isCancel(error)) {
+		return new AppApiError({ type: 'cancelled', message: 'Запрос отменён', raw: error })
+	}
+
 	if (!axios.isAxiosError(error)) {
 		return new AppApiError({
 			type: 'unknown',

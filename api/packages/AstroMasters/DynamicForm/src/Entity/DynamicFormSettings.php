@@ -9,8 +9,9 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'dynamic_form_settings')]
-#[ORM\UniqueConstraint(name: 'uniq_dynamic_form_settings_global', columns: ['code'], options: ['where' => 'user_identity IS NULL'])]
-#[ORM\UniqueConstraint(name: 'uniq_dynamic_form_settings_user', columns: ['code', 'user_identity'], options: ['where' => 'user_identity IS NOT NULL'])]
+// PostgreSQL возвращает условия частичных индексов в скобках; Doctrine сравнивает их текст.
+#[ORM\UniqueConstraint(name: 'uniq_dynamic_form_settings_global', columns: ['code'], options: ['where' => '(user_identity IS NULL)'])]
+#[ORM\UniqueConstraint(name: 'uniq_dynamic_form_settings_user', columns: ['code', 'user_identity'], options: ['where' => '(user_identity IS NOT NULL)'])]
 class DynamicFormSettings
 {
     #[ORM\Id]

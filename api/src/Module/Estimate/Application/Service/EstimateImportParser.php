@@ -10,6 +10,7 @@ use Cortex\Module\Estimate\Domain\Entity\EstimateImportIssue;
 use Cortex\Module\Estimate\Domain\Entity\EstimateImportRow;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportIssueSeverity;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
+use Cortex\Shared\Domain\Money\MoneyMath;
 use Doctrine\ORM\EntityManagerInterface;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -76,14 +77,14 @@ readonly class EstimateImportParser
                 if ($code === '' || $name === '') {
                     $this->issue($import, $row, $code === '' ? 'A' : 'C', EstimateImportIssueSeverity::Error, 'estimate_import_required_value_missing');
                     ++$errors;
-                    continue;
                 }
-                if (isset($codes[$code])) {
+                if ($code !== '' && isset($codes[$code])) {
                     $this->issue($import, $row, 'A', EstimateImportIssueSeverity::Error, 'estimate_import_external_code_duplicate', ['code' => $code]);
                     ++$errors;
-                    continue;
                 }
-                $codes[$code] = true;
+                if ($code !== '') {
+                    $codes[$code] = true;
+                }
 
                 $parent = match ($type) {
                     EstimateImportRowType::Group => null,
@@ -94,7 +95,6 @@ readonly class EstimateImportParser
                     || ($type === EstimateImportRowType::Material && !$currentWork instanceof EstimateImportRow)) {
                     $this->issue($import, $row, 'B', EstimateImportIssueSeverity::Error, 'estimate_import_parent_not_found');
                     ++$errors;
-                    continue;
                 }
 
                 [$quantity, $materialUnitPrice, $workUnitPrice, $materialTotal, $workTotal, $total, $rowErrors, $rowWarnings] = $this->values(
@@ -108,13 +108,13 @@ readonly class EstimateImportParser
                 $accountMethod = null;
                 $isNominalMaterial = false;
                 $metricRate = null;
-                $catalogResolution = null;
                 $resolvedMetricId = null;
                 if ($type === EstimateImportRowType::Material) {
                     $accountMethod = $this->nullableText($sheet, 'E'.$row);
                     if ($accountMethod !== null && mb_strlen($accountMethod) > 100) {
                         $this->issue($import, $row, 'E', EstimateImportIssueSeverity::Error, 'estimate_import_account_method_too_long');
                         ++$errors;
+                        $accountMethod = mb_substr($accountMethod, 0, 100);
                     }
                     $nominalMarker = mb_strtolower($this->text($sheet, 'F'.$row), 'UTF-8');
                     if ($nominalMarker !== '') {
@@ -132,26 +132,6 @@ readonly class EstimateImportParser
                         ++$errors;
                     } elseif ($sourceMetricRate !== null) {
                         $metricRate = bcadd($sourceMetricRate, '0', 6);
-                    }
-                    $catalogResolution = $this->catalog->resolve(
-                        $name,
-                        $this->nullableText($sheet, 'D'.$row),
-                        $metricRate,
-                        $import->getRequestedBy(),
-                    );
-                    if ($catalogResolution->status->value === 'unit_unknown') {
-                        $this->issue($import, $row, 'D', EstimateImportIssueSeverity::Error, 'catalog_unit_unknown');
-                        ++$errors;
-                    } elseif ($catalogResolution->status->value === 'deleted') {
-                        $this->issue($import, $row, 'C', EstimateImportIssueSeverity::Error, 'catalog_product_deleted');
-                        ++$errors;
-                    } elseif ($catalogResolution->status->value === 'conflict') {
-                        $column = $catalogResolution->reason === 'metric_rate_conflict' ? 'G' : 'D';
-                        $this->issue($import, $row, $column, EstimateImportIssueSeverity::Error, 'catalog_'.$catalogResolution->reason);
-                        ++$errors;
-                    } elseif ($catalogResolution->status->value === 'new' && $metricRate === null) {
-                        $this->issue($import, $row, 'G', EstimateImportIssueSeverity::Error, 'catalog_metric_rate_required');
-                        ++$errors;
                     }
                 } elseif ($type === EstimateImportRowType::Work) {
                     $resolvedMetricId = $this->catalog->resolveMetricId($this->nullableText($sheet, 'D'.$row), $import->getRequestedBy());
@@ -180,15 +160,7 @@ readonly class EstimateImportParser
                     $isNominalMaterial,
                     $metricRate,
                 );
-                if ($catalogResolution !== null) {
-                    $entity->setCatalogResolution(
-                        $catalogResolution->status->value,
-                        $catalogResolution->unitId,
-                        $catalogResolution->productId,
-                        $catalogResolution->reason,
-                        $catalogResolution->catalogMetricRate,
-                    );
-                } elseif ($type === EstimateImportRowType::Work) {
+                if ($type === EstimateImportRowType::Work) {
                     $entity->setResolvedMetricId($resolvedMetricId);
                 }
                 $this->entityManager->persist($entity);
@@ -198,6 +170,7 @@ readonly class EstimateImportParser
                     $groups[(string)spl_object_id($entity)] = ['row' => $entity, 'material' => '0.00', 'work' => '0.00'];
                 } elseif ($type === EstimateImportRowType::Work) {
                     $currentWork = $entity;
+                    if (!$currentGroup instanceof EstimateImportRow) continue;
                     $groupId = (string)spl_object_id($currentGroup);
                     $group = $groups[$groupId] ?? null;
                     if ($group === null) {
@@ -279,9 +252,15 @@ readonly class EstimateImportParser
         $materialTotal = $this->numeric($this->multiply($quantity, $materialUnitPrice));
         $workTotal = $this->numeric($this->multiply($quantity, $workUnitPrice));
         $total = $this->numeric($this->add($materialTotal, $workTotal));
+        $fileTotals = [];
         foreach (['L' => $materialTotal, 'M' => $workTotal, 'N' => $total] as $column => $calculated) {
             $source = $this->decimal($sheet, $column.$row);
-            if ($source !== null && bccomp($source, $this->numeric($calculated), 2) !== 0) {
+            if ($source === null || bccomp($source, '0', 6) < 0) {
+                continue;
+            }
+            $source = MoneyMath::round($source);
+            $fileTotals[$column] = $source;
+            if (bccomp($source, $this->numeric($calculated), 2) !== 0) {
                 $this->issue(
                     $import,
                     $row,
@@ -293,6 +272,9 @@ readonly class EstimateImportParser
                 ++$warnings;
             }
         }
+        $materialTotal = $fileTotals['L'] ?? $materialTotal;
+        $workTotal = $fileTotals['M'] ?? $workTotal;
+        $total = $fileTotals['N'] ?? $this->numeric(MoneyMath::add($this->numeric($materialTotal), $this->numeric($workTotal)));
 
         return [$quantity, $materialUnitPrice, $workUnitPrice, $materialTotal, $workTotal, $total, $errors, $warnings];
     }
@@ -331,19 +313,13 @@ readonly class EstimateImportParser
     /** @param numeric-string $left @param numeric-string $right @return numeric-string */
     private function multiply(string $left, string $right): string
     {
-        return $this->round($this->numeric(bcmul($left, $this->numeric($right), 6)));
-    }
-
-    /** @param numeric-string $value @return numeric-string */
-    private function round(string $value): string
-    {
-        return $this->numeric(bcadd($value, $this->numeric($value[0] === '-' ? '-0.005' : '0.005'), 2));
+        return MoneyMath::multiply($left, $this->numeric($right));
     }
 
     /** @param numeric-string $left @param numeric-string $right @return numeric-string */
     private function add(string $left, string $right): string
     {
-        return $this->round($this->numeric(bcadd($left, $this->numeric($right), 6)));
+        return $this->numeric(MoneyMath::add($left, $this->numeric($right)));
     }
 
     private function nullableText(Worksheet $sheet, string $coordinate): ?string

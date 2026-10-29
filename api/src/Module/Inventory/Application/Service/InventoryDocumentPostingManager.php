@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cortex\Module\Inventory\Application\Service;
 
 use Cortex\Module\Catalog\Domain\Entity\Product;
+use Cortex\Module\Catalog\Application\Service\ProductNameNormalizer;
+use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
 use Cortex\Module\Catalog\Infrastructure\Doctrine\ProductRepository;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
@@ -31,6 +33,7 @@ readonly class InventoryDocumentPostingManager
         private InventoryDocumentRepository $documents,
         private InventoryDocumentLineRepository $lines,
         private ProductRepository $productRepository,
+        private ProductNameNormalizer $normalizer,
         private WarehouseProductRepository $warehouseProducts,
         private StockBalanceRepository $balances,
     ) {
@@ -60,6 +63,13 @@ readonly class InventoryDocumentPostingManager
                     'inventory_document_empty'
                 );
             }
+            foreach ($lines as $line) {
+                $position = $line->getEstimatePosition();
+                if ($position !== null && ($position->getType() !== EstimateImportRowType::Material || $document->getEstimateVersion() === null || !$position->getVersion()->getId()->equals($document->getEstimateVersion()->getId()))) {
+                    throw new InventoryException('Позиция сметы в строке '.$line->getLineNumber().' не принадлежит выбранной версии.', Response::HTTP_CONFLICT, 'inventory_estimate_position_invalid');
+                }
+            }
+            $this->resolveProducts($lines, $actor);
             $products = $this->lockProducts($lines, false);
             $pairs = $this->validateReceiptLines($lines, $products);
             $warehouseProductByProduct = $this->lockReceiptBalances($warehouse, $pairs);
@@ -76,6 +86,35 @@ readonly class InventoryDocumentPostingManager
         });
     }
 
+    /** @param list<InventoryDocumentLine> $lines */
+    private function resolveProducts(array $lines, User $actor): void
+    {
+        $pending = [];
+        foreach ($lines as $line) {
+            if ($line->getOptionalProduct() === null) {
+                $normalized = $this->normalizer->normalize($line->getTitle());
+                $pending[$this->normalizer->identityKey($normalized)][] = [$line, $normalized];
+            }
+        }
+        ksort($pending);
+        foreach ($pending as $key => $entries) {
+            $this->entityManager->getConnection()->executeStatement('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', ['key' => 'inventory-product-'.$key]);
+            foreach ($entries as [$line, $normalized]) {
+                $metric = $line->getMetric();
+                $this->entityManager->refresh($metric, LockMode::PESSIMISTIC_WRITE);
+                if ($metric->getDeletedAt() !== null) {
+                    throw new InventoryException('Единица строки '.$line->getLineNumber().' удалена.', Response::HTTP_CONFLICT, 'inventory_line_metric_deleted');
+                }
+                $this->productRepository->insertIfAbsent($line->getTitle(), $normalized, $key, $metric, '1.000000', $actor);
+                $product = $this->productRepository->findByIdentityKey($key);
+                if ($product === null || $product->getDeletedAt() !== null || $product->getMetric()->getId() !== $metric->getId()) {
+                    throw new InventoryException('Конфликт товара или единицы в строке '.$line->getLineNumber().'.', Response::HTTP_CONFLICT, 'inventory_line_product_conflict');
+                }
+                $line->assignProduct($product);
+            }
+        }
+    }
+
     /**
      * @param list<InventoryDocumentLine> $lines
      *
@@ -85,6 +124,9 @@ readonly class InventoryDocumentPostingManager
     {
         $ids = [];
         foreach ($lines as $line) {
+            if ($line->getOptionalProduct() === null) {
+                throw new InventoryException('Для проведения строки необходимо определить товар.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_line_product_required');
+            }
             $ids[(string)$line->getProduct()->getId()] = $line->getProduct();
         }
         ksort($ids, SORT_NATURAL);
@@ -271,8 +313,15 @@ readonly class InventoryDocumentPostingManager
                 $sourceLine->getLineNumber(),
                 $sourceLine->getProduct(),
                 $sourceLine->getQuantity(),
-                $sourceLine->getMetric()
+                $sourceLine->getMetric(),
+                $sourceLine->getTitle()
             );
+            $line->setEstimatePosition($sourceLine->getEstimatePosition());
+            $line->setZone($sourceLine->getZone());
+            $sourceData = $sourceLine->getSourceData();
+            if ($sourceData['sourceLineNumber'] !== null && $sourceData['sourceTitle'] !== null && $sourceData['sourceUnit'] !== null && $sourceData['sourceQuantity'] !== null) {
+                $line->setSourceData($sourceData['sourceLineNumber'], $sourceData['sourceTitle'], $sourceData['sourceUnit'], $sourceData['sourceQuantity'], $sourceData['sourcePrice'], $sourceData['sourceVat']);
+            }
             $this->entityManager->persist($line);
             $lines[] = $line;
         }

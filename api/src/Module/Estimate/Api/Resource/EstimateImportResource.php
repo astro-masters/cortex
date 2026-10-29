@@ -7,11 +7,13 @@ namespace Cortex\Module\Estimate\Api\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Post;
 use Cortex\Module\Estimate\Api\Dto\CreateEstimateImportRequest;
-use Cortex\Module\Estimate\Api\Dto\EstimateImportCatalogResolutionRequest;
-use Cortex\Module\Estimate\Api\State\EstimateImportCatalogResolutionProcessor;
+use Cortex\Module\Estimate\Api\Dto\UpdateEstimateImportRowRequest;
+use Cortex\Module\Estimate\Api\State\EstimateImportRowUpdateProcessor;
 use Cortex\Module\Estimate\Api\State\EstimateImportProcessor;
+use Cortex\Module\Estimate\Api\State\EstimateImportDeleteProcessor;
 use Cortex\Module\Estimate\Api\State\EstimateImportProvider;
 
 #[ApiResource(operations: [
@@ -24,14 +26,31 @@ use Cortex\Module\Estimate\Api\State\EstimateImportProvider;
         processor: EstimateImportProcessor::class
     ),
     new Post(
-        uriTemplate: '/estimate-imports/{importId}/catalog-resolutions',
-        uriVariables: ['importId'],
-        requirements: ['importId' => '[0-9a-fA-F-]{36}'],
+        uriTemplate: '/estimate-imports/{importId}/rows/{rowId}',
+        uriVariables: ['importId', 'rowId'],
+        requirements: ['importId' => '[0-9a-fA-F-]{36}', 'rowId' => '[0-9]+'],
         security: "is_granted('estimate.import')",
-        input: EstimateImportCatalogResolutionRequest::class,
+        input: UpdateEstimateImportRowRequest::class,
         read: false,
-        name: 'Estimate.ImportCatalogResolution',
-        processor: EstimateImportCatalogResolutionProcessor::class
+        name: 'Estimate.ImportRowUpdate',
+        processor: EstimateImportRowUpdateProcessor::class
+    ),
+    new Post(
+        uriTemplate: '/estimate-imports/{id}/refresh-preview',
+        requirements: ['id' => '[0-9a-fA-F-]{36}'],
+        security: "is_granted('estimate.import')",
+        input: false,
+        read: false,
+        name: 'Estimate.ImportRefreshPreview',
+        processor: EstimateImportProcessor::class
+    ),
+    new Delete(
+        uriTemplate: '/estimate-imports/{id}',
+        requirements: ['id' => '[0-9a-fA-F-]{36}'],
+        security: "is_granted('estimate.import')",
+        read: false,
+        name: 'Estimate.ImportDelete',
+        processor: EstimateImportDeleteProcessor::class
     ),
     new Get(
         uriTemplate: '/estimate-imports/{id}',

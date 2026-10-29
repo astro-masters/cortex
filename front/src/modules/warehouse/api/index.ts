@@ -10,6 +10,45 @@ export interface InventoryBalance {
 	quantity: string
 	warehouseCount: number
 	warehouseTitles: string
+	contractNumbers: string
+}
+
+export interface UpdPreviewLine {
+	sourceLineNumber: string
+	title: string
+	sourceUnit: string
+	unitCode: string
+	quantity: string
+	price: string | null
+	vat: string | null
+	metricId: string | null
+	zoneId: string | null
+	errors: string[]
+	validationErrors: string[]
+}
+
+export interface UpdPreview {
+	fileHash: string
+	externalId: string
+	number: string
+	date: string
+	seller: Record<string, unknown>
+	buyer: Record<string, unknown>
+	lines: UpdPreviewLine[]
+	warnings: string[]
+	importedDocumentNumber: string | null
+}
+
+export function previewReceiptImport(client: ApiClient, fileId: string, contractId: string): Promise<UpdPreview> {
+	return client.post<UpdPreview>('/inventory-receipt-imports/preview', { fileId, contractId })
+}
+
+export function confirmReceiptImport(client: ApiClient, data: { fileId: string; fileHash: string; warehouseId: string; estimateVersionId: string | null; requestKey: string; units: Record<string, string>; zones: Record<string, string> }): Promise<InventoryDocument> {
+	return client.post<InventoryDocument>('/inventory-receipt-imports/confirm', data)
+}
+
+export function assignReceiptEstimatePosition(client: ApiClient, documentId: string, lineIds: string[], estimatePositionId: string | null): Promise<InventoryDocumentLine[]> {
+	return client.post<InventoryDocumentLine[]>(`/inventory-documents/${documentId}/lines/estimate-position`, { lineIds, estimatePositionId })
 }
 
 export interface ProductWarehouseBalance {
@@ -40,10 +79,13 @@ export interface Warehouse {
 	updatedAt: string
 	userCreatedId: string
 	userUpdatedId: string
+	contractId: string | null
 }
 
 export interface WarehouseWriteData {
 	title: string
+	description?: string | null
+	contractId?: string | null
 	address: string
 	latitude: string | null
 	longitude: string | null
@@ -58,22 +100,47 @@ export interface InventoryDocument {
 	number: string
 	documentDate: string
 	sourceFileId: string | null
+	sourceFileName?: string | null
+	sourceHash?: string | null
 	reversesDocumentId?: string | null
 	reversalDocumentId?: string | null
 	reversalDocumentNumber?: string | null
 	reversalReason?: string | null
 	postedAt?: string | null
+	estimateVersionId?: string | null
 }
 
 export interface InventoryDocumentLine {
 	id: string
 	documentId: string
 	lineNumber: number
-	productId: string
+	productId: string | null
 	productTitle: string
 	quantity: string
 	metricId: string
 	metricTitle: string
+	title: string
+	estimatePositionId?: string | null
+	estimatePositionCode?: string | null
+	estimatePositionName?: string | null
+	zoneId?: string | null
+	zoneTitle?: string | null
+	zoneCode?: string | null
+}
+
+export interface WarehouseZone {
+	warehouseId: string | null
+	id: string
+	code: string
+	title: string
+}
+
+export async function loadWarehouseZones(client: ApiClient): Promise<WarehouseZone[]> {
+	return collectionItems<WarehouseZone>(await client.get<unknown>('/warehouse-zones'), 'зон склада')
+}
+
+export function createWarehouseZone(client: ApiClient, data: { warehouseId: string; code: string; title: string }): Promise<WarehouseZone> {
+	return client.post<WarehouseZone>('/warehouse-zones', data)
 }
 
 export interface InventoryDocumentPage {
@@ -89,6 +156,8 @@ export async function loadInventoryDocuments(client: ApiClient, query: {
 	number?: string
 	status?: string
 	type?: string
+	warehouseId?: string
+	sort?: 'createdAt'
 }): Promise<InventoryDocumentPage> {
 	const payload = await client.get<unknown>('/inventory-documents', { params: query })
 	if (Array.isArray(payload)) {
@@ -123,8 +192,13 @@ export async function loadInventoryDocumentLines(client: ApiClient, id: string):
 }
 
 export async function loadWarehouses(client: ApiClient): Promise<Warehouse[]> {
-	const payload = await client.get<unknown>('/warehouses', { params: { page: 1, itemsPerPage: 100 } })
-	return collectionItems<Warehouse>(payload, 'складов')
+	const warehouses: Warehouse[] = []
+	for (let page = 1; ; page++) {
+		const payload = await client.get<unknown>('/warehouses', { params: { page, itemsPerPage: 100 } })
+		const items = collectionItems<Warehouse>(payload, 'складов')
+		warehouses.push(...items)
+		if (items.length < 100) return warehouses
+	}
 }
 
 export async function searchReceiptProducts(client: ApiClient, title = ''): Promise<{ items: Product[]; total: number }> {
@@ -147,6 +221,7 @@ export function createInventoryDocument(client: ApiClient, data: {
 	number: string
 	documentDate: string
 	sourceFileId: string | null
+	estimateVersionId?: string | null
 }): Promise<InventoryDocument> {
 	return client.post<InventoryDocument>('/inventory-documents', data)
 }
@@ -156,20 +231,27 @@ export function updateInventoryDocument(client: ApiClient, id: string, data: {
 	number: string
 	documentDate: string
 	sourceFileId: string | null
+	estimateVersionId?: string | null
 }): Promise<InventoryDocument> {
 	return client.put<InventoryDocument>(`/inventory-documents/${id}`, data)
 }
 
 export function createInventoryDocumentLine(client: ApiClient, documentId: string, data: {
-	productId: string
+	productId?: string | null
+	title: string
+	metricId: string
 	quantity: string
+	zoneId?: string | null
 }): Promise<InventoryDocumentLine> {
 	return client.post<InventoryDocumentLine>(`/inventory-documents/${documentId}/lines`, data)
 }
 
 export function updateInventoryDocumentLine(client: ApiClient, documentId: string, lineId: string, data: {
-	productId: string
+	productId?: string | null
+	title: string
+	metricId: string
 	quantity: string
+	zoneId?: string | null
 }): Promise<InventoryDocumentLine> {
 	return client.put<InventoryDocumentLine>(`/inventory-documents/${documentId}/lines/${lineId}`, data)
 }

@@ -5,6 +5,7 @@
 	import type { DynamicFormDefinition, FormOptionsLoader, FormState } from '@/shared/lib/dynamic-form/core'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
 	import { useStyledToast } from '@/app/composable/useStyledToast'
+	import { loadContracts, type ContractResource } from '@/modules/projects/api'
 	import { createWarehouse, deleteWarehouse, updateWarehouse, type Warehouse } from '../api'
 
 	type DrawerMode = 'create' | 'edit'
@@ -24,6 +25,31 @@
 	const deleteModalOpen = ref(false)
 	const deleting = ref(false)
 	const deleteError = ref('')
+	const contracts = ref<ContractResource[]>([])
+	const contractsLoading = ref(false)
+	const contractsError = ref('')
+	const selectedContractId = ref<string | undefined>()
+	const contractError = ref('')
+	const contractOptions = computed(() => contracts.value.map(contract => ({ label: `${contract.number} — ${contract.customerTitle}`, value: contract.id })))
+
+	async function fetchContracts(): Promise<void> {
+		contractsLoading.value = true
+		contractsError.value = ''
+		try {
+			const result: ContractResource[] = []
+			let page = 1
+			let batch: ContractResource[]
+			do {
+				batch = await loadContracts(client, page++)
+				result.push(...batch)
+			} while (batch.length === 30)
+			contracts.value = result
+		} catch (cause) {
+			contractsError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить договоры.'
+		} finally {
+			contractsLoading.value = false
+		}
+	}
 
 	const formDefinition = computed<DynamicFormDefinition>(() => ({
 		version: 1,
@@ -60,15 +86,20 @@
 
 	function openCreate(): void {
 		selectedWarehouse.value = null
+		selectedContractId.value = undefined
+		contractError.value = ''
 		drawerMode.value = 'create'
 		formState.value = { title: '', address: '' }
 		selectedCoordinates.value = { latitude: null, longitude: null }
 		saveError.value = ''
 		drawerOpen.value = true
+		void fetchContracts()
 	}
 
 	function editWarehouse(warehouse: Warehouse): void {
 		selectedWarehouse.value = warehouse
+		selectedContractId.value = warehouse.contractId ?? undefined
+		contractError.value = ''
 		drawerMode.value = 'edit'
 		formState.value = {
 			title: warehouse.title,
@@ -77,15 +108,23 @@
 		selectedCoordinates.value = { latitude: warehouse.latitude, longitude: warehouse.longitude }
 		saveError.value = ''
 		drawerOpen.value = true
+		void fetchContracts()
 	}
 
 	async function saveWarehouse(form: FormState): Promise<void> {
-		if (saving.value) return
+		if (saving.value || contractsLoading.value || contractsError.value) return
+		if (!selectedContractId.value) {
+			contractError.value = 'Выберите договор склада.'
+			return
+		}
+		contractError.value = ''
 		saving.value = true
 		saveError.value = ''
 		try {
 			const data = {
 				title: typeof form.title === 'string' ? form.title.trim() : '',
+				description: selectedWarehouse.value?.description ?? null,
+				contractId: selectedContractId.value,
 				address: typeof form.address === 'string' ? form.address.trim() : '',
 				latitude: selectedCoordinates.value.latitude,
 				longitude: selectedCoordinates.value.longitude,
@@ -171,10 +210,19 @@
 			:ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
 			<template #body>
 				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :options-loader="addressOptionsLoader" :busy="saving" @submit="saveWarehouse" @field-select="onFieldSelect">
+					<template #after-fields>
+						<UFormField label="Договор" required :error="contractError || undefined">
+							<USelect v-model="selectedContractId" :items="contractOptions" class="w-full"
+								:disabled="saving || contractsLoading || !!contractsError" placeholder="Выберите договор"
+								@update:model-value="contractError = ''" />
+							<p v-if="contractsError" class="warehouses-page__message" role="alert">{{ contractsError }}</p>
+							<UButton v-if="contractsError" variant="link" @click="fetchContracts">Повторить загрузку</UButton>
+						</UFormField>
+					</template>
 					<template #actions="{ submit }">
 						<div class="warehouses-page__actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton :loading="saving" @click="submit">{{ drawerMode === 'create' ? 'Создать склад' : 'Сохранить' }}</UButton>
+							<UButton :loading="saving" :disabled="contractsLoading || !!contractsError" @click="submit">{{ drawerMode === 'create' ? 'Создать склад' : 'Сохранить' }}</UButton>
 						</div>
 					</template>
 				</DynamicForm>

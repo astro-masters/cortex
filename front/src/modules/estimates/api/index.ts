@@ -42,18 +42,16 @@ export function confirmEstimateImport(client: ApiClient, id: string): Promise<Es
     return client.post(`/estimate-imports/${id}/confirm`)
 }
 
-export function resolveCatalogRate(
-    client: ApiClient,
-    id: string,
-    request: {
-        rowId: string
-        decision: 'use_catalog_rate' | 'update_catalog_rate'
-        expectedProductId: string
-        expectedMetricId: string
-        expectedMetricRate: string
-    },
-): Promise<EstimateImportResource> {
-    return client.post(`/estimate-imports/${id}/catalog-resolutions`, request)
+export function refreshImportPreview(client: ApiClient, id: string): Promise<EstimateImportResource> {
+    return client.post(`/estimate-imports/${id}/refresh-preview`)
+}
+
+export function deleteEstimateImport(client: ApiClient, id: string): Promise<void> {
+    return client.delete(`/estimate-imports/${id}`)
+}
+
+export function updateImportRow(client: ApiClient, importId: string, rowId: number, request: Record<string, unknown>): Promise<EstimateImportResource> {
+    return client.post(`/estimate-imports/${importId}/rows/${rowId}`, request)
 }
 
 export function getBackgroundTask(client: ApiClient, id: string): Promise<BackgroundTaskSnapshot> {

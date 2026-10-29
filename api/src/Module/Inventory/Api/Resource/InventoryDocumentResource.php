@@ -26,6 +26,8 @@ use Cortex\Module\Inventory\Api\State\InventoryDocumentProvider;
             'number' => new QueryParameter(description: 'Поиск по номеру документа'),
             'status' => new QueryParameter(description: 'Статус документа'),
             'type' => new QueryParameter(description: 'Тип документа'),
+            'warehouseId' => new QueryParameter(description: 'Идентификатор склада'),
+            'sort' => new QueryParameter(description: 'Сортировка: createdAt'),
         ]
     ),
     new Get(
@@ -95,6 +97,10 @@ final readonly class InventoryDocumentResource
         public string $userUpdatedId,
         public ?string $reversalDocumentId = null,
         public ?string $reversalDocumentNumber = null,
+        public ?string $estimateVersionId = null,
+        public ?string $sourceExternalId = null,
+        public ?string $sourceHash = null,
+        public ?string $sourceFileName = null,
     ) {
     }
 }

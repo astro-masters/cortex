@@ -9,6 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use Cortex\Module\Estimate\Api\Dto\CreateEstimateImportRequest;
 use Cortex\Module\Estimate\Api\Resource\EstimateImportResource;
 use Cortex\Module\Estimate\Application\Service\EstimateImportManager;
+use Cortex\Module\Estimate\Application\Service\EstimateImportPreviewNormalizer;
 use Cortex\Module\Estimate\Application\Service\EstimateImportPublicationService;
 use Cortex\Module\Estimate\Application\Service\EstimateImportResourceFactory;
 use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateImportRepository;
@@ -22,6 +23,7 @@ readonly class EstimateImportProcessor implements ProcessorInterface
 {
     public function __construct(
         private EstimateImportManager $imports,
+        private EstimateImportPreviewNormalizer $previewNormalizer,
         private EstimateImportPublicationService $publication,
         private EstimateImportRepository $repository,
         private EstimateImportResourceFactory $resources,
@@ -42,6 +44,13 @@ readonly class EstimateImportProcessor implements ProcessorInterface
             }
 
             return $this->resources->create($this->imports->create($data->fileId, $data->estimateId, $data->name, $user, $data->contractId));
+        }
+        if ($operation->getName() === 'Estimate.ImportRefreshPreview') {
+            $id = $uriVariables['id'] ?? null;
+            $import = is_string($id) ? $this->repository->findById($id) : null;
+            if ($import === null) throw new LogicException('Импорт сметы не найден.');
+            $this->previewNormalizer->refresh($import);
+            return $this->resources->create($import);
         }
         if ($operation->getName() === 'Estimate.ImportConfirm') {
             $id = $uriVariables['id'] ?? null;

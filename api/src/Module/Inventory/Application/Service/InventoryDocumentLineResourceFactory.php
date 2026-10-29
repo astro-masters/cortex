@@ -11,15 +11,29 @@ readonly class InventoryDocumentLineResourceFactory
 {
     public function create(InventoryDocumentLine $line): InventoryDocumentLineResource
     {
+        $source = $line->getSourceData();
         return new InventoryDocumentLineResource(
             (string)$line->getId(),
             (string)$line->getDocument()->getId(),
             $line->getLineNumber(),
-            (string)$line->getProduct()->getId(),
-            $line->getProduct()->getTitle(),
+            $line->getOptionalProduct()?->getId(),
+            $line->getTitle(),
             $line->getQuantity(),
             (string)$line->getMetric()->getId(),
             $line->getMetric()->getTitle(),
+            $line->getTitle(),
+            $line->getEstimatePosition() === null ? null : (string) $line->getEstimatePosition()->getId(),
+            $line->getEstimatePosition()?->getExternalCode(),
+            $line->getEstimatePosition()?->getName(),
+            $source['sourceLineNumber'],
+            $source['sourceTitle'],
+            $source['sourceUnit'],
+            $source['sourceQuantity'],
+            $source['sourcePrice'],
+            $source['sourceVat'],
+            $line->getZone()?->getId(),
+            $line->getZone()?->getCode(),
+            $line->getZone()?->getTitle(),
         );
     }
 }

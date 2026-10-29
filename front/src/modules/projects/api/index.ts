@@ -16,6 +16,7 @@ export async function searchUsers(client: ApiClient, query: string, signal?: Abo
     return parseCollection(await client.get<unknown>('/users', {
         params: { query, itemsPerPage: 20 },
         signal,
+        skipErrorHandler: true,
     }), 'пользователей')
 }
 
@@ -97,6 +98,7 @@ export interface ContractPayload {
     latitude: string | null
     longitude: string | null
     responsibleId: string | null
+    warehouses?: Array<{ title: string; address: string; latitude: string | null; longitude: string | null }>
 }
 
 export interface ResponsibleUserPayload {

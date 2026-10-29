@@ -14,6 +14,7 @@ final readonly class InventoryDocumentRequest
         #[Assert\NotBlank] #[Assert\Date] public string $documentDate = '',
         public ?string $sourceFileId = null,
         #[Assert\Length(max: 100)] public ?string $requestKey = null,
+        public ?string $estimateVersionId = null,
     ) {
     }
 }

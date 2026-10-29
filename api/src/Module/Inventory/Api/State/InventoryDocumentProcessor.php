@@ -36,6 +36,9 @@ final readonly class InventoryDocumentProcessor implements ProcessorInterface
         if (!$actor instanceof User) {
             throw new InventoryException('Требуется авторизация.', Response::HTTP_UNAUTHORIZED, 'unauthorized');
         }
+        if ($data instanceof InventoryDocumentRequest && $data->estimateVersionId !== null && !$this->security->isGranted('estimate.view')) {
+            throw new InventoryException('Нет доступа к смете.', Response::HTTP_FORBIDDEN, 'estimate_view_denied');
+        }
         if ($operation instanceof Post) {
             if (!$data instanceof InventoryDocumentRequest) {
                 throw new \LogicException('Некорректные данные черновика.');

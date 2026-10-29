@@ -3,7 +3,7 @@ export interface ValidationErrorData {
 	formErrors: string[]
 }
 
-export type AppApiErrorType = 'validation' | 'unauthorized' | 'forbidden' | 'not_found' | 'network' | 'timeout' | 'unknown'
+export type AppApiErrorType = 'validation' | 'unauthorized' | 'forbidden' | 'not_found' | 'network' | 'timeout' | 'cancelled' | 'unknown'
 
 export interface AppApiErrorOptions {
 	type: AppApiErrorType
@@ -54,6 +54,8 @@ export async function dispatchApiError(error: AppApiError, handler?: ApiErrorHan
 	}
 
 	switch (error.type) {
+		case 'cancelled':
+			return
 		case 'validation':
 			await handler.onValidation?.(error)
 			return

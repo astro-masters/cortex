@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 	import { computed, ref, watch } from 'vue'
+	import DynamicForm from '@/shared/ui/DynamicForm.vue'
+	import type { DynamicFormDefinition, FormState } from '@/shared/lib/dynamic-form/core'
 	import type { EstimateImportIssue, EstimateImportResource, EstimateImportRow } from '../api'
 
 	const props = defineProps<{
@@ -7,10 +9,56 @@
 		rows: EstimateImportRow[]
 		issues: EstimateImportIssue[]
 		busy?: boolean
+		saveRow: (row: EstimateImportRow, data: Record<string, unknown>) => Promise<void>
 	}>()
-	const emit = defineEmits<{
-		resolveRate: [row: EstimateImportRow, decision: 'use_catalog_rate' | 'update_catalog_rate']
-	}>()
+	const selected = ref<EstimateImportRow | null>(null)
+	const drawerOpen = ref(false)
+	const saving = ref(false)
+	const saveError = ref('')
+	const formState = ref<FormState>({})
+	const formDefinition = computed<DynamicFormDefinition>(() => {
+		const fields: DynamicFormDefinition['ui']['fields'] = [
+			{ name: 'externalCode', widget: 'text', label: 'Код' },
+			{ name: 'name', widget: 'text', label: 'Наименование' },
+		]
+		if (selected.value?.type !== 'group') fields.push(
+			{ name: 'parentId', widget: 'select', label: selected.value?.type === 'work' ? 'Группа' : 'Работа', items: props.rows.filter(row => row.type === (selected.value?.type === 'work' ? 'group' : 'work') && row.sortOrder < (selected.value?.sortOrder ?? 0)).map(row => ({ id: String(row.id), title: `${row.externalCode} · ${row.name}` })) },
+			{ name: 'unit', widget: 'text', label: 'Единица измерения' },
+			{ name: 'quantity', widget: 'number', label: 'Количество' },
+			{ name: 'materialUnitPrice', widget: 'number', label: selected.value?.type === 'work' ? 'Цена работ' : 'Цена материала' },
+		)
+		if (selected.value?.type === 'work') fields.push({ name: 'workUnitPrice', widget: 'number', label: 'Цена СМР' })
+		if (selected.value?.type === 'material') fields.push(
+			{ name: 'accountMethod', widget: 'text', label: 'Способ учёта' },
+			{ name: 'metricRate', widget: 'number', label: 'Норма расхода' },
+			{ name: 'isNominalMaterial', widget: 'checkbox', label: 'Ном. мат.' },
+		)
+		fields.push({ name: 'note', widget: 'textarea', label: 'Примечание' })
+		return { version: 1, schema: { type: 'object', required: ['externalCode', 'name'], properties: {
+			externalCode: { type: 'string', minLength: 1, maxLength: 100 }, name: { type: 'string', minLength: 1, maxLength: 2000 },
+			parentId: { type: ['string', 'null'] }, unit: { type: ['string', 'null'], maxLength: 100 }, quantity: { type: ['number', 'null'], minimum: 0 },
+			materialUnitPrice: { type: ['number', 'null'], minimum: 0 }, workUnitPrice: { type: ['number', 'null'], minimum: 0 },
+			accountMethod: { type: ['string', 'null'], maxLength: 100 }, isNominalMaterial: { type: 'boolean' }, metricRate: { type: ['number', 'null'], minimum: 0 }, note: { type: ['string', 'null'] },
+		} }, ui: { fields } }
+	})
+	function editRow(row: EstimateImportRow): void {
+		if (props.importResource.state !== 'preview_ready') return
+		selected.value = row
+		formState.value = { externalCode: row.externalCode, name: row.name, parentId: row.parentId === null ? null : String(row.parentId), unit: row.unit ?? '', quantity: row.quantity === null ? null : Number(row.quantity), materialUnitPrice: row.materialUnitPrice === null ? null : Number(row.materialUnitPrice), workUnitPrice: row.workUnitPrice === null ? null : Number(row.workUnitPrice), accountMethod: row.accountMethod ?? '', isNominalMaterial: row.isNominalMaterial, metricRate: row.metricRate === null ? null : Number(row.metricRate), note: row.note ?? '' }
+		saveError.value = ''
+		drawerOpen.value = true
+	}
+	async function save(data: FormState): Promise<void> {
+		if (!selected.value) return
+		saving.value = true
+		saveError.value = ''
+		try {
+			const decimal = (value: unknown) => value === null || value === undefined || value === '' ? null : String(value)
+			await props.saveRow(selected.value, { externalCode: String(data.externalCode ?? '').trim(), name: String(data.name ?? '').trim(), parentId: data.parentId == null ? null : String(data.parentId), unit: String(data.unit ?? '').trim() || null, quantity: decimal(data.quantity), materialUnitPrice: decimal(data.materialUnitPrice), workUnitPrice: decimal(data.workUnitPrice), accountMethod: String(data.accountMethod ?? '').trim() || null, metricRate: decimal(data.metricRate), note: String(data.note ?? '').trim() || null, isNominalMaterial: Boolean(data.isNominalMaterial) })
+			drawerOpen.value = false
+		} catch (cause) { saveError.value = cause instanceof Error ? cause.message : 'Не удалось сохранить строку.' }
+		finally { saving.value = false }
+	}
 	const pageSize = 100
 	const page = ref(1)
 	const pages = computed(() => Math.max(1, Math.ceil(props.rows.length / pageSize)))
@@ -29,6 +77,16 @@
 		catalog_product_deleted: 'Товар каталога удалён.',
 		catalog_unit_unknown: 'Единица измерения отсутствует в каталоге.',
 		estimate_row_invalid: 'Строка не прошла проверку структуры.',
+		estimate_import_required_value_missing: 'Укажите код и наименование.',
+		estimate_import_external_code_duplicate: 'Код строки повторяется.',
+		estimate_import_parent_not_found: 'Выберите родительскую группу или работу.',
+		estimate_import_decimal_required: 'Укажите число.',
+		estimate_import_decimal_negative: 'Значение не может быть отрицательным.',
+		estimate_import_metric_rate_invalid: 'Проверьте норму расхода.',
+		estimate_import_nominal_marker_invalid: 'Проверьте признак давальческого материала.',
+		estimate_import_account_method_too_long: 'Способ учёта превышает 100 символов.',
+		estimate_import_sheet_not_found: 'В файле отсутствует лист РСС.',
+		estimate_import_header_invalid: 'Заголовок листа РСС не соответствует шаблону.',
 	}
 
 	watch(() => props.rows.length, () => { page.value = 1 })
@@ -37,18 +95,8 @@
 		return ({ group: 'Группа', work: 'Работа', material: 'Товар' } as Record<string, string>)[type] ?? 'Строка'
 	}
 
-	function catalogStatus(row: EstimateImportRow): string {
-		if (row.catalogRateDecision) return row.catalogRateDecision === 'use_catalog_rate' ? 'Норма каталога принята' : 'Норма каталога обновлена'
-		return ({
-			matched: 'Сопоставлен',
-			new: 'Новый товар',
-			conflict: 'Есть расхождение',
-			deleted: 'Товар удалён',
-			unit_unknown: 'Неизвестная единица',
-		} as Record<string, string>)[row.catalogProductStatus ?? ''] ?? '—'
-	}
-
 	function issueMessage(issue: EstimateImportIssue): string {
+		if (issue.code === 'estimate_import_total_recalculated') return `В файле: ${issue.parameters.source}; по количеству и цене: ${issue.parameters.calculated}. Сохранена сумма из файла.`
 		return issueMessages[issue.code] ?? (issue.severity === 'error' ? 'Проверьте строку сметы.' : 'Проверьте предупреждение в строке сметы.')
 	}
 
@@ -72,6 +120,8 @@
 					<template v-if="issue.excelRow"> · строка {{ issue.excelRow }}</template>
 					<template v-if="issue.columnName"> · колонка {{ issue.columnName }}</template>
 					— {{ issueMessage(issue) }}
+					<span v-if="issue.excelRow && !rows.some(row => row.excelRow === issue.excelRow)"> · Для исправления загрузите файл повторно.</span>
+					<UButton v-if="rows.some(row => row.excelRow === issue.excelRow) && importResource.state === 'preview_ready'" size="xs" variant="link" @click="editRow(rows.find(row => row.excelRow === issue.excelRow)!)">Исправить</UButton>
 				</li>
 			</ul>
 			<p v-if="issues.length > 50">Показаны первые 50 замечаний из {{ issues.length }}.</p>
@@ -86,17 +136,16 @@
 						<th>Ед.</th>
 						<th>Количество</th>
 						<th>Г / Р / Х</th>
-						<th>Сумма сервера</th>
-						<th>Каталог</th>
+						<th>Сумма</th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="row in visibleRows" :key="row.id" :class="[`row-${row.type}`, { 'row-has-issue': row.catalogProductStatus === 'conflict' }]">
+					<tr v-for="row in visibleRows" :key="row.id" :class="[`row-${row.type}`, { 'row-has-issue': issues.some(issue => issue.excelRow === row.excelRow) }]">
 						<td>{{ row.excelRow }}</td>
 						<td>{{ rowType(row.type) }}</td>
 						<td>
 							<div :style="{ paddingInlineStart: `${(rowDepth.get(row.id) ?? 0) * 14}px` }" class="estimate-preview__name">
-								<code v-if="row.externalCode">{{ row.externalCode }}</code>{{ row.name }}
+								<code v-if="row.externalCode">{{ row.externalCode }}</code><button type="button" :disabled="importResource.state !== 'preview_ready'" class="text-left" @click="editRow(row)">{{ row.name || 'Без наименования' }}</button>
 								<small v-if="row.note">{{ row.note }}</small>
 							</div>
 						</td>
@@ -104,22 +153,10 @@
 						<td>{{ row.quantity || '—' }}</td>
 						<td>{{ money(row.workUnitPrice) }} / {{ money(row.materialUnitPrice) }} / {{ money(row.auxiliaryMaterialsUnitPrice) }}</td>
 						<td><strong>{{ money(row.total) }}</strong></td>
-						<td>
-							<span>{{ row.type === 'material' ? catalogStatus(row) : '—' }}</span>
-							<small v-if="row.catalogProductReason === 'metric_rate_conflict'">Смета: {{ row.metricRate || '—' }} · каталог:
-								{{ row.catalogMetricRate || '—' }}</small>
-							<div v-if="row.catalogProductReason === 'metric_rate_conflict' && row.catalogProductId && row.resolvedMetricId && row.catalogMetricRate" class="estimate-preview__decisions">
-								<UButton :disabled="busy" size="xs" variant="outline" @click="emit('resolveRate', row, 'use_catalog_rate')">Оставить норму
-									каталога
-								</UButton>
-								<UButton :disabled="busy" size="xs" variant="outline" @click="emit('resolveRate', row, 'update_catalog_rate')">Обновить
-									каталог
-								</UButton>
-							</div>
-						</td>
+
 					</tr>
 					<tr v-if="visibleRows.length === 0">
-						<td class="estimate-preview__empty" colspan="8">В предпросмотре пока нет строк.</td>
+						<td class="estimate-preview__empty" colspan="7">В предпросмотре пока нет строк.</td>
 					</tr>
 				</tbody>
 			</table>
@@ -131,6 +168,15 @@
 				<UButton :disabled="page >= pages" size="sm" variant="outline" @click="page++">Далее</UButton>
 			</div>
 		</div>
+		<UDrawer v-model:open="drawerOpen" direction="right" title="Редактирование строки сметы" description="Изменения сохраняются в предпросмотре." :ui="{ overlay: 'z-[100]', content: 'cortex-grid-drawer z-[101]' }">
+			<template #body>
+				<div v-if="selected">
+					<p>Строка Excel {{ selected.excelRow }}</p>
+					<DynamicForm class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :busy="saving" submit-label="Сохранить" @submit="save" />
+					<p v-if="saveError" role="alert">{{ saveError }}</p>
+				</div>
+			</template>
+		</UDrawer>
 	</section>
 </template>
 

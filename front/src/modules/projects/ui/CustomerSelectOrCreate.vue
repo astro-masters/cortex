@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 	import { computed, ref, watch } from 'vue'
-	import type { FormState } from '../../../shared/lib/dynamic-form/core'
+	import type { FormState } from '@/shared/lib/dynamic-form'
 	import type { CustomerResource } from '../api'
 	import CustomerForm from './CustomerForm.vue'
 
@@ -19,6 +19,7 @@
 	const customerId = ref('')
 	const filter = ref('')
 	const filteredCustomers = computed(() => props.customers.filter(customer => customer.title.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())))
+	const customerOptions = computed(() => filteredCustomers.value.map(customer => ({ label: customer.title, value: customer.id })))
 
 	watch(createNew, value => emit('createMode', value))
 	watch(customerId, value => { if (value) emit('select', value) })
@@ -39,10 +40,7 @@
 		/>
 		<div v-else class="customer-select__existing">
 			<UInput v-model="filter" :disabled="busy" placeholder="Фильтр загруженного списка заказчиков" />
-			<select v-model="customerId" :disabled="busy" aria-label="Заказчик">
-				<option value="">Выберите заказчика</option>
-				<option v-for="customer in filteredCustomers" :key="customer.id" :value="customer.id">{{ customer.title }}</option>
-			</select>
+			<USelect v-model="customerId" :items="customerOptions" :disabled="busy" :ui="{ base: 'cursor-pointer', item: 'cursor-pointer' }" class="w-full" placeholder="Выберите заказчика" aria-label="Заказчик" />
 			<p>Поиск выполняется по загруженной странице, глобальный поиск заказчиков API пока не предоставляет.</p>
 		</div>
 	</div>
@@ -63,15 +61,6 @@
 	.customer-select__existing {
 		display: grid;
 		gap: 10px;
-	}
-
-	.customer-select__existing select {
-		min-height: 36px;
-		padding: 6px 10px;
-		border: 1px solid var(--cx-border);
-		border-radius: var(--cx-control-radius);
-		background: #fff;
-		color: var(--cx-text);
 	}
 
 	.customer-select__existing p {

@@ -9,22 +9,31 @@ use Cortex\Module\Inventory\Api\Dto\WarehouseRequest;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
 use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseProductRepository;
+use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
+use Cortex\Module\Project\Domain\Entity\Contract;
+use Cortex\Module\Project\Infrastructure\Doctrine\ContractRepository;
 use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 readonly class WarehouseManager
 {
-    public function __construct(private EntityManagerInterface $entityManager, private WarehouseProductRepository $warehouseProducts)
+    public function __construct(private EntityManagerInterface $entityManager, private WarehouseProductRepository $warehouseProducts, private ContractRepository $contracts, private WarehouseRepository $warehouses)
     {
     }
 
     public function create(WarehouseRequest $data, User $actor): Warehouse
     {
         [$latitude, $longitude] = $this->coordinates($data);
-        $warehouse = new Warehouse(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor);
+        $contract = $this->requiredContract($data->contractId);
+        $warehouse = new Warehouse(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract);
         $this->entityManager->persist($warehouse);
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->flush();
+        } catch (UniqueConstraintViolationException) {
+            throw new InventoryException('Склад с таким названием уже существует в договоре.', Response::HTTP_CONFLICT, 'warehouse_title_duplicate');
+        }
 
         return $warehouse;
     }
@@ -67,21 +76,42 @@ readonly class WarehouseManager
         return $value === '' ? null : $value;
     }
 
-    public function update(Warehouse $warehouse, WarehouseRequest $data, User $actor): Warehouse
+    private function requiredContract(?string $id): Contract
+    {
+        if ($id === null) {
+            throw new InventoryException('Выберите договор склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_required');
+        }
+        return $this->contracts->findActive($id)
+            ?? throw new InventoryException('Договор не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_not_found');
+    }
+
+    public function update(Warehouse $warehouse, WarehouseRequest $data, User $actor, bool $contractProvided): Warehouse
     {
         [$latitude, $longitude] = $this->coordinates($data);
+        $selectedContract = $contractProvided ? $this->requiredContract($data->contractId) : null;
+        if (!$contractProvided && $warehouse->getContract() === null) {
+            throw new InventoryException('Выберите договор склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_required');
+        }
 
-        return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude): Warehouse {
-            $this->entityManager->lock($warehouse, LockMode::PESSIMISTIC_WRITE);
-            $this->entityManager->refresh($warehouse);
-            if ($warehouse->getDeletedAt() !== null) {
-                throw new InventoryException('Удалённый склад нельзя изменить.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
-            }
-            $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor);
-            $this->entityManager->flush();
+        try {
+            return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude, $contractProvided, $selectedContract): Warehouse {
+                $this->entityManager->lock($warehouse, LockMode::PESSIMISTIC_WRITE);
+                $this->entityManager->refresh($warehouse);
+                if ($warehouse->getDeletedAt() !== null) {
+                    throw new InventoryException('Удалённый склад нельзя изменить.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
+                }
+                $contract = $contractProvided ? $selectedContract : $warehouse->getContract();
+                if ($contractProvided && $contract !== null && $this->warehouses->hasDocumentsWithOtherEstimate($warehouse, $contract)) {
+                    throw new InventoryException('На складе есть документы со сметой другого договора.', Response::HTTP_CONFLICT, 'warehouse_estimate_contract_mismatch');
+                }
+                $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract);
+                $this->entityManager->flush();
 
-            return $warehouse;
-        });
+                return $warehouse;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new InventoryException('Склад с таким названием уже существует в договоре.', Response::HTTP_CONFLICT, 'warehouse_title_duplicate');
+        }
     }
 
     public function delete(Warehouse $warehouse, User $actor): void

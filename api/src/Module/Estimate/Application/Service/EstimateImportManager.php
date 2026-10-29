@@ -15,6 +15,7 @@ use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Project\Infrastructure\Doctrine\ContractRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\DBAL\LockMode;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -63,6 +64,8 @@ readonly class EstimateImportManager
         }
 
         return $this->entityManager->wrapInTransaction(function () use ($file, $estimate, $name, $user, $contract): EstimateImport {
+            $this->entityManager->lock($file, LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->refresh($file);
             $import = new EstimateImport($estimate, $file->getId(), $file->getChecksumSha256(), $name === null ? null : trim($name), $user, $contract);
             $this->entityManager->persist($import);
             $task = $this->tasks->create('estimate.import', ConfirmationMode::Required, $user, 'estimate_import', $import->getId());

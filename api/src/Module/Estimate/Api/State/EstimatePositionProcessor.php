@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Estimate\Api\State;
 
+use Cortex\Shared\Domain\Money\MoneyMath;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Cortex\Module\Estimate\Api\Dto\UpdateEstimatePositionRequest;
@@ -58,8 +59,8 @@ final readonly class EstimatePositionProcessor implements ProcessorInterface
                 if (!is_numeric($childMaterialTotal) || !is_numeric($childWorkTotal)) {
                     throw new \LogicException('Итоги дочерней позиции должны быть числами.');
                 }
-                $materialTotal = bcadd($materialTotal, $childMaterialTotal, 2);
-                $workTotal = bcadd($workTotal, $childWorkTotal, 2);
+                $materialTotal = MoneyMath::add($materialTotal, $childMaterialTotal);
+                $workTotal = MoneyMath::add($workTotal, $childWorkTotal);
             }
             $parent->updateGroupTotals($materialTotal, $workTotal);
             $parent = $parent->getParent();

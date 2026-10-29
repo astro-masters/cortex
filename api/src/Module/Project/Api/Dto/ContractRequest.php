@@ -26,6 +26,8 @@ final readonly class ContractRequest
         public ?string $responsibleId = null,
         #[Assert\Length(max: 5000, maxMessage: 'Описание не должно быть длиннее 5000 символов.')]
         public ?string $description = null,
+        /** @var array<array-key, mixed>|null */
+        public ?array $warehouses = null,
     ) {
     }
 }

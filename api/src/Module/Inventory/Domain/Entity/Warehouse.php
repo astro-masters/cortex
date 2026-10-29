@@ -6,16 +6,21 @@ namespace Cortex\Module\Inventory\Domain\Entity;
 
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
+use Cortex\Module\Project\Domain\Entity\Contract;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: WarehouseRepository::class)]
 #[ORM\Table(name: 'inventory_warehouse')]
+#[ORM\UniqueConstraint(name: 'uniq_inventory_warehouse_contract_title', columns: ['contract_id', 'title'])]
 class Warehouse
 {
     #[ORM\Id, ORM\Column(type: 'bigint'), ORM\GeneratedValue(strategy: 'IDENTITY')]
     private ?string $id = null;
+    #[ORM\ManyToOne(targetEntity: Contract::class)]
+    #[ORM\JoinColumn(name: 'contract_id', nullable: true, onDelete: 'RESTRICT')]
+    private ?Contract $contract;
     #[ORM\Column(length: 255)]
     private string $title;
     #[ORM\Column(type: 'text', nullable: true)]
@@ -39,8 +44,9 @@ class Warehouse
     #[ORM\Column(name: 'deleted_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $deletedAt = null;
 
-    public function __construct(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor)
+    public function __construct(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract = null)
     {
+        $this->contract = $contract;
         $this->title = $title;
         $this->description = $description;
         $this->address = $address;
@@ -55,6 +61,11 @@ class Warehouse
     public function getId(): ?string
     {
         return $this->id;
+    }
+
+    public function getContract(): ?Contract
+    {
+        return $this->contract;
     }
 
     public function getTitle(): string
@@ -107,12 +118,13 @@ class Warehouse
         return $this->deletedAt;
     }
 
-    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor): void
+    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract): void
     {
         if ($this->deletedAt !== null) {
             throw new \DomainException('Удалённый склад нельзя изменить.');
         }
         $this->title = $title;
+        $this->contract = $contract;
         $this->description = $description;
         $this->address = $address;
         $this->latitude = $latitude;

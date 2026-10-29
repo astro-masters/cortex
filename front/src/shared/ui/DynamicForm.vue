@@ -87,7 +87,7 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 			<UFormField
 				v-for="field in definition.ui.fields"
 				:key="field.name"
-				:label="getFieldLabel(definition, field)"
+				:label="resolveFieldWidget(field, getPropertySchema(definition.schema, field.name)) === 'checkbox' ? undefined : getFieldLabel(definition, field)"
 				:name="field.name"
 				:description="field.help"
 				:error="props.errors[field.name] ?? validationErrors[field.name]"
@@ -98,6 +98,7 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 					:property-schema="getPropertySchema(definition.schema, field.name)"
 					:model-value="state[field.name]"
 					:root-schema="definition.schema"
+					v-bind="resolveFieldWidget(field, getPropertySchema(definition.schema, field.name)) === 'checkbox' ? { label: getFieldLabel(definition, field) } : {}"
 					:options-loader="optionsLoader"
 					:disabled="busy"
 					class="dynamic-form__control"
@@ -105,6 +106,7 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 					@option-select="emit('field-select', field.name, $event)"
 				/>
 			</UFormField>
+			<slot name="after-fields" />
 		</div>
 		<div v-if="$slots.actions || submitLabel" class="dynamic-form__actions">
 			<slot name="actions" :state="state" :dirty-fields="dirtyFields()" :submit="handleSubmit">

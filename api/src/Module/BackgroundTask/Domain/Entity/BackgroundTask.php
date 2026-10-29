@@ -210,6 +210,22 @@ class BackgroundTask
         $this->finishedAt = $now;
     }
 
+    public function cancel(): void
+    {
+        if (!in_array($this->state, [BackgroundTaskState::WaitingUser, BackgroundTaskState::Failed], true)) {
+            throw new DomainException('Отменить можно только завершённую или ожидающую подтверждения задачу.');
+        }
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $this->state = BackgroundTaskState::Cancelled;
+        $this->stage = 'cancelled';
+        $this->messageCode = 'background_task.cancelled';
+        $this->messageParameters = [];
+        $this->errorCode = null;
+        $this->errorMessage = null;
+        $this->heartbeatAt = $now;
+        $this->finishedAt = $now;
+    }
+
     public function prepareRetry(): void
     {
         if ($this->state !== BackgroundTaskState::Failed) {

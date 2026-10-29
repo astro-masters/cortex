@@ -1,8 +1,9 @@
 import { computed, ref, shallowRef } from 'vue'
-import { createDynamicFormValidator, createInitialFormState, type DynamicFormResponse, type FormState } from '../../../shared/lib/dynamic-form/core'
-import { useApiClient } from '../../../shared/api/vue'
-import { isAppApiError } from '../../../shared/api/core'
-import { mapValidationErrorsToFormErrors } from '../../../shared/api/vue/useFormApi'
+import { initialContractWarehouses } from './contractWarehouses'
+import { createDynamicFormValidator, createInitialFormState, type DynamicFormResponse, type FormState } from '@/shared/lib/dynamic-form'
+import { useApiClient } from '@/shared/api'
+import { isAppApiError } from '@/shared/api'
+import { mapValidationErrorsToFormErrors } from '@/shared/api'
 import {
     type ContractResource,
     createContract,
@@ -38,6 +39,7 @@ export function useContractCreateWizard() {
     const customerForm = shallowRef<DynamicFormResponse | null>(null)
     const requisiteForm = shallowRef<CustomerRequisitesFormResponse | null>(null)
     const responsibleForm = shallowRef<DynamicFormResponse | null>(null)
+    const warehouses = ref(initialContractWarehouses())
     const contractState = ref<FormState>({ number: '', description: '', address: '' })
     const contractCoordinates = ref<{ latitude: string | null; longitude: string | null }>({ latitude: null, longitude: null })
     const customerState = ref<FormState>({ title: '' })
@@ -168,6 +170,12 @@ export function useContractCreateWizard() {
                     knownContractIds: [...knownContractIds],
                     checked: false,
                 }
+                payload.warehouses = warehouses.value.map(warehouse => ({
+                    title: warehouse.title.trim(),
+                    address: warehouse.useContractAddress ? payload.address : warehouse.address.trim(),
+                    latitude: warehouse.useContractAddress ? payload.latitude : warehouse.latitude,
+                    longitude: warehouse.useContractAddress ? payload.longitude : warehouse.longitude,
+                }))
                 contract.value = await createContract(client, payload)
                 currentWrite = null
             }
@@ -239,7 +247,7 @@ export function useContractCreateWizard() {
                             ? responsibleState.value.roles.filter((role): role is string => typeof role === 'string')
                             : [],
                     }
-                    currentWrite = { kind: 'responsible', email: payload.email, checked: false }
+                    // currentWrite = { kind: 'responsible', email: payload.email, checked: false }
                     const created: UserResource = await createResponsibleUser(client, payload)
                     currentWrite = null
                     responsibleId.value = created.id
@@ -249,7 +257,7 @@ export function useContractCreateWizard() {
             }
 
             contract.value = await updateContract(client, contract.value.id,
-                formStateToContractPayload(contractState.value, customerId.value, responsibleId.value),
+                formStateToContractPayload(contractState.value, customerId.value, responsibleId.value, contractCoordinates.value),
             )
             completedSteps.value[2] = true
             activeStep.value = 3
@@ -354,6 +362,7 @@ export function useContractCreateWizard() {
         activeStep.value = 0
         completedSteps.value = [false, false, false, false]
         contractState.value = { number: '', description: '', address: '' }
+        warehouses.value = initialContractWarehouses()
         contractCoordinates.value = { latitude: null, longitude: null }
         customerState.value = { title: '' }
         requisiteState.value = {}
@@ -379,7 +388,7 @@ export function useContractCreateWizard() {
 
     return {
         activeStep, completedSteps, contractForm, customerForm, requisiteForm, responsibleForm,
-        contractState, contractCoordinates, customerState, requisiteState, responsibleState, customers,
+        contractState, contractCoordinates, warehouses, customerState, requisiteState, responsibleState, customers,
         existingCustomerId, createCustomerMode, customerId, savedRequisiteIdsByType,
         responsibleId, selectedResponsibleId, createResponsibleMode, contract,
         loading, saving, stepTwoSaved, error, fieldErrors, pendingWrite, isReady,

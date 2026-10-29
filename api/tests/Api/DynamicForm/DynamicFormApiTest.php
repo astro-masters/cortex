@@ -4,10 +4,27 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Api\DynamicForm;
 
+use AstroMasters\DynamicForm\Entity\DynamicFormSettings;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
+use Doctrine\ORM\Tools\SchemaTool;
 
 final class DynamicFormApiTest extends IdentityApiTestCase
 {
+    public function testSettingsIndexesMatchDatabaseSchema(): void
+    {
+        $entityManager = $this->em();
+        $schemaManager = $entityManager->getConnection()->createSchemaManager();
+        $actual = $schemaManager->introspectTable('dynamic_form_settings');
+        $schema = (new SchemaTool($entityManager))->getSchemaFromMetadata([
+            $entityManager->getClassMetadata(DynamicFormSettings::class),
+        ]);
+        $diff = $schemaManager->createComparator()->compareTables($actual, $schema->getTable('dynamic_form_settings'));
+
+        self::assertSame([], $diff->getAddedIndexes());
+        self::assertSame([], $diff->getModifiedIndexes());
+        self::assertSame([], $diff->getDroppedIndexes());
+    }
+
     public function testContractAndCustomerDefinitionsAreDeliveredByTheApi(): void
     {
         $contractForm = $this->get('/forms/project.contracts');
