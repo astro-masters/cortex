@@ -64,6 +64,11 @@ body {
   min-width: 320px;
 }
 
+.alert-modal-overlay {
+  background-color: rgba(32, 36, 40, 0.14);
+  backdrop-filter: blur(5px);
+}
+
 button,
 input,
 select,
@@ -216,4 +221,8 @@ button:not(:disabled),
   .cortex-grid-drawer > [data-slot="container"] {
     padding: 20px;
   }
+}
+
+.text-warning {
+	color: var(--cx-warning-ink);
 }

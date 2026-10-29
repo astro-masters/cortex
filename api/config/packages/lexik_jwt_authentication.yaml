@@ -2,7 +2,7 @@ lexik_jwt_authentication:
     secret_key: '%env(resolve:JWT_SECRET_KEY)%'
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
-    token_ttl: 900
+    token_ttl: '%env(JWT_TOKEN_TTL)%'
     user_id_claim: email
     remove_token_from_body_when_cookies_used: true
     token_extractors:
@@ -13,7 +13,7 @@ lexik_jwt_authentication:
             name: cortex_access
     set_cookies:
         cortex_access:
-            lifetime: 900
+            lifetime: '%env(JWT_TOKEN_TTL)%'
             samesite: strict
             path: /
             secure: true

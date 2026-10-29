@@ -32,6 +32,7 @@
 
 	const props = withDefaults(defineProps<{
 		uri: string
+		queryParams?: string[]
 		empty?: string
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
@@ -97,8 +98,12 @@
 
 	function requestParams(): Record<string, string> {
 		const params: Record<string, string> = {}
+		const directQueryKeys = new Set([
+			...(props.queryParams ?? []),
+			...(response.value?.table.filters.flatMap(field => field.queryKey ? [field.queryKey] : []) ?? []),
+		])
 		for (const [key, value] of Object.entries(route.query)) {
-			if ((key === 'page' || key === 'perPage' || /^filter\[[^\]]+\]$/.test(key) || /^sort\[[^\]]+\]$/.test(key)) && typeof value === 'string') {
+			if ((key === 'page' || key === 'perPage' || /^filter\[[^\]]+\]$/.test(key) || /^sort\[[^\]]+\]$/.test(key) || directQueryKeys.has(key)) && typeof value === 'string') {
 				params[key] = value
 			}
 		}

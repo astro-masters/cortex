@@ -12,3 +12,9 @@ mercure:
                     sub: 'cortex-api'
                     client_id: 'cortex-api'
             protocol_version: '1.0'
+
+when@test:
+    mercure:
+        hubs:
+            default:
+                public_url: 'https://localhost/.well-known/mercure'

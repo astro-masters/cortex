@@ -117,6 +117,10 @@ final readonly class JwtEventSubscriber implements EventSubscriberInterface
         }
 
         $request = $this->requestStack->getCurrentRequest();
+        $token = $event->getData()['token'] ?? null;
+        if (is_string($token)) {
+            $this->cookies->setAccess($event->getResponse(), $token);
+        }
         $created = $this->refreshSessions->create($user, $request?->headers->get('User-Agent'), $request?->getClientIp());
         $user->markLoggedIn();
         $this->refreshSessions->flush();

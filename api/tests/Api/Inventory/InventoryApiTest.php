@@ -212,10 +212,10 @@ final class InventoryApiTest extends IdentityApiTestCase
         $document = $this->post('/inventory-documents', $request, $this->csrfHeaders());
         self::assertCreated($document);
         $documentId = $document->toArray()['id'];
-        $zone = $this->post('/warehouse-zones', ['code' => 'A-'.bin2hex(random_bytes(4)), 'title' => 'Сектор А'], $this->csrfHeaders());
+        $zone = $this->post('/warehouse-zones', ['warehouseId' => $warehouseId, 'code' => 'A-'.bin2hex(random_bytes(4)), 'title' => 'Сектор А'], $this->csrfHeaders());
         self::assertCreated($zone);
         self::assertOk($this->get('/warehouse-zones'));
-        $duplicateZone = $this->post('/warehouse-zones', ['code' => $zone->toArray()['code'], 'title' => 'Другая зона'], $this->csrfHeaders());
+        $duplicateZone = $this->post('/warehouse-zones', ['warehouseId' => $warehouseId, 'code' => $zone->toArray()['code'], 'title' => 'Другая зона'], $this->csrfHeaders());
         self::assertStatus($duplicateZone, 409);
         self::assertUnprocessable($this->post('/inventory-documents/'.$documentId.'/lines', ['productId' => $productId, 'quantity' => '1', 'zoneId' => '999999999'], $this->csrfHeaders()));
         self::assertSame('receipt', $document->toArray()['type']);
@@ -471,7 +471,7 @@ final class InventoryApiTest extends IdentityApiTestCase
         ], $this->csrfHeaders());
         self::assertCreated($document);
         $documentId = $document->toArray()['id'];
-        $zone = $this->post('/warehouse-zones', ['code' => 'REV-'.bin2hex(random_bytes(4)), 'title' => 'Зона отмены'], $this->csrfHeaders());
+        $zone = $this->post('/warehouse-zones', ['warehouseId' => $warehouseId, 'code' => 'REV-'.bin2hex(random_bytes(4)), 'title' => 'Зона отмены'], $this->csrfHeaders());
         self::assertCreated($this->post('/inventory-documents/'.$documentId.'/lines', [
             'productId' => $productId,
             'quantity' => '12.5000',

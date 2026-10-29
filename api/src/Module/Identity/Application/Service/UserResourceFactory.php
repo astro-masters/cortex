@@ -27,6 +27,7 @@ class UserResourceFactory
             $user->getFio(),
             $user->getWorkPosition(),
             $user->getStatus()->value,
+            $user->getDeletedAt()?->format(DATE_ATOM),
             array_values(array_filter($user->getRoles(), static fn(string $role): bool => $role !== 'ROLE_USER')),
             $permissions,
             $user->getLastLoginAt()?->format(DATE_ATOM),

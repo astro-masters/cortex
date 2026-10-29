@@ -21,6 +21,10 @@ final readonly class UpdateUserRequest
         #[Assert\NotBlank(message: 'Должность не может быть пустой.', allowNull: true)]
         #[Assert\Length(max: 255, maxMessage: 'Должность не должна быть длиннее 255 символов.')]
         public ?string $workPosition = null,
+        /** @var list<string>|null */
+        #[Assert\All([new Assert\Type('string')])]
+        #[Assert\Count(min: 1, minMessage: 'Выберите хотя бы одну роль.')]
+        public ?array $roles = null,
     ) {
     }
 }

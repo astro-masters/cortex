@@ -7,6 +7,7 @@ namespace Cortex\Module\Identity\Api\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
@@ -33,6 +34,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
                 'query' => new QueryParameter(description: 'Поиск по ФИО, email или телефону'),
                 'role' => new QueryParameter(description: 'Фильтр по коду роли'),
                 'status' => new QueryParameter(description: 'Фильтр по статусу пользователя'),
+                'deletable' => new QueryParameter(description: 'Показывать soft-deleted записи', schema: ['type' => 'boolean']),
                 'perPage' => new QueryParameter(description: 'Устаревший аналог itemsPerPage'),
             ],
         ),
@@ -51,6 +53,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             name: 'Identity.User.Create',
             processor: UserProcessor::class,
         ),
+        new Delete(uriTemplate: '/users/{id}', requirements: ['id' => '[0-9a-fA-F-]{36}'], security: "is_granted('user.block')", read: false, name: 'Identity.User.Delete', processor: UserProcessor::class),
         new Patch(
             uriTemplate: '/users/{id}',
             requirements: ['id' => '[0-9a-fA-F-]{36}'],
@@ -89,6 +92,16 @@ use Cortex\Module\Identity\Api\State\UserProvider;
             name: 'Identity.User.Unblock',
             processor: UserProcessor::class,
         ),
+        new Post(
+            uriTemplate: '/users/{id}/restore',
+            requirements: ['id' => '[0-9a-fA-F-]{36}'],
+            status: 200,
+            security: "is_granted('user.block')",
+            input: false,
+            read: false,
+            name: 'Identity.User.Restore',
+            processor: UserProcessor::class,
+        ),
     ],
 )]
 final readonly class UserResource
@@ -105,6 +118,7 @@ final readonly class UserResource
         public string $fio,
         public string $workPosition,
         public string $status,
+        public ?string $deletedAt,
         public array $roles,
         public array $permissions,
         public ?string $lastLoginAt,

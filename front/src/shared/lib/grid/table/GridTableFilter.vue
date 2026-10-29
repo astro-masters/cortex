@@ -3,6 +3,7 @@
 	import UBadge from '@nuxt/ui/components/Badge.vue'
 	import UIcon from '@nuxt/ui/components/Icon.vue'
 	import UPopover from '@nuxt/ui/components/Popover.vue'
+	import USwitch from '@nuxt/ui/components/Switch.vue'
 	import {
 		type FormFieldUi,
 		type FormJsonSchema,
@@ -63,7 +64,7 @@
 
 	function inferSchema(field: FormFieldUi): JsonSchemaProperty {
 		const widget = field.widget
-		if (widget === 'checkbox') return { type: 'boolean', title: field.label }
+		if (widget === 'checkbox' || widget === 'switch') return { type: 'boolean', title: field.label }
 		if (widget === 'number') return { type: 'number', title: field.label }
 		if (widget === 'multiselect') return { type: 'array', items: { type: 'string' }, title: field.label }
 		if (widget === 'datetime') return { type: 'string', format: 'date-time', title: field.label }
@@ -188,8 +189,10 @@
 							</header>
 							<div class="grid-table-filter__fields">
 								<div v-for="field in fields.filter(visibleField)" :key="field.name" class="grid-table-filter__field">
-									<label v-if="resolveFieldWidget(field, getPropertySchema(schema, field.name)) !== 'checkbox'" class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
+										<label v-if="!['checkbox', 'switch'].includes(resolveFieldWidget(field, getPropertySchema(schema, field.name)))" class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
+										<USwitch v-if="field.widget === 'switch'" :model-value="draft[field.name] === true" :label="getFieldLabel(definition, field)" @update:model-value="updateField(field.name, $event)" />
 									<component
+										v-else
 										:is="renderers[resolveFieldWidget(field, getPropertySchema(schema, field.name))]"
 										:field="resolvedField(field)"
 										:property-schema="getPropertySchema(schema, field.name)"

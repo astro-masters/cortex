@@ -54,6 +54,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(name: 'last_login_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $lastLoginAt = null;
 
+    #[ORM\Column(name: 'deleted_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $deletedAt = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -117,6 +120,23 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getLastLoginAt(): ?DateTimeImmutable
     {
         return $this->lastLoginAt;
+    }
+
+    public function getDeletedAt(): ?DateTimeImmutable
+    {
+        return $this->deletedAt;
+    }
+
+    public function softDelete(): void
+    {
+        $this->deletedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $this->block();
+    }
+
+    public function restore(): void
+    {
+        $this->deletedAt = null;
+        $this->activate();
     }
 
     public function getCreatedAt(): DateTimeImmutable

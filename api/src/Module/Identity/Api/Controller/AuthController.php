@@ -15,6 +15,7 @@ use Cortex\Module\Identity\Application\Service\UserResourceFactory;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Identity\Domain\Enum\UserStatus;
 use Cortex\Module\Identity\Infrastructure\Security\AuthCookieManager;
+use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -23,6 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/auth')]
 final class AuthController extends AbstractController
@@ -100,6 +102,23 @@ final class AuthController extends AbstractController
     public function me(): JsonResponse
     {
         return $this->json(['user' => $this->resources->create($this->currentUser())]);
+    }
+
+    #[Route('/impersonate/{id}', name: 'Identity.Impersonate', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function impersonate(string $id, UserRepository $users, Request $request): JsonResponse
+    {
+        $target = $users->findById($id);
+        if ($target === null || $target->getStatus() !== UserStatus::Active) {
+            throw new IdentityException('Активный пользователь не найден.', Response::HTTP_NOT_FOUND, 'user_not_found');
+        }
+        $session = $this->refreshSessions->create($target, $request->headers->get('User-Agent'), $request->getClientIp());
+        $this->refreshSessions->flush();
+        $response = $this->json(['user' => $this->resources->create($target)]);
+        $this->cookies->setAccess($response, $this->jwtManager->create($target));
+        $this->cookies->setRefresh($response, $session['token']);
+        $this->cookies->setCsrf($response, rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='));
+        return $response;
     }
 
     #[Route('/change-password', name: 'Identity.ChangePassword', methods: ['POST'])]

@@ -1,4 +1,5 @@
 <template>
+	<div ref="root" class="w-full min-w-0">
 	<USelectMenu
 		:model-value="value"
 		:items="items"
@@ -11,6 +12,7 @@
 		:ui="field.widget === 'multiselect' ? multiselectUi : undefined"
 		class="w-full min-w-0"
 		@update:model-value="updateValue"
+		@update:open="onOpenChange"
 	>
 		<template #default>
 			<span v-if="field.widget === 'multiselect'" class="flex min-w-0 flex-wrap items-center gap-1 overflow-hidden">
@@ -42,10 +44,11 @@
 			<span v-else>{{ field.placeholder ?? '\u00a0' }}</span>
 		</template>
 	</USelectMenu>
+	</div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
 import USelectMenu from '@nuxt/ui/components/SelectMenu.vue'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import { normalizeFormOptions, type FormValue } from '../../core'
@@ -53,6 +56,7 @@ import { formFieldRendererProps } from './rendererProps'
 
 const props = defineProps(formFieldRendererProps)
 const emit = defineEmits(['update:modelValue'])
+const root = useTemplateRef<HTMLDivElement>('root')
 const multiselectUi = {
 	base: 'h-auto max-h-32 min-w-0 max-w-full items-start overflow-y-auto rounded-lg bg-white text-[var(--cx-text)]',
 	content: 'z-[110] bg-white text-[var(--cx-text)]',
@@ -93,6 +97,16 @@ const hiddenSelectedCount = computed(() => selectedOptions.value.length - visibl
 
 function updateValue(value: FormValue | undefined): void {
 	emit('update:modelValue', value)
+}
+
+function onOpenChange(open: boolean): void {
+	if (open) return
+	void nextTick(() => {
+		const active = document.activeElement
+		if (!(active instanceof HTMLElement) || !active.closest('[data-focus-scope-unmounting][aria-hidden="true"]')) return
+		active.blur()
+		root.value?.querySelector<HTMLButtonElement>('button')?.focus()
+	})
 }
 
 function getSelectedOptions(selectedValue: unknown): Array<{ id: string | number; label: string }> {
