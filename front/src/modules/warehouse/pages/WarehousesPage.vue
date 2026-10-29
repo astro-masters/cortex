@@ -212,7 +212,7 @@
 				<DynamicForm v-if="drawerOpen" class="dynamic-form--drawer" :definition="formDefinition" :state="formState" :options-loader="addressOptionsLoader" :busy="saving" @submit="saveWarehouse" @field-select="onFieldSelect">
 					<template #after-fields>
 						<UFormField label="Договор" required :error="contractError || undefined">
-							<USelect v-model="selectedContractId" :items="contractOptions" class="w-full"
+							<USelect v-model="selectedContractId" :items="contractOptions" :ui="{ content: 'z-[110]' }" class="w-full"
 								:disabled="saving || contractsLoading || !!contractsError" placeholder="Выберите договор"
 								@update:model-value="contractError = ''" />
 							<p v-if="contractsError" class="warehouses-page__message" role="alert">{{ contractsError }}</p>

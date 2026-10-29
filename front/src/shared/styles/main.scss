@@ -93,7 +93,8 @@ input:-webkit-autofill:focus {
 }
 
 input:-webkit-autofill:focus-visible {
-  outline: 2px solid var(--cx-green-ink);
+  //outline: 1px solid var(--cx-green-ink);
+	outline: none;
 }
 
 input::placeholder,
@@ -108,13 +109,15 @@ button:not(:disabled),
 }
 
 :where(:focus-visible) {
-  outline: 2px solid var(--cx-green-ink);
-  outline-offset: 2px;
+  //outline: 1px solid var(--cx-green-ink);
+  //outline-offset: 1px;
+	outline: none;
 }
 
-:is(input, textarea, select, [role="combobox"]):focus-visible {
-  outline: 1px solid var(--cx-green-ink);
-  outline-offset: -1px;
+:is(input, textarea, select, [role="combobox"], [role="listbox"]):focus-visible {
+  //outline: 1px solid var(--cx-green-ink);
+  //outline-offset: -1px;
+	outline: none;
 }
 
 .cortex-grid-drawer {
