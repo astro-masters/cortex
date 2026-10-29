@@ -1,13 +1,14 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { isAppApiError, useApiClient } from '@/shared/api'
+import { useStyledToast } from '@/app/composable/useStyledToast'
 import { createMeasurementUnit, loadMeasurementUnits, type MeasurementUnit, type Product } from '@/modules/catalog/api'
 import { getContractEstimate, getEstimatePositions, type EstimatePosition } from '@/modules/estimates/api'
 import { loadContracts, uploadStoredFile, type ContractResource } from '@/modules/projects/api'
 import {
 	assignReceiptEstimatePosition, confirmReceiptImport, createInventoryDocument, createInventoryDocumentLine,
-	createWarehouseZone, deleteInventoryDocumentLine, loadInventoryDocumentLines, loadWarehouses, loadWarehouseZones,
+	createWarehouseZone, deleteInventoryDocumentLine, loadInventoryDocument, loadInventoryDocumentLines, loadInventoryDocuments, loadWarehouses, loadWarehouseZones,
 	postInventoryDocument, previewReceiptImport, searchReceiptProducts, updateInventoryDocument, updateInventoryDocumentLine,
-	type UpdPreview, type Warehouse, type WarehouseZone,
+	type InventoryDocument, type UpdPreview, type Warehouse, type WarehouseZone,
 } from '../api'
 
 export interface ReceiptRow {
@@ -33,6 +34,7 @@ function localDate(): string {
 
 export function useReceiptDraft() {
 	const client = useApiClient()
+	const { apiSuccess } = useStyledToast()
 	const warehouses = ref<Warehouse[]>([])
 	const contracts = ref<ContractResource[]>([])
 	const contractId = ref('')
@@ -44,6 +46,8 @@ export function useReceiptDraft() {
 	const estimates = ref<EstimateOption[]>([])
 	const positions = ref<EstimatePosition[]>([])
 	const warehouseId = ref('')
+	const warehouseZones = computed(() => zones.value.filter(zone => zone.warehouseId === warehouseId.value && warehouseId.value !== ''))
+
 	const documentNumber = ref('')
 	const documentDate = ref(localDate())
 	const estimateVersionId = ref('')
@@ -65,8 +69,25 @@ export function useReceiptDraft() {
 	const previewFileName = ref('')
 	const importing = ref(false)
 	const bulkPositionId = ref('')
+	const latestDraft = ref<InventoryDocument | null>(null)
+	const loadingDraft = ref(false)
+	let draftRequest = 0
+	watch(warehouseId, async value => {
+		const request = ++draftRequest
+		latestDraft.value = null
+		for (const row of rows.value) row.zoneId = null
+		for (const line of preview.value?.lines ?? []) line.zoneId = null
+		if (!value) return
+		try {
+			const result = await loadInventoryDocuments(client, { page: 1, itemsPerPage: 1, warehouseId: value, status: 'draft', type: 'receipt', sort: 'createdAt' })
+			if (request === draftRequest) latestDraft.value = result.items[0] ?? null
+		} catch (cause) {
+			if (request === draftRequest) error.value = cause instanceof Error ? cause.message : 'Не удалось проверить черновики склада.'
+		}
+	})
 	let requestKey = ''
 	let estimateRequest = 0
+	let versionRequest = 0
 	let nextRowKey = 1
 
 	const rowCount = computed(() => rows.value.filter(row => row.title.trim()).length)
@@ -99,6 +120,7 @@ export function useReceiptDraft() {
 	async function changeContract(value: string): Promise<void> {
 		if (value === contractId.value) return
 		if (rows.value.some(row => row.estimatePositionId) && !window.confirm('При смене договора связи строк со сметой будут очищены. Продолжить?')) return
+		versionRequest++
 		contractId.value = value
 		warehouseId.value = ''
 		estimateVersionId.value = ''
@@ -113,6 +135,7 @@ export function useReceiptDraft() {
 			const estimate = await getContractEstimate(client, value)
 			if (request !== estimateRequest) return
 			estimates.value = [{ id: estimate.currentVersionId, label: `${estimate.name}, версия ${estimate.currentVersionNumber}` }]
+			await changeVersion(estimate.currentVersionId)
 		} catch (cause) {
 			if (request !== estimateRequest) return
 			if (isAppApiError(cause) && cause.type === 'not_found') {
@@ -126,13 +149,15 @@ export function useReceiptDraft() {
 	async function changeVersion(value: string): Promise<void> {
 		if (value === estimateVersionId.value) return
 		if (rows.value.some(row => row.estimatePositionId) && !window.confirm('При смене версии связи строк со сметой будут очищены. Продолжить?')) return
+		const request = ++versionRequest
 		try {
 			const next = value ? await getEstimatePositions(client, value) : []
+			if (request !== versionRequest) return
 			positions.value = next.filter(position => position.type === 'material')
 			estimateVersionId.value = value
 			for (const row of rows.value) row.estimatePositionId = null
 			bulkPositionId.value = ''
-		} catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить позиции сметы.' }
+		} catch (cause) { if (request === versionRequest) error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить позиции сметы.' }
 	}
 
 	function removeRow(key: number): void {
@@ -149,7 +174,8 @@ export function useReceiptDraft() {
 		return unit
 	}
 	async function addZone(code: string, title: string): Promise<WarehouseZone> {
-		const zone = await createWarehouseZone(client, { code: code.trim(), title: title.trim() })
+		if (!warehouseId.value) throw new Error('Выберите склад для создания зоны.')
+		const zone = await createWarehouseZone(client, { warehouseId: warehouseId.value, code: code.trim(), title: title.trim() })
 		zones.value = [...zones.value, zone].sort((a, b) => a.title.localeCompare(b.title, 'ru'))
 		return zone
 	}
@@ -171,13 +197,14 @@ export function useReceiptDraft() {
 	}
 
 	async function openImport(file: File): Promise<void> {
+		if (!contractId.value) { error.value = 'Выберите договор для импорта УПД.'; return }
 		if (!/\.(xml|zip)$/i.test(file.name)) { error.value = 'Выберите XML или ZIP файл ЭДО.'; return }
 		if ((documentId.value || documentNumber.value.trim() || sourceFileId.value || rows.value.some(row => row.title.trim() || row.quantity || row.metricId || row.zoneId || row.estimatePositionId)) && !window.confirm('Импорт откроет новый черновик. Несохранённые изменения текущего документа будут потеряны. Продолжить?')) return
 		importing.value = true
 		error.value = ''
 		try {
 			const uploaded = await uploadStoredFile(client, file)
-			const result = await previewReceiptImport(client, uploaded.id)
+			const result = await previewReceiptImport(client, uploaded.id, contractId.value)
 			previewFileId.value = uploaded.id
 			previewFileName.value = uploaded.originalName
 			requestKey = crypto.randomUUID()
@@ -188,6 +215,7 @@ export function useReceiptDraft() {
 
 	async function confirmImport(): Promise<void> {
 		const data = preview.value
+		if (data?.importedDocumentNumber != null) { error.value = 'УПД с этим номером или идентификатором уже импортирован в рамках договора.'; return }
 		if (!data || !warehouseId.value) { error.value = 'Выберите склад для приёмки.'; return }
 		if (data.lines.some(line => line.validationErrors.length || !line.metricId)) { error.value = 'Исправьте ошибки строк и выберите единицы измерения.'; return }
 		importing.value = true
@@ -214,6 +242,44 @@ export function useReceiptDraft() {
 			preview.value = null
 		} catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось создать черновик.' }
 		finally { importing.value = false }
+	}
+
+
+	async function loadLatestDraft(): Promise<void> {
+		const candidate = latestDraft.value
+		if (!candidate || loadingDraft.value) return
+		if ((documentId.value || documentNumber.value.trim() || sourceFileId.value || rows.value.some(row => row.title.trim() || row.quantity || row.metricId || row.zoneId || row.estimatePositionId)) && !window.confirm('Загрузка черновика заменит текущие данные приёмки. Продолжить?')) return
+		const selectedWarehouse = warehouseId.value
+		loadingDraft.value = true
+		error.value = ''
+		try {
+			const document = await loadInventoryDocument(client, candidate.id)
+			if (document.status !== 'draft' || document.type !== 'receipt' || document.warehouseId !== selectedWarehouse) throw new Error('Черновик больше недоступен для выбранного склада.')
+			const versionId = document.estimateVersionId ?? ''
+			const [lines, loadedPositions] = await Promise.all([
+				loadInventoryDocumentLines(client, document.id),
+				versionId ? getEstimatePositions(client, versionId) : Promise.resolve([]),
+			])
+			if (warehouseId.value !== selectedWarehouse) return
+			versionRequest++
+			if (versionId && !estimates.value.some(item => item.id === versionId)) estimates.value.push({ id: versionId, label: 'Версия сметы черновика' })
+			estimateVersionId.value = versionId
+			savedVersionId.value = versionId
+			positions.value = loadedPositions.filter(position => position.type === 'material')
+			rows.value = lines.map(line => ({ key: nextRowKey++, lineId: line.id, title: line.title ?? line.productTitle, productId: line.productId ?? null, metricId: line.metricId, quantity: line.quantity, zoneId: line.zoneId ?? null, estimatePositionId: line.estimatePositionId ?? null, savedEstimatePositionId: line.estimatePositionId ?? null, selected: false, error: '' }))
+			if (!rows.value.length) addRow()
+			documentId.value = document.id
+			documentNumber.value = document.number
+			documentDate.value = document.documentDate
+			sourceFileId.value = document.sourceFileId
+			sourceFileName.value = document.sourceFileName ?? ''
+			importedSource.value = Boolean(document.sourceHash)
+			removedLineIds.value = []
+			bulkPositionId.value = ''
+			preview.value = null
+			latestDraft.value = null
+		} catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить черновик.' }
+		finally { loadingDraft.value = false }
 	}
 
 	function validate(): string {
@@ -298,6 +364,7 @@ export function useReceiptDraft() {
 			if (!await saveDraft() || !documentId.value) return
 			await postInventoryDocument(client, documentId.value)
 			posted.value = true
+			apiSuccess('Мы приняли все остатки по документу', 'У нас все получилось!')
 		} catch (cause) {
 			error.value = cause instanceof Error ? cause.message : 'Не удалось провести приход.'
 			const match = /строк[аи]\s+(\d+)/i.exec(error.value)
@@ -308,5 +375,5 @@ export function useReceiptDraft() {
 	}
 
 	onMounted(() => void initialize())
-	return { warehouses, contracts, contractId, contractWarehouses, changeContract, zones, units, products, productTotal, estimates, positions, warehouseId, documentNumber, documentDate, estimateVersionId, sourceFileId, importedSource, documentId, sourceFileName, rows, rowCount, selectedRows, bulkPositionId, loading, saving, posting, posted, error, estimateError, preview, previewFileName, importing, addRow, removeRow, addUnit, addZone, searchProducts, selectProduct, changeVersion, onFileUploaded, openImport, confirmImport, saveDraft, applyBulk, postReceipt }
+	return { warehouses, contracts, contractId, contractWarehouses, changeContract, zones: warehouseZones, units, products, productTotal, estimates, positions, warehouseId, documentNumber, documentDate, estimateVersionId, sourceFileId, importedSource, documentId, sourceFileName, rows, rowCount, selectedRows, bulkPositionId, loading, saving, posting, posted, error, estimateError, preview, previewFileName, importing, latestDraft, loadingDraft, loadLatestDraft, addRow, removeRow, addUnit, addZone, searchProducts, selectProduct, changeVersion, onFileUploaded, openImport, confirmImport, saveDraft, applyBulk, postReceipt }
 }

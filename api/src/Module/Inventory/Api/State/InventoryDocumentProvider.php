@@ -40,6 +40,14 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
             $number = trim($numberValue);
             $status = $this->queryValue($query, 'status');
             $type = $this->queryValue($query, 'type');
+            $warehouseId = $this->queryValue($query, 'warehouseId');
+            $sort = $this->queryValue($query, 'sort');
+            if ($warehouseId !== null && !CatalogId::isValid($warehouseId)) {
+                throw new BadRequestHttpException('Некорректный идентификатор склада.');
+            }
+            if ($sort !== null && $sort !== 'createdAt') {
+                throw new BadRequestHttpException('Недопустимая сортировка документов.');
+            }
             if (strlen($number) > 100) {
                 throw new BadRequestHttpException('Номер документа слишком длинный.');
             }
@@ -50,13 +58,13 @@ final readonly class InventoryDocumentProvider implements ProviderInterface
                 throw new BadRequestHttpException('Недопустимый тип документа.');
             }
 
-            $items = array_map($this->resources->create(...), $this->documents->findPage($page, $size, $number ?: null, $status, $type));
+            $items = array_map($this->resources->create(...), $this->documents->findPage($page, $size, $number ?: null, $status, $type, $warehouseId, $sort === 'createdAt'));
 
             return new PaginatedCollectionResponse(
                 $items,
                 $page,
                 $size,
-                $this->documents->countFiltered($number ?: null, $status, $type)
+                $this->documents->countFiltered($number ?: null, $status, $type, $warehouseId)
             );
         }
         $id = $uriVariables['id'] ?? null;

@@ -8,5 +8,5 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class UpdPreviewRequest
 {
-    public function __construct(#[Assert\NotBlank] #[Assert\Uuid] public string $fileId = '') {}
+    public function __construct(#[Assert\NotBlank] #[Assert\Uuid] public string $fileId = '', #[Assert\NotBlank] #[Assert\Uuid] public string $contractId = '') {}
 }

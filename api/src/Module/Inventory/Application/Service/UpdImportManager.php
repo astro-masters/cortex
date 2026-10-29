@@ -17,6 +17,8 @@ use Cortex\Module\Inventory\Api\Resource\UpdPreviewResource;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
 use Cortex\Module\Inventory\Domain\Entity\InventoryDocumentLine;
 use Cortex\Module\Inventory\Domain\Entity\WarehouseZone;
+use Cortex\Module\Inventory\Domain\Entity\Warehouse;
+use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\InventoryDocumentRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\LockMode;
@@ -27,10 +29,14 @@ final readonly class UpdImportManager
 {
     public function __construct(private StoredFileService $files, private StoredFileReaderInterface $reader, private UpdParser $parser, private CatalogProductResolutionInterface $catalog, private MeasurementUnitRepository $units, private InventoryDocumentRepository $documents, private InventoryDocumentManager $documentManager, private InventoryDocumentResourceFactory $factory, private EntityManagerInterface $em) {}
 
-    public function preview(string $fileId, User $actor): UpdPreviewResource
+    public function preview(string $fileId, User $actor, string $contractId): UpdPreviewResource
     {
         if (!Uuid::isValid($fileId)) {
             throw new InventoryException('Идентификатор файла некорректен.', Response::HTTP_UNPROCESSABLE_ENTITY, 'file_id_invalid');
+        }
+        $contract = Uuid::isValid($contractId) ? $this->em->find(Contract::class, Uuid::fromString($contractId)) : null;
+        if ($contract === null || $contract->getDeletedAt() !== null) {
+            throw new InventoryException('Договор не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_not_found');
         }
         $id = Uuid::fromString($fileId);
         $file = $this->files->get($id);
@@ -47,8 +53,9 @@ final readonly class UpdImportManager
             throw new InventoryException('Не удалось прочитать файл.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_invalid');
         }
         $parsed = $this->parser->parse($contents);
-        if ($this->documents->hasImportedSource($parsed['externalId'])) {
-            $parsed['warnings'][] = 'УПД с этим идентификатором уже импортирован.';
+        $importedDocument = $this->documents->findImportedSource($contractId, $parsed['number'], $parsed['externalId']);
+        if ($importedDocument !== null) {
+            $parsed['warnings'][] = 'УПД с этим номером или идентификатором уже импортирован в рамках договора.';
         }
         foreach ($parsed['lines'] as &$line) {
             $unit = $line['unitCode'] !== '' ? $this->units->findByCode($line['unitCode']) : null;
@@ -61,12 +68,17 @@ final readonly class UpdImportManager
             }
         }
         unset($line);
-        return new UpdPreviewResource($parsed['fileHash'], $parsed['externalId'], $parsed['number'], $parsed['date'], $parsed['seller'], $parsed['buyer'], $parsed['lines'], $parsed['warnings']);
+        return new UpdPreviewResource($parsed['fileHash'], $parsed['externalId'], $parsed['number'], $parsed['date'], $parsed['seller'], $parsed['buyer'], $parsed['lines'], $parsed['warnings'], $importedDocument?->getNumber());
     }
 
     public function confirm(UpdConfirmRequest $request, User $actor): InventoryDocumentResource
     {
-        $preview = $this->preview($request->fileId, $actor);
+        $warehouse = CatalogId::isValid($request->warehouseId) ? $this->em->find(Warehouse::class, $request->warehouseId) : null;
+        $contractId = $warehouse?->getContract()?->getId()->toRfc4122();
+        if ($warehouse === null || $warehouse->getDeletedAt() !== null || $contractId === null) {
+            throw new InventoryException('Выберите активный склад с договором.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_not_found');
+        }
+        $preview = $this->preview($request->fileId, $actor, $contractId);
         if (!hash_equals($preview->fileHash, $request->fileHash)) {
             throw new InventoryException('Файл изменился после предпросмотра.', Response::HTTP_CONFLICT, 'inventory_upd_file_changed');
         }
@@ -83,7 +95,7 @@ final readonly class UpdImportManager
             $requestData[] = $zones;
         }
         $requestHash = hash('sha256', json_encode($requestData, JSON_THROW_ON_ERROR));
-        return $this->em->wrapInTransaction(function () use ($request, $actor, $preview, $units, $zones, $requestHash, $key): InventoryDocumentResource {
+        return $this->em->wrapInTransaction(function () use ($request, $actor, $preview, $units, $zones, $requestHash, $key, $contractId): InventoryDocumentResource {
             $this->documents->lockRequestKey($key);
             $existing = $this->documents->findByRequestKey($key);
             if ($existing !== null) {
@@ -91,6 +103,10 @@ final readonly class UpdImportManager
                     throw new InventoryException('Ключ запроса уже использован с другими данными.', Response::HTTP_CONFLICT, 'inventory_request_key_conflict');
                 }
                 return $this->factory->create($existing);
+            }
+            $this->documents->lockRequestKey('inventory-upd-contract:'.$contractId);
+            if ($this->documents->findImportedSource($contractId, $preview->number, $preview->externalId) !== null) {
+                throw new InventoryException('УПД с этим номером или идентификатором уже импортирован в рамках договора.', Response::HTTP_CONFLICT, 'inventory_upd_already_imported');
             }
             $resolved = [];
             foreach ($preview->lines as $line) {
@@ -108,13 +124,13 @@ final readonly class UpdImportManager
                 }
                 $zoneId = $zones[$line['sourceLineNumber']] ?? null;
                 $zone = $zoneId === null ? null : (CatalogId::isValid($zoneId) ? $this->em->find(WarehouseZone::class, $zoneId) : null);
-                if ($zoneId !== null && $zone === null) {
+                if ($zoneId !== null && ($zone === null || $zone->getWarehouse()?->getId() !== $request->warehouseId)) {
                     throw new InventoryException('Зона строки '.$line['sourceLineNumber'].' не найдена.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_zone_not_found');
                 }
                 $resolved[] = [$line, $unit, $zone];
             }
             $document = $this->documentManager->create(new InventoryDocumentRequest($request->warehouseId, $preview->number, $preview->date, $request->fileId, $key, $request->estimateVersionId), $actor);
-            $document->setImportSource($preview->externalId, $preview->fileHash, $requestHash);
+            $document->setImportSource($preview->externalId, $preview->number, $preview->fileHash, $requestHash);
             foreach ($resolved as $index => [$source, $unit, $zone]) {
                 $line = new InventoryDocumentLine($document, $index + 1, null, $source['quantity'], $unit, $source['title']);
                 $line->setZone($zone);

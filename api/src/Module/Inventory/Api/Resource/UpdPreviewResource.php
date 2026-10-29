@@ -22,5 +22,5 @@ final readonly class UpdPreviewResource
      * @param list<array<string, mixed>> $lines
      * @param list<string> $warnings
      */
-    public function __construct(public string $fileHash, public string $externalId, public string $number, public string $date, public array $seller, public array $buyer, public array $lines, public array $warnings) {}
+    public function __construct(public string $fileHash, public string $externalId, public string $number, public string $date, public array $seller, public array $buyer, public array $lines, public array $warnings, public ?string $importedDocumentNumber = null) {}
 }

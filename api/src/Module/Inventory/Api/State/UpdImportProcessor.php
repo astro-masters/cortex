@@ -26,7 +26,7 @@ final readonly class UpdImportProcessor implements ProcessorInterface
             throw new InventoryException('Требуется авторизация.', Response::HTTP_UNAUTHORIZED, 'unauthorized');
         }
         if ($data instanceof UpdPreviewRequest) {
-            return $this->manager->preview($data->fileId, $actor);
+            return $this->manager->preview($data->fileId, $actor, $data->contractId);
         }
         if ($data instanceof UpdConfirmRequest) {
             if ($data->estimateVersionId !== null && !$this->security->isGranted('estimate.view')) {

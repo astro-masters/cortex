@@ -34,6 +34,7 @@ readonly class InventoryDocumentResourceFactory
             $document->getEstimateVersion()?->getId()->toRfc4122(),
             $document->getSourceExternalId(),
             $document->getSourceHash(),
+            $document->getSourceFile()?->getOriginalName(),
         );
     }
 }

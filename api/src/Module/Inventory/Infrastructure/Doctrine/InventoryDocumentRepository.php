@@ -24,11 +24,15 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
         return $this->findOneBy(['requestKey' => $key]);
     }
 
-    public function hasImportedSource(string $externalId): bool
+    public function findImportedSource(string $contractId, string $number, string $externalId): ?InventoryDocument
     {
-        return (int) $this->createQueryBuilder('d')->select('COUNT(d.id)')
-            ->andWhere('d.sourceExternalId = :externalId')->setParameter('externalId', $externalId)
-            ->getQuery()->getSingleScalarResult() > 0;
+        return $this->createQueryBuilder('d')
+            ->innerJoin('d.warehouse', 'warehouse')
+            ->andWhere('IDENTITY(warehouse.contract) = :contractId')->setParameter('contractId', $contractId)
+            ->andWhere('(d.sourceUpdNumber = :number OR d.sourceExternalId = :externalId)')
+            ->setParameter('number', $number)->setParameter('externalId', $externalId)
+            ->orderBy('d.createdAt', 'DESC')->addOrderBy('d.id', 'DESC')
+            ->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
     public function lockRequestKey(string $key): void
@@ -54,15 +58,18 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
     }
 
     /** @return list<InventoryDocument> */
-    public function findPage(int $page, int $size, ?string $number = null, ?string $status = null, ?string $type = null): array
+    public function findPage(int $page, int $size, ?string $number = null, ?string $status = null, ?string $type = null, ?string $warehouseId = null, bool $sortByCreatedAt = false): array
     {
         $query = $this->createQueryBuilder('d')
             ->addSelect('warehouse')
             ->innerJoin('d.warehouse', 'warehouse');
-        $this->applyFilters($query, $number, $status, $type);
+        $this->applyFilters($query, $number, $status, $type, $warehouseId);
+
+        if (!$sortByCreatedAt) {
+            $query->orderBy('d.documentDate', 'DESC');
+        }
 
         return $query
-            ->orderBy('d.documentDate', 'DESC')
             ->addOrderBy('d.createdAt', 'DESC')
             ->addOrderBy('d.id', 'DESC')
             ->setFirstResult(($page - 1) * $size)
@@ -71,10 +78,10 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function countFiltered(?string $number = null, ?string $status = null, ?string $type = null): int
+    public function countFiltered(?string $number = null, ?string $status = null, ?string $type = null, ?string $warehouseId = null): int
     {
         $query = $this->createQueryBuilder('d')->select('COUNT(d.id)');
-        $this->applyFilters($query, $number, $status, $type);
+        $this->applyFilters($query, $number, $status, $type, $warehouseId);
 
         return (int)$query->getQuery()->getSingleScalarResult();
     }
@@ -84,8 +91,11 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
         return $this->countFiltered();
     }
 
-    private function applyFilters(QueryBuilder $query, ?string $number, ?string $status, ?string $type): void
+    private function applyFilters(QueryBuilder $query, ?string $number, ?string $status, ?string $type, ?string $warehouseId): void
     {
+        if ($warehouseId !== null) {
+            $query->andWhere('IDENTITY(d.warehouse) = :warehouseId')->setParameter('warehouseId', $warehouseId);
+        }
         if ($number !== null && $number !== '') {
             $query->andWhere('LOWER(d.number) LIKE LOWER(:number)')->setParameter('number', '%'.$number.'%');
         }

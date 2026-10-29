@@ -20,6 +20,6 @@ final readonly class WarehouseZoneProvider implements ProviderInterface
     /** @return list<WarehouseZoneResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        return array_map(static fn (WarehouseZone $zone): WarehouseZoneResource => new WarehouseZoneResource((string) $zone->getId(), $zone->getCode(), $zone->getTitle()), $this->em->getRepository(WarehouseZone::class)->findBy([], ['title' => 'ASC', 'id' => 'ASC']));
+        return array_map(static fn (WarehouseZone $zone): WarehouseZoneResource => new WarehouseZoneResource((string) $zone->getId(), $zone->getCode(), $zone->getTitle(), $zone->getWarehouse()?->getId()), $this->em->getRepository(WarehouseZone::class)->findBy([], ['title' => 'ASC', 'id' => 'ASC']));
     }
 }

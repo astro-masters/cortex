@@ -39,6 +39,8 @@ class InventoryDocument
     private ?EstimateVersion $estimateVersion = null;
     #[ORM\Column(name: 'source_external_id', length: 500, nullable: true)]
     private ?string $sourceExternalId = null;
+    #[ORM\Column(name: 'source_upd_number', length: 100, nullable: true)]
+    private ?string $sourceUpdNumber = null;
     #[ORM\Column(name: 'source_hash', length: 64, nullable: true)]
     private ?string $sourceHash = null;
     #[ORM\Column(name: 'import_request_hash', length: 64, nullable: true)]
@@ -132,9 +134,10 @@ class InventoryDocument
         $this->estimateVersion = $version;
     }
 
-    public function setImportSource(string $externalId, string $hash, string $requestHash): void
+    public function setImportSource(string $externalId, string $number, string $hash, string $requestHash): void
     {
         $this->sourceExternalId = $externalId;
+        $this->sourceUpdNumber = $number;
         $this->sourceHash = $hash;
         $this->importRequestHash = $requestHash;
     }

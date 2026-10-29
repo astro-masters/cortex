@@ -18,5 +18,5 @@ use Cortex\Module\Inventory\Api\State\WarehouseZoneProcessor;
 ])]
 final readonly class WarehouseZoneResource
 {
-    public function __construct(#[ApiProperty(identifier: true)] public string $id, public string $code, public string $title) {}
+    public function __construct(#[ApiProperty(identifier: true)] public string $id, public string $code, public string $title, public ?string $warehouseId) {}
 }

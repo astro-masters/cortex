@@ -20,6 +20,28 @@ use Cortex\Module\Project\Domain\Entity\Customer;
 
 final class InventoryApiTest extends IdentityApiTestCase
 {
+    public function testDraftListFiltersWarehouseAndOrdersByCreation(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $contract = $this->createWarehouseContract($actor);
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад черновиков', 'address' => 'Москва', 'contractId' => $contract->getId()->toRfc4122()], $this->csrfHeaders())->toArray()['id'];
+        $otherWarehouse = $this->post('/warehouses', ['title' => 'Другой склад', 'address' => 'Москва', 'contractId' => $contract->getId()->toRfc4122()], $this->csrfHeaders())->toArray()['id'];
+        $old = $this->post('/inventory-documents', ['warehouseId' => $warehouse, 'number' => 'Первый', 'documentDate' => '2030-01-01'], $this->csrfHeaders());
+        $latest = $this->post('/inventory-documents', ['warehouseId' => $warehouse, 'number' => 'Последний', 'documentDate' => '2020-01-01'], $this->csrfHeaders());
+        $other = $this->post('/inventory-documents', ['warehouseId' => $otherWarehouse, 'number' => 'Другой', 'documentDate' => '2035-01-01'], $this->csrfHeaders());
+        self::assertCreated($old);
+        self::assertCreated($latest);
+        self::assertCreated($other);
+
+        $response = $this->get('/inventory-documents?warehouseId='.$warehouse.'&status=draft&type=receipt&sort=createdAt&page=1&itemsPerPage=1');
+        self::assertOk($response);
+        $data = $response->toArray();
+        self::assertSame(2, $data['meta']['total']);
+        self::assertSame($latest->toArray()['id'], $data['collection'][0]['id']);
+        self::assertStatus($this->get('/inventory-documents?warehouseId=invalid'), 400);
+    }
+
     public function testBulkEstimateAssignmentValidatesAllLinesAndVersion(): void
     {
         $actor = $this->createUser();
@@ -70,9 +92,15 @@ final class InventoryApiTest extends IdentityApiTestCase
         $actor = $this->createUser();
         self::assertOk($this->login($actor));
         [$unitId] = $this->createProduct($actor);
-        $warehouse = $this->post('/warehouses', ['title' => 'Склад УПД', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
-        $zone = $this->post('/warehouse-zones', ['code' => 'UPD-'.bin2hex(random_bytes(4)), 'title' => 'Сектор УПД'], $this->csrfHeaders());
+        $contractId = $this->createWarehouseContract($actor)->getId()->toRfc4122();
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад УПД', 'address' => 'Москва', 'contractId' => $contractId], $this->csrfHeaders());
+        $zone = $this->post('/warehouse-zones', ['warehouseId' => $warehouse->toArray()['id'], 'code' => 'UPD-'.bin2hex(random_bytes(4)), 'title' => 'Сектор УПД'], $this->csrfHeaders());
         self::assertCreated($zone);
+        $sameContractWarehouse = $this->post('/warehouses', ['title' => 'Второй склад договора', 'address' => 'Москва', 'contractId' => $contractId], $this->csrfHeaders());
+        self::assertCreated($sameContractWarehouse);
+        $otherContractId = $this->createWarehouseContract($actor)->getId()->toRfc4122();
+        $otherWarehouse = $this->post('/warehouses', ['title' => 'Склад другого договора', 'address' => 'Москва', 'contractId' => $otherContractId], $this->csrfHeaders());
+        self::assertCreated($otherWarehouse);
         $xml = '<?xml version="1.0" encoding="UTF-8"?><Файл ИдФайл="UPD-1" ВерсФорм="5.03"><Документ Функция="СЧФДОП"><СвСчФакт НомерДок="123" ДатаДок="26.02.2026"><СвПрод><ИдСв><СвЮЛУч НаимОрг="Продавец"/></ИдСв></СвПрод><СвПокуп><ИдСв><СвЮЛУч НаимОрг="Покупатель"/></ИдСв></СвПокуп></СвСчФакт><ТаблСчФакт><СведТов НомСтр="1" НаимТов="Кабель" НаимЕдИзм="неизвестная единица" КолТов="2"/></ТаблСчФакт></Документ></Файл>';
         $path = tempnam(sys_get_temp_dir(), 'upd-api-');
         self::assertIsString($path);
@@ -81,7 +109,7 @@ final class InventoryApiTest extends IdentityApiTestCase
             $upload = $this->client->request('POST', '/files', ['headers' => $this->csrfHeaders(), 'extra' => ['files' => ['file' => new UploadedFile($path, 'upd.xml', 'application/xml', test: true)]]]);
             self::assertCreated($upload);
             $fileId = $upload->toArray()['id'];
-            $preview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $fileId], $this->csrfHeaders());
+            $preview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $fileId, 'contractId' => $contractId], $this->csrfHeaders());
             self::assertCreated($preview);
             $data = $preview->toArray();
             self::assertSame('123', $data['number']);
@@ -101,6 +129,39 @@ final class InventoryApiTest extends IdentityApiTestCase
             $again = $this->post('/inventory-receipt-imports/confirm', $payload, $this->csrfHeaders());
             self::assertCreated($again);
             self::assertSame($confirmed->toArray()['id'], $again->toArray()['id']);
+            $duplicatePreview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $fileId, 'contractId' => $contractId], $this->csrfHeaders());
+            self::assertCreated($duplicatePreview);
+            self::assertSame('123', $duplicatePreview->toArray()['importedDocumentNumber']);
+            $duplicate = $payload;
+            $duplicate['requestKey'] = 'upd-duplicate-'.bin2hex(random_bytes(8));
+            $duplicateResponse = $this->post('/inventory-receipt-imports/confirm', $duplicate, $this->csrfHeaders());
+            self::assertStatus($duplicateResponse, 409);
+            self::assertSame('inventory_upd_already_imported', $duplicateResponse->toArray(false)['type']);
+            $otherPreview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $fileId, 'contractId' => $otherContractId], $this->csrfHeaders());
+            self::assertCreated($otherPreview);
+            self::assertNull($otherPreview->toArray()['importedDocumentNumber']);
+            $otherPayload = $payload;
+            $otherPayload['requestKey'] = 'upd-other-'.bin2hex(random_bytes(8));
+            $otherPayload['warehouseId'] = $otherWarehouse->toArray()['id'];
+            $otherPayload['zones'] = [];
+            self::assertCreated($this->post('/inventory-receipt-imports/confirm', $otherPayload, $this->csrfHeaders()));
+
+            file_put_contents($path, str_replace('UPD-1', 'UPD-2', $xml));
+            $newUpload = $this->client->request('POST', '/files', ['headers' => $this->csrfHeaders(), 'extra' => ['files' => ['file' => new UploadedFile($path, 'upd2.xml', 'application/xml', test: true)]]]);
+            self::assertCreated($newUpload);
+            $numberPreview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $newUpload->toArray()['id'], 'contractId' => $contractId], $this->csrfHeaders());
+            self::assertCreated($numberPreview);
+            self::assertSame('123', $numberPreview->toArray()['importedDocumentNumber']);
+            $numberPayload = $payload;
+            $numberPayload['fileId'] = $newUpload->toArray()['id'];
+            $numberPayload['fileHash'] = $numberPreview->toArray()['fileHash'];
+            $numberPayload['requestKey'] = 'upd-number-'.bin2hex(random_bytes(8));
+            self::assertStatus($this->post('/inventory-receipt-imports/confirm', $numberPayload, $this->csrfHeaders()), 409);
+            $numberPayload['warehouseId'] = $sameContractWarehouse->toArray()['id'];
+            $numberPayload['zones'] = [];
+            $numberPayload['requestKey'] = 'upd-same-contract-'.bin2hex(random_bytes(8));
+            self::assertStatus($this->post('/inventory-receipt-imports/confirm', $numberPayload, $this->csrfHeaders()), 409);
+
             $spaced = $payload;
             $spaced['requestKey'] = ' '.$payload['requestKey'].' ';
             $againWithSpaces = $this->post('/inventory-receipt-imports/confirm', $spaced, $this->csrfHeaders());

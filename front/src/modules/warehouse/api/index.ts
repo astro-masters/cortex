@@ -36,10 +36,11 @@ export interface UpdPreview {
 	buyer: Record<string, unknown>
 	lines: UpdPreviewLine[]
 	warnings: string[]
+	importedDocumentNumber: string | null
 }
 
-export function previewReceiptImport(client: ApiClient, fileId: string): Promise<UpdPreview> {
-	return client.post<UpdPreview>('/inventory-receipt-imports/preview', { fileId })
+export function previewReceiptImport(client: ApiClient, fileId: string, contractId: string): Promise<UpdPreview> {
+	return client.post<UpdPreview>('/inventory-receipt-imports/preview', { fileId, contractId })
 }
 
 export function confirmReceiptImport(client: ApiClient, data: { fileId: string; fileHash: string; warehouseId: string; estimateVersionId: string | null; requestKey: string; units: Record<string, string>; zones: Record<string, string> }): Promise<InventoryDocument> {
@@ -99,6 +100,8 @@ export interface InventoryDocument {
 	number: string
 	documentDate: string
 	sourceFileId: string | null
+	sourceFileName?: string | null
+	sourceHash?: string | null
 	reversesDocumentId?: string | null
 	reversalDocumentId?: string | null
 	reversalDocumentNumber?: string | null
@@ -126,6 +129,7 @@ export interface InventoryDocumentLine {
 }
 
 export interface WarehouseZone {
+	warehouseId: string | null
 	id: string
 	code: string
 	title: string
@@ -135,7 +139,7 @@ export async function loadWarehouseZones(client: ApiClient): Promise<WarehouseZo
 	return collectionItems<WarehouseZone>(await client.get<unknown>('/warehouse-zones'), 'зон склада')
 }
 
-export function createWarehouseZone(client: ApiClient, data: { code: string; title: string }): Promise<WarehouseZone> {
+export function createWarehouseZone(client: ApiClient, data: { warehouseId: string; code: string; title: string }): Promise<WarehouseZone> {
 	return client.post<WarehouseZone>('/warehouse-zones', data)
 }
 
@@ -152,6 +156,8 @@ export async function loadInventoryDocuments(client: ApiClient, query: {
 	number?: string
 	status?: string
 	type?: string
+	warehouseId?: string
+	sort?: 'createdAt'
 }): Promise<InventoryDocumentPage> {
 	const payload = await client.get<unknown>('/inventory-documents', { params: query })
 	if (Array.isArray(payload)) {

@@ -20,6 +20,12 @@ const routes: RouteRecordRaw[] = [
 		meta: { title: 'Приёмка материалов' },
 	},
 	{
+		path: 'documents/inventory/drafts',
+		name: 'warehouse-document-drafts',
+		component: () => import('../../pages/InventoryDraftsPage.vue'),
+		meta: { title: 'Черновики приёмки' },
+	},
+	{
 		path: 'warehouses',
 		name: 'warehouses',
 		component: () => import('../../pages/WarehousesPage.vue'),

@@ -34,8 +34,9 @@ export function useInventoryDocuments() {
 	const router = useRouter()
 	const documents = ref<InventoryDocumentRow[]>([])
 	const total = ref(0)
-	const search = ref('')
-	const appliedNumber = ref('')
+	const initialNumber = typeof route.query.number === 'string' ? route.query.number : ''
+	const search = ref(initialNumber)
+	const appliedNumber = ref(initialNumber.trim())
 	const activeTab = ref<DocumentTab>('all')
 	const loading = ref(false)
 	const error = ref('')
@@ -92,11 +93,23 @@ export function useInventoryDocuments() {
 	}
 
 	watch(() => [route.query.page, appliedNumber.value, activeTab.value] as const, () => void refresh(), { immediate: true })
+	watch(() => route.query.number, value => {
+		const number = typeof value === 'string' ? value : ''
+		if (debounceTimer) clearTimeout(debounceTimer)
+		search.value = number
+		appliedNumber.value = number.trim()
+	})
 	watch(search, value => {
 		if (debounceTimer) clearTimeout(debounceTimer)
 		debounceTimer = setTimeout(() => {
-			appliedNumber.value = value.trim()
-			resetPage()
+			const number = value.trim()
+			if (number === appliedNumber.value) return
+			appliedNumber.value = number
+			const query = { ...route.query }
+			delete query.page
+			if (number) query.number = number
+			else delete query.number
+			void router.replace({ query })
 		}, 300)
 	})
 

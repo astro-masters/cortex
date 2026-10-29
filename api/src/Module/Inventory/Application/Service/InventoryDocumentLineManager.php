@@ -44,7 +44,7 @@ readonly class InventoryDocumentLineManager
                 $metric,
                 $title
             );
-            $line->setZone($this->zone($data->zoneId));
+            $line->setZone($this->zone($data->zoneId, $document));
             $this->entityManager->persist($line);
             $this->entityManager->flush();
 
@@ -52,11 +52,14 @@ readonly class InventoryDocumentLineManager
         });
     }
 
-    private function zone(?string $id): ?WarehouseZone
+    private function zone(?string $id, InventoryDocument $document): ?WarehouseZone
     {
         if ($id === null) return null;
         $zone = CatalogId::isValid($id) ? $this->entityManager->find(WarehouseZone::class, $id) : null;
-        return $zone ?? throw new InventoryException('Зона склада не найдена.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_zone_not_found');
+        if ($zone === null || $zone->getWarehouse()?->getId() !== $document->getWarehouse()->getId()) {
+            throw new InventoryException('Зона не принадлежит выбранному складу.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_zone_not_found');
+        }
+        return $zone;
     }
 
     private function lockDraft(InventoryDocument $document): void
@@ -144,7 +147,7 @@ readonly class InventoryDocumentLineManager
             }
             [$product, $metric, $title] = $this->resolveLine($data);
             $line->update($product, $this->quantity($data->quantity), $metric, $title);
-            $line->setZone($this->zone($data->zoneId));
+            $line->setZone($this->zone($data->zoneId, $document));
             $this->entityManager->flush();
 
             return $line;

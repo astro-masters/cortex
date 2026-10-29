@@ -21,9 +21,16 @@
 		catalogOpen.value = true
 	}
 	const unitOptions = computed(() => props.units.map(unit => ({ label: unit.title, value: unit.id })))
-	const zoneOptions = computed(() => [{ label: 'Не выбрана', value: '' }, ...props.zones.map(zone => ({ label: `${zone.code} — ${zone.title}`, value: zone.id }))])
-	const positionOptions = computed(() => [{ label: 'Не привязана', value: '' }, ...props.positions.map(position => ({ label: `${position.externalCode} — ${position.name}`, value: String(position.id) }))])
+	const zoneOptions = computed(() => [{ label: 'Не выбрана', value: '__none__' }, ...props.zones.map(zone => ({ label: `${zone.code} — ${zone.title}`, value: zone.id }))])
+	const positionOptions = computed(() => [{ label: 'Не привязана', value: '__none__' }, ...props.positions.map(position => ({ label: `${position.externalCode} — ${position.name}`, value: String(position.id) }))])
 	const selectedCount = computed(() => props.rows.filter(row => row.selected).length)
+	const allSelected = computed<boolean | 'indeterminate'>(() => {
+		if (!selectedCount.value) return false
+		return selectedCount.value === props.rows.length ? true : 'indeterminate'
+	})
+	function selectAll(value: boolean | 'indeterminate'): void {
+		for (const row of props.rows) row.selected = value === true
+	}
 	function changeUnit(row: ReceiptRow, value: unknown): void {
 		if (value === '__add__') { emit('add-unit', row.key); return }
 		row.metricId = String(value ?? '')
@@ -31,7 +38,7 @@
 	}
 	function changeZone(row: ReceiptRow, value: unknown): void {
 		if (value === '__add__') { emit('add-zone', row.key); return }
-		row.zoneId = value ? String(value) : null
+		row.zoneId = value && value !== '__none__' ? String(value) : null
 	}
 </script>
 
@@ -40,18 +47,18 @@
 		<header class="receipt-lines__heading"><h2 id="receipt-lines-title">Материалы</h2><span>{{ rows.filter(row => row.title.trim()).length }} позиций</span></header>
 		<div class="receipt-lines__bulk">
 			<span>Выбрано {{ selectedCount }} из {{ rows.length }}</span>
-			<USelectMenu :model-value="bulkPositionId" :items="positionOptions" value-key="value" :search-input="{ placeholder: 'Код или название' }" placeholder="Строка сметы" :disabled="disabled || !versionId" class="receipt-lines__bulk-select" @update:model-value="value => emit('bulk-position', String(value ?? ''))" />
+			<USelectMenu :model-value="bulkPositionId || '__none__'" :items="positionOptions" value-key="value" :search-input="{ placeholder: 'Код или название' }" placeholder="Строка сметы" :disabled="disabled || !versionId" class="receipt-lines__bulk-select" @update:model-value="value => emit('bulk-position', value === '__none__' ? '' : String(value ?? ''))" />
 			<UButton color="neutral" variant="outline" :disabled="disabled || !versionId || !selectedCount" @click="emit('apply-bulk')">Применить к выбранным</UButton>
 		</div>
 		<div class="receipt-lines__scroll"><table>
-			<thead><tr><th><span class="sr-only">Выбрать</span></th><th>№</th><th>Название материала</th><th>Ед.</th><th>Количество</th><th>Зона склада</th><th>Строка сметы</th><th><span class="sr-only">Удалить</span></th></tr></thead>
+			<thead><tr><th><UCheckbox :model-value="allSelected" :disabled="disabled || !rows.length" aria-label="Выбрать все строки" @update:model-value="selectAll" /></th><th>№</th><th>Название материала</th><th>Ед.</th><th>Количество</th><th>Зона склада</th><th>Строка сметы</th><th><span class="sr-only">Удалить</span></th></tr></thead>
 			<tbody><template v-for="(row, index) in rows" :key="row.key"><tr>
-				<td><input v-model="row.selected" type="checkbox" :disabled="disabled" :aria-label="`Выбрать строку ${index + 1}`" /></td><td>{{ index + 1 }}</td>
+				<td><UCheckbox :model-value="row.selected" :disabled="disabled" :aria-label="`Выбрать строку ${index + 1}`" @update:model-value="value => row.selected = value === true" /></td><td>{{ index + 1 }}</td>
 				<td><UInput v-model="row.title" class="receipt-lines__material" :disabled="disabled" :maxlength="1000" placeholder="Название материала" :aria-label="`Название материала, строка ${index + 1}`" @update:model-value="row.productId = null"><template #trailing><UButton type="button" color="neutral" variant="ghost" icon="i-lucide-search" :disabled="disabled" :aria-label="`Выбрать товар из каталога, строка ${index + 1}`" @click="openCatalog(row.key)" /></template></UInput></td>
 				<td><USelectMenu :model-value="row.metricId" :items="unitOptions" value-key="value" :search-input="{ placeholder: 'Поиск единицы...' }" placeholder="Ед." :disabled="disabled" class="w-full" :aria-label="`Единица, строка ${index + 1}`" @update:model-value="value => changeUnit(row, value)"><template #content-bottom><button type="button" class="reference-add" @click="emit('add-unit', row.key)">Добавить +</button></template></USelectMenu></td>
 				<td><input v-model="row.quantity" :disabled="disabled" type="number" min="0" step="0.0001" inputmode="decimal" :aria-label="`Количество, строка ${index + 1}`" /></td>
-				<td><USelectMenu :model-value="row.zoneId ?? ''" :items="zoneOptions" value-key="value" :search-input="{ placeholder: 'Поиск зоны...' }" placeholder="Не выбрана" :disabled="disabled" class="w-full" :aria-label="`Зона склада, строка ${index + 1}`" @update:model-value="value => changeZone(row, value)"><template #content-bottom><button type="button" class="reference-add" @click="emit('add-zone', row.key)">Добавить +</button></template></USelectMenu></td>
-				<td><USelectMenu :model-value="row.estimatePositionId ?? ''" :items="positionOptions" value-key="value" :search-input="{ placeholder: 'Код или название' }" placeholder="Не привязана" :disabled="disabled || !versionId" class="w-full" :aria-label="`Строка сметы, строка ${index + 1}`" @update:model-value="value => row.estimatePositionId = value ? String(value) : null" /></td>
+				<td><USelectMenu :model-value="row.zoneId ?? '__none__'" :items="zoneOptions" value-key="value" :search-input="{ placeholder: 'Поиск зоны...' }" placeholder="Не выбрана" :disabled="disabled" class="w-full" :aria-label="`Зона склада, строка ${index + 1}`" @update:model-value="value => changeZone(row, value)"><template #content-bottom><button type="button" class="reference-add" @click="emit('add-zone', row.key)">Добавить +</button></template></USelectMenu></td>
+				<td><USelectMenu :model-value="row.estimatePositionId ?? '__none__'" :items="positionOptions" value-key="value" :search-input="{ placeholder: 'Код или название' }" placeholder="Не привязана" :disabled="disabled || !versionId" class="w-full" :aria-label="`Строка сметы, строка ${index + 1}`" @update:model-value="value => row.estimatePositionId = value && value !== '__none__' ? String(value) : null" /></td>
 				<td><button type="button" :disabled="disabled" :aria-label="`Удалить строку ${index + 1}`" @click="emit('remove-row', row.key)"><UIcon name="i-lucide-trash-2" /></button></td>
 			</tr><tr v-if="row.error"><td colspan="8" class="receipt-lines__error" role="alert">Строка {{ index + 1 }}: {{ row.error }}</td></tr></template></tbody>
 		</table></div>
