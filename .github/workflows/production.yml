@@ -88,6 +88,7 @@ jobs:
       JWT_SECRET_KEY: '%kernel.project_dir%/config/jwt/private.pem'
       JWT_PUBLIC_KEY: '%kernel.project_dir%/config/jwt/public.pem'
       JWT_PASSPHRASE: ci-test-passphrase
+      JWT_TOKEN_TTL: 43200
       CORS_ALLOW_ORIGIN: ^https://localhost$
       CSRF_COOKIE_DOMAIN: localhost
       DEFAULT_URI: https://localhost

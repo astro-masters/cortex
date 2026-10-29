@@ -95,6 +95,7 @@ use Cortex\Module\Identity\Api\State\UserProvider;
         new Post(
             uriTemplate: '/users/{id}/restore',
             requirements: ['id' => '[0-9a-fA-F-]{36}'],
+            status: 200,
             security: "is_granted('user.block')",
             input: false,
             read: false,
