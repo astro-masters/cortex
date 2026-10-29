@@ -24,6 +24,13 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
         return $this->findOneBy(['requestKey' => $key]);
     }
 
+    public function hasImportedSource(string $externalId): bool
+    {
+        return (int) $this->createQueryBuilder('d')->select('COUNT(d.id)')
+            ->andWhere('d.sourceExternalId = :externalId')->setParameter('externalId', $externalId)
+            ->getQuery()->getSingleScalarResult() > 0;
+    }
+
     public function lockRequestKey(string $key): void
     {
         $this->getEntityManager()->getConnection()->executeQuery(

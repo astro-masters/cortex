@@ -9,6 +9,7 @@ export type GridTableColumn<TData extends object> = TableColumn<TData> & {
 
 export type GridTableFilterField = FormFieldUi & {
 	schema?: JsonSchemaProperty
+	dependsOn?: string
 }
 
 export type GridTableFilterValue = {

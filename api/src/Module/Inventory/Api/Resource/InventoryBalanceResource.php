@@ -27,6 +27,7 @@ final readonly class InventoryBalanceResource
         public string $quantity,
         public int $warehouseCount,
         public string $warehouseTitles,
+        public string $contractNumbers,
     ) {
     }
 }

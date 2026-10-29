@@ -13,6 +13,7 @@ use Cortex\Shared\Api\Grid\GridCollectionResponse;
 use Cortex\Shared\Api\Grid\GridQuery;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\Uid\Uuid;
 
 /** @implements ProviderInterface<object> */
 final readonly class InventoryBalanceProvider implements ProviderInterface
@@ -27,7 +28,10 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
         if (!$request instanceof Request) {
             throw new \LogicException('Запрос остатков недоступен.');
         }
-        $grid = GridQuery::fromRequest($request, ['query', 'warehouseId', 'positive'], ['productTitle', 'metricTitle', 'quantity', 'warehouseCount'], 30);
+        $grid = GridQuery::fromRequest($request, ['query', 'contractId', 'warehouseId', 'positive'], ['productTitle', 'metricTitle', 'quantity', 'warehouseCount'], 30);
+        if (isset($grid->filters['contractId']) && !Uuid::isValid($grid->filters['contractId'])) {
+            throw new BadRequestHttpException('Недопустимый договор.');
+        }
         if (isset($grid->filters['warehouseId']) && !preg_match('/^[1-9][0-9]{0,18}$/', $grid->filters['warehouseId'])) {
             throw new BadRequestHttpException('Недопустимый склад.');
         }
@@ -35,8 +39,8 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
             throw new BadRequestHttpException('Некорректное значение фильтра наличия.');
         }
         $warehouseOptions = array_map(
-            static fn($warehouse): array => ['id' => (string)$warehouse->getId(), 'title' => $warehouse->getTitle()],
-            $this->warehouses->findPage(1, 100),
+            static fn($warehouse): array => ['id' => (string)$warehouse->getId(), 'title' => $warehouse->getTitle(), 'contractId' => $warehouse->getContract()?->getId()->toRfc4122()],
+            $this->warehouses->findContractWarehouses(),
         );
         $rows = array_map(static fn(array $row): InventoryBalanceResource => new InventoryBalanceResource(
             (string)$row['product_id'],
@@ -47,6 +51,7 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
             (string)$row['quantity'],
             (int)$row['warehouse_count'],
             (string)$row['warehouse_titles'],
+            (string)$row['contract_numbers'],
         ), $this->inventory->findBalanceGridPage($grid));
 
         return new GridCollectionResponse([
@@ -57,9 +62,11 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
                 ['key' => 'metricTitle', 'label' => 'Ед.', 'sortable' => true],
                 ['key' => 'quantity', 'label' => 'Остаток', 'sortable' => true],
                 ['key' => 'warehouseTitles', 'label' => 'Склады', 'sortable' => false, 'wrap' => true],
+                ['key' => 'contractNumbers', 'label' => 'Договор', 'sortable' => false, 'wrap' => true],
             ],
             'filters' => [
-                ['name' => 'warehouseId', 'key' => 'warehouseId', 'widget' => 'select', 'label' => 'Склад', 'placeholder' => 'Все склады', 'items' => $warehouseOptions],
+                ['name' => 'contractId', 'key' => 'contractId', 'widget' => 'select', 'label' => 'Договор', 'placeholder' => 'Все договоры', 'items' => array_map(static fn($contract): array => ['id' => $contract->getId()->toRfc4122(), 'title' => $contract->getNumber()], $this->warehouses->findGridContracts())],
+                ['name' => 'warehouseId', 'key' => 'warehouseId', 'widget' => 'select', 'label' => 'Склад', 'placeholder' => 'Все склады', 'dependsOn' => 'contractId', 'items' => $warehouseOptions],
                 ['name' => 'positive', 'key' => 'positive', 'widget' => 'checkbox', 'label' => 'Только с остатком'],
             ],
             'pagination' => ['defaultPerPage' => 30, 'allowedPerPage' => [30, 50, 100]],

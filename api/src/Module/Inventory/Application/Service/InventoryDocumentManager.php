@@ -6,6 +6,8 @@ namespace Cortex\Module\Inventory\Application\Service;
 
 use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
 use Cortex\Module\FileStorage\Application\Service\StoredFileService;
+use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateVersionRepository;
+use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Inventory\Api\Dto\InventoryDocumentRequest;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
@@ -26,6 +28,7 @@ readonly class InventoryDocumentManager
         private InventoryDocumentRepository $documents,
         private InventoryDocumentLineRepository $lines,
         private StoredFileService $files,
+        private EstimateVersionRepository $versions,
     ) {
     }
 
@@ -36,8 +39,10 @@ readonly class InventoryDocumentManager
         $key = $this->requestKey($data->requestKey);
         $file = $this->file($data->sourceFileId, $actor);
         $warehouse = $this->activeWarehouse($data->warehouseId);
+        $version = $this->version($data->estimateVersionId);
+        $this->validateVersionWarehouse($version, $warehouse);
 
-        return $this->entityManager->wrapInTransaction(function () use ($actor, $date, $number, $key, $file, $warehouse): InventoryDocument {
+        return $this->entityManager->wrapInTransaction(function () use ($actor, $date, $number, $key, $file, $warehouse, $version): InventoryDocument {
             if ($key !== null) {
                 $this->documents->lockRequestKey($key);
                 $existing = $this->documents->findByRequestKey($key);
@@ -45,7 +50,8 @@ readonly class InventoryDocumentManager
                     if ($existing->getWarehouse()->getId() !== $warehouse->getId()
                         || $existing->getNumber() !== $number
                         || $existing->getDocumentDate()->format('Y-m-d') !== $date->format('Y-m-d')
-                        || $existing->getSourceFile()?->getId()->toRfc4122() !== $file?->getId()->toRfc4122()) {
+                        || $existing->getSourceFile()?->getId()->toRfc4122() !== $file?->getId()->toRfc4122()
+                        || $existing->getEstimateVersion()?->getId()->toRfc4122() !== $version?->getId()->toRfc4122()) {
                         throw new InventoryException(
                             'Ключ запроса уже использован с другими данными.',
                             Response::HTTP_CONFLICT,
@@ -62,11 +68,29 @@ readonly class InventoryDocumentManager
                 throw new InventoryException('Склад удалён.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
             }
             $document = new InventoryDocument($warehouse, $number, $date, $file, $key, $actor);
+            $document->setEstimateVersion($version);
             $this->entityManager->persist($document);
             $this->entityManager->flush();
 
             return $document;
         });
+    }
+
+    private function version(?string $id): ?EstimateVersion
+    {
+        if ($id === null) {
+            return null;
+        }
+        return $this->versions->findById($id)
+            ?? throw new InventoryException('Версия сметы не найдена.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_estimate_version_not_found');
+    }
+
+    private function validateVersionWarehouse(?EstimateVersion $version, \Cortex\Module\Inventory\Domain\Entity\Warehouse $warehouse): void
+    {
+        $contract = $warehouse->getContract();
+        if ($version !== null && $contract !== null && ($version->getEstimate()->getContract() === null || !$contract->getId()->equals($version->getEstimate()->getContract()->getId()))) {
+            throw new InventoryException('Версия сметы не относится к договору склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_estimate_contract_mismatch');
+        }
     }
 
     private function date(string $value): \DateTimeImmutable
@@ -134,6 +158,17 @@ readonly class InventoryDocumentManager
                 throw new InventoryException('Склад удалён.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
             }
             $file = $this->file($data->sourceFileId, $actor);
+            if ($document->getImportRequestHash() !== null && $document->getSourceFile()?->getId()->toRfc4122() !== $file?->getId()->toRfc4122()) {
+                throw new InventoryException('Исходный файл импортированного УПД изменить нельзя.', Response::HTTP_CONFLICT, 'inventory_upd_source_immutable');
+            }
+            $version = $this->version($data->estimateVersionId);
+            $this->validateVersionWarehouse($version, $warehouse);
+            if ($document->getEstimateVersion()?->getId()->toRfc4122() !== $version?->getId()->toRfc4122()) {
+                foreach ($this->lines->findForDocument($document) as $line) {
+                    $line->setEstimatePosition(null);
+                }
+            }
+            $document->setEstimateVersion($version);
             $document->updateDraft($warehouse, trim($data->number), $this->date($data->documentDate), $file, $actor);
             $this->entityManager->flush();
 

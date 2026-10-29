@@ -31,6 +31,9 @@ readonly class InventoryDocumentResourceFactory
             $document->getUserUpdated()->getId()->toRfc4122(),
             $reversalDocument === null ? null : (string)$reversalDocument->getId(),
             $reversalDocument?->getNumber(),
+            $document->getEstimateVersion()?->getId()->toRfc4122(),
+            $document->getSourceExternalId(),
+            $document->getSourceHash(),
         );
     }
 }

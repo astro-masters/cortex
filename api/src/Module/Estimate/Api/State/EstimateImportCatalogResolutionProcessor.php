@@ -41,7 +41,7 @@ final readonly class EstimateImportCatalogResolutionProcessor implements Process
         if ($import === null) {
             throw new EstimateException('Импорт сметы не найден.', Response::HTTP_NOT_FOUND, 'estimate_import_not_found');
         }
-        $this->resolutions->resolve($import, $data, $actor, $this->security->isGranted('catalog.update'));
+        $this->resolutions->resolve($import, $data);
 
         return $this->resources->create($import);
     }

@@ -18,6 +18,8 @@ final readonly class WarehouseRequest
         public string $address = '',
         public ?string $latitude = null,
         public ?string $longitude = null,
+        #[Assert\Uuid]
+        public ?string $contractId = null,
     ) {
     }
 }

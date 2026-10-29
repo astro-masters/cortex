@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-	import { onBeforeUnmount, ref, watch } from 'vue'
+	import { computed, onBeforeUnmount, ref, watch } from 'vue'
 	import { useApiClient } from '../../../shared/api/vue'
 	import type { FormState } from '../../../shared/lib/dynamic-form/core'
 	import { searchUsers, type UserResource } from '../api'
@@ -9,6 +9,8 @@
 		form: import('../../../shared/lib/dynamic-form/core').DynamicFormResponse | null
 		state: FormState
 		busy?: boolean
+		selectedUser?: UserResource | null
+		createMode?: boolean
 	}>()
 	const emit = defineEmits<{
 		select: [user: UserResource]
@@ -18,8 +20,11 @@
 	const client = useApiClient()
 	const query = ref('')
 	const matches = ref<UserResource[]>([])
-	const selectedId = ref('')
-	const createNew = ref(false)
+	const selectedId = ref(props.selectedUser?.id ?? '')
+	const selectedUser = ref<UserResource | null>(props.selectedUser ?? null)
+	const createNew = ref(props.createMode ?? false)
+	const searchError = ref('')
+	const options = computed(() => matches.value.map(user => ({ label: `${user.fio} — ${user.email}`, value: user.id })))
 	const loading = ref(false)
 	let debounce: ReturnType<typeof setTimeout> | undefined
 	let request: AbortController | undefined
@@ -28,14 +33,20 @@
 		if (debounce) clearTimeout(debounce)
 		request?.abort()
 		matches.value = []
+		searchError.value = ''
+		loading.value = false
 		if (value.trim().length < 2) return
 		debounce = setTimeout(() => { void loadMatches(value.trim()) }, 300)
 	})
-	watch(selectedId, value => {
-		const selected = matches.value.find(user => user.id === value)
-		if (selected) emit('select', selected)
+	watch(createNew, value => {
+		if (value) { selectedId.value = ''; selectedUser.value = null }
+		emit('createMode', value)
 	})
-	watch(createNew, value => emit('createMode', value))
+	function selectUser(value: string | undefined): void {
+		selectedId.value = value ?? ''
+		const selected = matches.value.find(user => user.id === value)
+		if (selected) { selectedUser.value = selected; emit('select', selected) }
+	}
 	onBeforeUnmount(() => {
 		if (debounce) clearTimeout(debounce);
 		request?.abort()
@@ -46,9 +57,13 @@
 		request = controller
 		loading.value = true
 		try {
-			matches.value = await searchUsers(client, value, controller.signal)
-		} catch (error) {
-			if (!(error instanceof Error && error.name === 'AbortError')) matches.value = []
+			const users = await searchUsers(client, value, controller.signal)
+			if (request === controller && !controller.signal.aborted) matches.value = users
+		} catch {
+			if (request === controller && !controller.signal.aborted) {
+				matches.value = []
+				searchError.value = 'Не удалось загрузить пользователей. Попробуйте ещё раз.'
+			}
 		} finally {
 			if (request === controller) loading.value = false
 		}
@@ -62,12 +77,26 @@
 			<UButton :disabled="busy" :variant="createNew ? 'solid' : 'outline'" @click="createNew = true">Создать пользователя</UButton>
 		</div>
 		<div v-if="!createNew" class="responsible-select__search">
-			<UInput v-model="query" :disabled="busy" placeholder="ФИО, email или телефон" />
-			<p v-if="loading" role="status">Ищем пользователей…</p>
-			<select v-model="selectedId" :disabled="busy" aria-label="Ответственный">
-				<option value="">Выберите ответственного</option>
-				<option v-for="user in matches" :key="user.id" :value="user.id">{{ user.fio }} — {{ user.email }}</option>
-			</select>
+			<USelectMenu
+				:model-value="selectedId"
+				@update:model-value="selectUser"
+				v-model:search-term="query"
+				:items="options"
+				:loading="loading"
+				:disabled="busy"
+				:ignore-filter="true"
+				:ui="{ base: 'cursor-pointer', item: 'cursor-pointer' }"
+				:search-input="{ placeholder: 'ФИО или email' }"
+				value-key="value"
+				placeholder="Выберите ответственного"
+				aria-label="Ответственный"
+				class="w-full"
+			>
+				<template #default>{{ selectedUser ? `${selectedUser.fio} — ${selectedUser.email}` : 'Выберите ответственного' }}</template>
+				<template #empty>
+					{{ searchError || (loading ? 'Ищем пользователей…' : query.trim().length < 2 ? 'Введите минимум 2 символа' : 'Пользователи не найдены') }}
+				</template>
+			</USelectMenu>
 		</div>
 		<DynamicForm
 			v-else-if="form"
@@ -76,7 +105,7 @@
 			:state="state"
 			@state="(value, dirty) => emit('state', value, dirty)"
 		/>
-		<p class="responsible-select__hint">Для нового пользователя пароль создаётся сервером; письмо-приглашение сейчас не отправляется.</p>
+		<p v-if="createNew" class="responsible-select__hint">Для нового пользователя пароль создаётся сервером; письмо-приглашение сейчас не отправляется.</p>
 	</div>
 </template>
 
@@ -97,14 +126,6 @@
 		gap: 10px;
 	}
 
-	.responsible-select__search select {
-		min-height: 36px;
-		padding: 6px 10px;
-		border: 1px solid var(--cx-border);
-		border-radius: var(--cx-control-radius);
-		background: #fff;
-		color: var(--cx-text);
-	}
 
 	.responsible-select__search p, .responsible-select__hint {
 		margin: 0;

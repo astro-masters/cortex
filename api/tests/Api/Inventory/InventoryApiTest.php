@@ -6,9 +6,120 @@ namespace Cortex\Tests\Api\Inventory;
 
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Uid\Uuid;
+use Cortex\Module\Estimate\Domain\Entity\Estimate;
+use Cortex\Module\Estimate\Domain\Entity\EstimateImport;
+use Cortex\Module\Estimate\Domain\Entity\EstimateImportRow;
+use Cortex\Module\Estimate\Domain\Entity\EstimatePosition;
+use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
+use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
+use Cortex\Module\Inventory\Domain\Entity\Warehouse;
+use Cortex\Module\Project\Domain\Entity\Contract;
+use Cortex\Module\Project\Domain\Entity\Customer;
 
 final class InventoryApiTest extends IdentityApiTestCase
 {
+    public function testBulkEstimateAssignmentValidatesAllLinesAndVersion(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [$unitId] = $this->createProduct($actor);
+        $actor = $this->em()->find(User::class, $actor->getId());
+        self::assertInstanceOf(User::class, $actor);
+        $estimate = new Estimate('Смета');
+        $estimate->assignTo($this->createWarehouseContract($actor));
+        $import = new EstimateImport($estimate, Uuid::v7(), str_repeat('a', 64), 'Смета', $actor);
+        $version = new EstimateVersion($estimate, $import, 1);
+        $row = new EstimateImportRow($import, null, 1, 1, EstimateImportRowType::Material, 'М-1', 'Материал', 'шт', '1', null, null, null, null, null, null);
+        $position = new EstimatePosition($version, null, $row);
+        $foreignImport = new EstimateImport($estimate, Uuid::v7(), str_repeat('b', 64), 'Смета', $actor);
+        $import->assignTask(Uuid::v7());
+        $foreignImport->assignTask(Uuid::v7());
+        $foreignVersion = new EstimateVersion($estimate, $foreignImport, 2);
+        $foreignPosition = new EstimatePosition($foreignVersion, null, $row);
+        foreach ([$estimate, $import, $version, $position, $foreignImport, $foreignVersion, $foreignPosition] as $entity) $this->em()->persist($entity);
+        $this->em()->flush();
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад сметы', 'address' => 'Москва', 'contractId' => $estimate->getContract()?->getId()->toRfc4122()], $this->csrfHeaders());
+        $document = $this->post('/inventory-documents', ['warehouseId' => $warehouse->toArray()['id'], 'number' => 'С-1', 'documentDate' => '2026-10-14', 'estimateVersionId' => $version->getId()->toRfc4122()], $this->csrfHeaders());
+        self::assertCreated($document);
+        $id = $document->toArray()['id'];
+        $ids = [];
+        for ($i = 0; $i < 15; ++$i) {
+            $line = $this->post('/inventory-documents/'.$id.'/lines', ['title' => 'Материал '.$i, 'metricId' => $unitId, 'quantity' => '1'], $this->csrfHeaders());
+            self::assertCreated($line);
+            $ids[] = $line->toArray()['id'];
+        }
+        $url = '/inventory-documents/'.$id.'/lines/estimate-position';
+        self::assertCreated($this->post($url, ['lineIds' => $ids, 'estimatePositionId' => (string) $position->getId()], $this->csrfHeaders()));
+        self::assertUnprocessable($this->post($url, ['lineIds' => $ids, 'estimatePositionId' => (string) $foreignPosition->getId()], $this->csrfHeaders()));
+        self::assertNotFound($this->post($url, ['lineIds' => [$ids[0], '999999999'], 'estimatePositionId' => null], $this->csrfHeaders()));
+        $lines = $this->get('/inventory-documents/'.$id.'/lines')->toArray();
+        $lines = $lines['hydra:member'] ?? $lines;
+        self::assertCount(15, $lines);
+        foreach ($lines as $line) self::assertSame((string) $position->getId(), $line['estimatePositionId']);
+        $changed = $this->put('/inventory-documents/'.$id, ['warehouseId' => $warehouse->toArray()['id'], 'number' => 'С-1', 'documentDate' => '2026-10-14', 'estimateVersionId' => $foreignVersion->getId()->toRfc4122()], $this->csrfHeaders());
+        self::assertOk($changed);
+        $lines = $this->get('/inventory-documents/'.$id.'/lines')->toArray();
+        $lines = $lines['hydra:member'] ?? $lines;
+        foreach ($lines as $line) self::assertNull($line['estimatePositionId'] ?? null);
+    }
+
+    public function testUpdPreviewAndIdempotentConfirmation(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [$unitId] = $this->createProduct($actor);
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад УПД', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
+        $zone = $this->post('/warehouse-zones', ['code' => 'UPD-'.bin2hex(random_bytes(4)), 'title' => 'Сектор УПД'], $this->csrfHeaders());
+        self::assertCreated($zone);
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><Файл ИдФайл="UPD-1" ВерсФорм="5.03"><Документ Функция="СЧФДОП"><СвСчФакт НомерДок="123" ДатаДок="26.02.2026"><СвПрод><ИдСв><СвЮЛУч НаимОрг="Продавец"/></ИдСв></СвПрод><СвПокуп><ИдСв><СвЮЛУч НаимОрг="Покупатель"/></ИдСв></СвПокуп></СвСчФакт><ТаблСчФакт><СведТов НомСтр="1" НаимТов="Кабель" НаимЕдИзм="неизвестная единица" КолТов="2"/></ТаблСчФакт></Документ></Файл>';
+        $path = tempnam(sys_get_temp_dir(), 'upd-api-');
+        self::assertIsString($path);
+        file_put_contents($path, $xml);
+        try {
+            $upload = $this->client->request('POST', '/files', ['headers' => $this->csrfHeaders(), 'extra' => ['files' => ['file' => new UploadedFile($path, 'upd.xml', 'application/xml', test: true)]]]);
+            self::assertCreated($upload);
+            $fileId = $upload->toArray()['id'];
+            $preview = $this->post('/inventory-receipt-imports/preview', ['fileId' => $fileId], $this->csrfHeaders());
+            self::assertCreated($preview);
+            $data = $preview->toArray();
+            self::assertSame('123', $data['number']);
+            self::assertNotEmpty($data['lines'][0]['errors']);
+            $payload = ['fileId' => $fileId, 'fileHash' => $data['fileHash'], 'warehouseId' => $warehouse->toArray()['id'], 'requestKey' => 'upd-'.bin2hex(random_bytes(8)), 'units' => ['1' => $unitId], 'zones' => ['1' => $zone->toArray()['id']]];
+            $missingUnit = $payload;
+            $missingUnit['units'] = [];
+            self::assertUnprocessable($this->post('/inventory-receipt-imports/confirm', $missingUnit, $this->csrfHeaders()));
+            $wrongHash = $payload;
+            $wrongHash['fileHash'] = str_repeat('a', 64);
+            self::assertStatus($this->post('/inventory-receipt-imports/confirm', $wrongHash, $this->csrfHeaders()), 409);
+            $confirmed = $this->post('/inventory-receipt-imports/confirm', $payload, $this->csrfHeaders());
+            self::assertCreated($confirmed);
+            self::assertSame('draft', $confirmed->toArray()['status']);
+            $replaceSource = $this->put('/inventory-documents/'.$confirmed->toArray()['id'], ['warehouseId' => $warehouse->toArray()['id'], 'number' => '123', 'documentDate' => '2026-02-26'], $this->csrfHeaders());
+            self::assertStatus($replaceSource, 409);
+            $again = $this->post('/inventory-receipt-imports/confirm', $payload, $this->csrfHeaders());
+            self::assertCreated($again);
+            self::assertSame($confirmed->toArray()['id'], $again->toArray()['id']);
+            $spaced = $payload;
+            $spaced['requestKey'] = ' '.$payload['requestKey'].' ';
+            $againWithSpaces = $this->post('/inventory-receipt-imports/confirm', $spaced, $this->csrfHeaders());
+            self::assertCreated($againWithSpaces);
+            self::assertSame($confirmed->toArray()['id'], $againWithSpaces->toArray()['id']);
+            $conflicting = $payload;
+            $conflicting['units'] = [];
+            self::assertStatus($this->post('/inventory-receipt-imports/confirm', $conflicting, $this->csrfHeaders()), 409);
+            $lines = $this->get('/inventory-documents/'.$confirmed->toArray()['id'].'/lines')->toArray();
+            $lines = $lines['hydra:member'] ?? $lines;
+            self::assertCount(1, $lines);
+            self::assertNull($lines[0]['productId']);
+            self::assertSame('1', $lines[0]['sourceLineNumber']);
+            self::assertSame($zone->toArray()['id'], $lines[0]['zoneId']);
+        } finally {
+            if (is_file($path)) unlink($path);
+        }
+    }
+
     public function testWarehouseReceiptDraftAndNestedLines(): void
     {
         $actor = $this->createUser();
@@ -17,6 +128,7 @@ final class InventoryApiTest extends IdentityApiTestCase
 
         $warehouse = $this->post('/warehouses', [
             'title' => 'Основной склад',
+            'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122(),
             'description' => 'Для теста',
             'address' => 'Москва',
             'latitude' => '55.7558',
@@ -39,6 +151,12 @@ final class InventoryApiTest extends IdentityApiTestCase
         $document = $this->post('/inventory-documents', $request, $this->csrfHeaders());
         self::assertCreated($document);
         $documentId = $document->toArray()['id'];
+        $zone = $this->post('/warehouse-zones', ['code' => 'A-'.bin2hex(random_bytes(4)), 'title' => 'Сектор А'], $this->csrfHeaders());
+        self::assertCreated($zone);
+        self::assertOk($this->get('/warehouse-zones'));
+        $duplicateZone = $this->post('/warehouse-zones', ['code' => $zone->toArray()['code'], 'title' => 'Другая зона'], $this->csrfHeaders());
+        self::assertStatus($duplicateZone, 409);
+        self::assertUnprocessable($this->post('/inventory-documents/'.$documentId.'/lines', ['productId' => $productId, 'quantity' => '1', 'zoneId' => '999999999'], $this->csrfHeaders()));
         self::assertSame('receipt', $document->toArray()['type']);
         self::assertSame('draft', $document->toArray()['status']);
         self::assertSame($documentId, $this->post('/inventory-documents', $request, $this->csrfHeaders())->toArray()['id']);
@@ -46,12 +164,14 @@ final class InventoryApiTest extends IdentityApiTestCase
         $line = $this->post('/inventory-documents/'.$documentId.'/lines', [
             'productId' => $productId,
             'quantity' => '12.5000',
+            'zoneId' => $zone->toArray()['id'],
         ], $this->csrfHeaders());
         self::assertCreated($line);
         $lineData = $line->toArray();
         self::assertSame(1, $lineData['lineNumber']);
         self::assertSame($productId, $lineData['productId']);
         self::assertSame($unitId, $lineData['metricId']);
+        self::assertSame($zone->toArray()['id'], $lineData['zoneId']);
 
         $listed = $this->get('/inventory-documents/'.$documentId.'/lines');
         self::assertOk($listed);
@@ -61,10 +181,24 @@ final class InventoryApiTest extends IdentityApiTestCase
         $updated = $this->put('/inventory-documents/'.$documentId.'/lines/'.$lineData['id'], [
             'productId' => $productId,
             'quantity' => '13.25',
+            'zoneId' => $zone->toArray()['id'],
         ], $this->csrfHeaders());
         self::assertOk($updated);
         self::assertSame($lineData['id'], $updated->toArray()['id']);
         self::assertSame('13.2500', $updated->toArray()['quantity']);
+        self::assertSame($zone->toArray()['id'], $updated->toArray()['zoneId']);
+
+        $newMaterial = $this->post('/inventory-documents/'.$documentId.'/lines', [
+            'title' => 'Новый материал', 'metricId' => $unitId, 'quantity' => '2',
+        ], $this->csrfHeaders());
+        self::assertCreated($newMaterial);
+        self::assertNull($newMaterial->toArray()['productId']);
+        self::assertSame('Новый материал', $newMaterial->toArray()['title']);
+        $assignment = $this->post('/inventory-documents/'.$documentId.'/lines/estimate-position', ['lineIds' => [$lineData['id'], $newMaterial->toArray()['id']], 'estimatePositionId' => null], $this->csrfHeaders());
+        self::assertCreated($assignment);
+        $invalidAssignment = $this->post('/inventory-documents/'.$documentId.'/lines/estimate-position', ['lineIds' => [$lineData['id'], '999999999'], 'estimatePositionId' => null], $this->csrfHeaders());
+        self::assertNotFound($invalidAssignment);
+        self::assertNoContent($this->delete('/inventory-documents/'.$documentId.'/lines/'.$newMaterial->toArray()['id'], $this->csrfHeaders()));
 
         $other = $this->post('/inventory-documents', [
             'warehouseId' => $warehouseId,
@@ -84,14 +218,66 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertSame('inventory_request_key_conflict', $conflict->toArray(false)['type']);
     }
 
+    public function testPostingCreatesProductForDraftMaterial(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [$unitId] = $this->createProduct($actor);
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
+        $document = $this->post('/inventory-documents', ['warehouseId' => $warehouse->toArray()['id'], 'number' => 'П-1', 'documentDate' => '2026-10-14'], $this->csrfHeaders());
+        $id = $document->toArray()['id'];
+        $title = 'Материал '.bin2hex(random_bytes(4));
+        self::assertCreated($this->post('/inventory-documents/'.$id.'/lines', ['title' => $title, 'metricId' => $unitId, 'quantity' => '2'], $this->csrfHeaders()));
+        self::assertCreated($this->post('/inventory-documents/'.$id.'/post', [], $this->csrfHeaders()));
+        self::assertCreated($this->post('/inventory-documents/'.$id.'/post', [], $this->csrfHeaders()));
+        $lines = $this->get('/inventory-documents/'.$id.'/lines')->toArray();
+        $lines = $lines['hydra:member'] ?? $lines;
+        self::assertNotNull($lines[0]['productId']);
+        self::assertSame($title, $lines[0]['title']);
+        self::assertStatus($this->post('/inventory-documents/'.$id.'/lines/estimate-position', ['lineIds' => [$lines[0]['id']], 'estimatePositionId' => null], $this->csrfHeaders()), 409);
+    }
+
+    public function testPostingConflictRollsBackCreatedProductsAndMovements(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [$unitId] = $this->createProduct($actor);
+        $other = $this->post('/measurement-units', ['code' => 'other-'.bin2hex(random_bytes(4)), 'title' => 'другая'], $this->csrfHeaders());
+        $conflictTitle = 'Конфликт '.bin2hex(random_bytes(4));
+        self::assertCreated($this->post('/products', ['title' => $conflictTitle, 'metricId' => $other->toArray()['id'], 'metricRate' => '1'], $this->csrfHeaders()));
+        do {
+            $newTitle = 'Новый '.bin2hex(random_bytes(4));
+        } while (hash('sha256', mb_strtolower($newTitle)) > hash('sha256', mb_strtolower($conflictTitle)));
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад отката', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
+        $document = $this->post('/inventory-documents', ['warehouseId' => $warehouse->toArray()['id'], 'number' => 'Откат', 'documentDate' => '2026-10-14'], $this->csrfHeaders());
+        $id = $document->toArray()['id'];
+        foreach ([$newTitle, $conflictTitle] as $title) {
+            self::assertCreated($this->post('/inventory-documents/'.$id.'/lines', ['title' => $title, 'metricId' => $unitId, 'quantity' => '1'], $this->csrfHeaders()));
+        }
+        $response = $this->post('/inventory-documents/'.$id.'/post', [], $this->csrfHeaders());
+        self::assertStatus($response, 409);
+        self::assertSame('inventory_line_product_conflict', $response->toArray(false)['type']);
+        $products = $this->em()->getRepository(\Cortex\Module\Catalog\Domain\Entity\Product::class);
+        self::assertNull($products->findOneBy(['title' => $newTitle]));
+        self::assertSame('draft', $this->get('/inventory-documents/'.$id)->toArray()['status']);
+        $balances = $this->get('/warehouses/'.$warehouse->toArray()['id'].'/balances')->toArray();
+        self::assertEmpty($balances['hydra:member'] ?? $balances);
+    }
+
     public function testWarehouseGridCollectionAndLegacyPagination(): void
     {
         $actor = $this->createUser();
         self::assertOk($this->login($actor));
+        $customer = new Customer('Заказчик', $actor);
+        $contract = new Contract('Договор', 'Москва', null, null, $actor, $actor, $customer);
+        $this->em()->persist($customer);
+        $this->em()->persist($contract);
+        $this->em()->flush();
+        $contractId = $contract->getId()->toRfc4122();
         $suffix = bin2hex(random_bytes(4));
-        $warehouseA = $this->post('/warehouses', ['title' => 'Склад A '.$suffix, 'address' => 'Москва'], $this->csrfHeaders());
+        $warehouseA = $this->post('/warehouses', ['title' => 'Склад A '.$suffix, 'address' => 'Москва', 'contractId' => $contractId], $this->csrfHeaders());
         self::assertCreated($warehouseA);
-        $warehouseZ = $this->post('/warehouses', ['title' => 'Склад Z '.$suffix, 'address' => 'Тула'], $this->csrfHeaders());
+        $warehouseZ = $this->post('/warehouses', ['title' => 'Склад Z '.$suffix, 'address' => 'Тула', 'contractId' => $contractId], $this->csrfHeaders());
         self::assertCreated($warehouseZ);
 
         $grid = $this->get('/warehouses?filter%5Bquery%5D='.$suffix.'&sort%5Btitle%5D=desc&perPage=30');
@@ -109,6 +295,49 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertTrue(array_is_list($legacyData) || isset($legacyData['hydra:member']) || isset($legacyData['member']) || isset($legacyData['collection']));
     }
 
+    public function testWarehouseFiltersAndSoftDelete(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $customer = new Customer('Заказчик склада', $actor);
+        $contract = new Contract('Договор склада', 'Москва', null, null, $actor, $actor, $customer);
+        $estimate = new Estimate('Смета склада');
+        $estimate->assignTo($contract);
+        $warehouse = new Warehouse('Склад договора', 'Описание', 'Москва', null, null, $actor, $contract);
+        foreach ([$customer, $contract, $estimate, $warehouse] as $entity) {
+            $this->em()->persist($entity);
+        }
+        $this->em()->flush();
+        $id = (string) $warehouse->getId();
+        $contractId = $contract->getId()->toRfc4122();
+        $estimateId = $estimate->getId()->toRfc4122();
+
+        $grid = $this->get('/warehouses?filter%5BcontractId%5D='.$contractId.'&filter%5BestimateId%5D='.$estimateId);
+        self::assertOk($grid);
+        $data = $grid->toArray();
+        self::assertSame(1, $data['meta']['total']);
+        self::assertSame($id, $data['collection'][0]['id']);
+        self::assertContains($contractId, array_column($data['table']['filters'][0]['items'], 'id'));
+        self::assertContains($estimateId, array_column($data['table']['filters'][1]['items'], 'id'));
+        self::assertSame(0, $this->get('/warehouses?filter%5BestimateId%5D='.Uuid::v7()->toRfc4122())->toArray()['meta']['total']);
+        self::assertStatus($this->get('/warehouses?filter%5BestimateId%5D=invalid'), 400);
+        $created = $this->post('/warehouses', ['title' => 'Новый склад договора', 'address' => 'Москва', 'contractId' => $contractId], $this->csrfHeaders());
+        self::assertCreated($created);
+        self::assertSame($contractId, $created->toArray()['contractId']);
+        self::assertUnprocessable($this->post('/warehouses', ['title' => 'Без договора', 'address' => 'Москва'], $this->csrfHeaders()));
+        $updated = $this->put('/warehouses/'.$id, ['title' => 'Новое название', 'address' => 'Тула', 'description' => 'Описание'], $this->csrfHeaders());
+        self::assertOk($updated);
+        self::assertSame($contractId, $updated->toArray()['contractId']);
+        self::assertUnprocessable($this->put('/warehouses/'.$id, ['title' => 'Новое название', 'address' => 'Тула', 'contractId' => Uuid::v7()->toRfc4122()], $this->csrfHeaders()));
+        self::assertUnprocessable($this->put('/warehouses/'.$id, ['title' => 'Новое название', 'address' => 'Тула', 'contractId' => null], $this->csrfHeaders()));
+        $relinked = $this->put('/warehouses/'.$id, ['title' => 'Новое название', 'address' => 'Тула', 'contractId' => $contractId], $this->csrfHeaders());
+        self::assertOk($relinked);
+        self::assertSame($contractId, $relinked->toArray()['contractId']);
+        self::assertNoContent($this->delete('/warehouses/'.$id, $this->csrfHeaders()));
+        self::assertNotFound($this->get('/warehouses/'.$id));
+        self::assertSame(1, $this->get('/warehouses?filter%5BcontractId%5D='.$contractId)->toArray()['meta']['total']);
+    }
+
     /** @return array{string, string} */
     private function createProduct(User $actor): array
     {
@@ -120,6 +349,18 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertCreated($product);
 
         return [$unitId, $product->toArray()['id']];
+    }
+
+    private function createWarehouseContract(User $actor): Contract
+    {
+        $actor = $this->em()->getReference(User::class, $actor->getId());
+        $customer = new Customer('Заказчик склада', $actor);
+        $contract = new Contract('Договор '.bin2hex(random_bytes(4)), 'Москва', null, null, $actor, $actor, $customer);
+        $this->em()->persist($customer);
+        $this->em()->persist($contract);
+        $this->em()->flush();
+
+        return $contract;
     }
 
     public function testWarehouseRejectsIncompleteCoordinatesAndViewIsRestricted(): void
@@ -140,7 +381,7 @@ final class InventoryApiTest extends IdentityApiTestCase
         $actor = $this->createUser();
         self::assertOk($this->login($actor));
         [, $productId] = $this->createProduct($actor);
-        $warehouse = $this->post('/warehouses', ['title' => 'Склад удаления', 'address' => 'Москва'], $this->csrfHeaders());
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад удаления', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
         $warehouseId = $warehouse->toArray()['id'];
         $document = $this->post(
             '/inventory-documents',
@@ -160,7 +401,7 @@ final class InventoryApiTest extends IdentityApiTestCase
         $actor = $this->createUser();
         self::assertOk($this->login($actor));
         [$unitId, $productId] = $this->createProduct($actor);
-        $warehouse = $this->post('/warehouses', ['title' => 'Склад проведения', 'address' => 'Москва'], $this->csrfHeaders());
+        $warehouse = $this->post('/warehouses', ['title' => 'Склад проведения', 'address' => 'Москва', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
         $warehouseId = $warehouse->toArray()['id'];
         $document = $this->post('/inventory-documents', [
             'warehouseId' => $warehouseId,
@@ -169,9 +410,11 @@ final class InventoryApiTest extends IdentityApiTestCase
         ], $this->csrfHeaders());
         self::assertCreated($document);
         $documentId = $document->toArray()['id'];
+        $zone = $this->post('/warehouse-zones', ['code' => 'REV-'.bin2hex(random_bytes(4)), 'title' => 'Зона отмены'], $this->csrfHeaders());
         self::assertCreated($this->post('/inventory-documents/'.$documentId.'/lines', [
             'productId' => $productId,
             'quantity' => '12.5000',
+            'zoneId' => $zone->toArray()['id'],
         ], $this->csrfHeaders()));
 
         $posted = $this->post('/inventory-documents/'.$documentId.'/post', [], $this->csrfHeaders());
@@ -186,7 +429,7 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertSame('12.5000', $items[0]['quantity']);
         self::assertSame($unitId, $items[0]['metricId']);
 
-        $secondWarehouse = $this->post('/warehouses', ['title' => 'Второй склад', 'address' => 'Тула'], $this->csrfHeaders());
+        $secondWarehouse = $this->post('/warehouses', ['title' => 'Второй склад', 'address' => 'Тула', 'contractId' => $this->createWarehouseContract($actor)->getId()->toRfc4122()], $this->csrfHeaders());
         $secondWarehouseId = $secondWarehouse->toArray()['id'];
         $secondDocument = $this->post('/inventory-documents', [
             'warehouseId' => $secondWarehouseId,
@@ -207,6 +450,9 @@ final class InventoryApiTest extends IdentityApiTestCase
         self::assertSame('posted', $reversalData['status']);
         self::assertSame($documentId, $reversalData['reversesDocumentId']);
         self::assertSame('Ошибочный приход', $reversalData['reversalReason']);
+        $reversedLines = $this->get('/inventory-documents/'.$reversalData['id'].'/lines')->toArray();
+        $reversedLines = $reversedLines['hydra:member'] ?? $reversedLines;
+        self::assertSame($zone->toArray()['id'], $reversedLines[0]['zoneId']);
         self::assertSame(
             $reversalData['id'],
             $this->post('/inventory-documents/'.$documentId.'/reverse', ['reason' => 'Повтор'], $this->csrfHeaders())->toArray()['id']

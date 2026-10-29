@@ -106,6 +106,7 @@ function indexErrors(errors: DynamicFormError[]): Record<string, string> {
 					@option-select="emit('field-select', field.name, $event)"
 				/>
 			</UFormField>
+			<slot name="after-fields" />
 		</div>
 		<div v-if="$slots.actions || submitLabel" class="dynamic-form__actions">
 			<slot name="actions" :state="state" :dirty-fields="dirtyFields()" :submit="handleSubmit">

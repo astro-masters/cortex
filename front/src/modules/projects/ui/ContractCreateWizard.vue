@@ -26,6 +26,7 @@
 	const documentLinked = ref(false)
 	const documentSkipped = ref(false)
 	const selectedResponsibleTitle = ref('')
+	const selectedResponsible = ref<UserResource | null>(null)
 	const localFieldErrors = ref<Record<string, string>>({})
 
 	const stepItems = [
@@ -158,6 +159,7 @@
 		wizard.setCreateResponsibleMode(value)
 		if (value) {
 			selectedResponsibleTitle.value = ''
+			selectedResponsible.value = null
 			try {
 				await wizard.loadResponsibleDefinition()
 			} catch (error) {
@@ -167,6 +169,7 @@
 	}
 
 	function setResponsible(user: UserResource): void {
+		selectedResponsible.value = user
 		wizard.setSelectedResponsible(user.id)
 		selectedResponsibleTitle.value = `${user.fio} · ${user.email}`
 	}
@@ -193,7 +196,7 @@
 				<h1>Новый договор</h1>
 				<p>Заполните четыре шага. Данные сохраняются по мере прохождения мастера.</p>
 			</div>
-			<UButton aria-label="Сбросить мастер" color="neutral" icon="i-lucide-x" variant="outline" @click="wizard.reset">Сбросить</UButton>
+			<UButton aria-label="Сбросить мастер" color="neutral" icon="i-lucide-x" variant="outline" @click="wizard.reset(); selectedResponsible = null; selectedResponsibleTitle = ''">Сбросить</UButton>
 		</header>
 
 		<div v-if="wizard.loading.value" class="contract-wizard__loading">
@@ -330,6 +333,8 @@
 						<div><h2>Ответственный</h2><p>Выберите пользователя или создайте карточку с обязательными контактами и ролью.</p></div>
 					</div>
 					<ResponsibleSelectOrCreate
+						:selected-user="selectedResponsible"
+						:create-mode="wizard.createResponsibleMode.value"
 						:busy="wizard.saving.value"
 						:form="wizard.responsibleForm.value"
 						:state="wizard.responsibleState.value"

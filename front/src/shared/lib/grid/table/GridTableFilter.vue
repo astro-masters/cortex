@@ -92,6 +92,23 @@
 		return String(value ?? '')
 	}
 
+	function visibleField(field: GridTableFilterField): boolean {
+		return !field.dependsOn || hasValue(draft.value[field.dependsOn])
+	}
+
+	function resolvedField(field: GridTableFilterField): GridTableFilterField {
+		if (!field.dependsOn) return field
+		const parentValue = draft.value[field.dependsOn]
+		return { ...field, items: field.items?.filter(item => item[field.dependsOn!] === parentValue) }
+	}
+
+	function updateField(name: string, value: FormState[string]): void {
+		if (draft.value[name] !== value) {
+			for (const field of props.fields) if (field.dependsOn === name) delete draft.value[field.name]
+		}
+		draft.value[name] = value
+	}
+
 	function apply(): void {
 		applied.value = compactValues(draft.value)
 		open.value = false
@@ -118,6 +135,7 @@
 	function removeField(name: string): void {
 		const next = { ...applied.value }
 		delete next[name]
+		for (const field of props.fields) if (field.dependsOn === name) delete next[field.name]
 		applied.value = next
 		draft.value = { ...next }
 		emitFilter()
@@ -169,17 +187,17 @@
 								<UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Закрыть фильтр" @click="close" />
 							</header>
 							<div class="grid-table-filter__fields">
-								<div v-for="field in fields" :key="field.name" class="grid-table-filter__field">
+								<div v-for="field in fields.filter(visibleField)" :key="field.name" class="grid-table-filter__field">
 									<label v-if="resolveFieldWidget(field, getPropertySchema(schema, field.name)) !== 'checkbox'" class="grid-table-filter__label">{{ getFieldLabel(definition, field) }}</label>
 									<component
 										:is="renderers[resolveFieldWidget(field, getPropertySchema(schema, field.name))]"
-										:field="field"
+										:field="resolvedField(field)"
 										:property-schema="getPropertySchema(schema, field.name)"
 										:model-value="draft[field.name]"
 										:root-schema="schema"
 										v-bind="resolveFieldWidget(field, getPropertySchema(schema, field.name)) === 'checkbox' ? { label: getFieldLabel(definition, field) } : {}"
 										:options-loader="optionsLoader"
-										@update:model-value="draft[field.name] = $event"
+										@update:model-value="updateField(field.name, $event)"
 									/>
 								</div>
 							</div>

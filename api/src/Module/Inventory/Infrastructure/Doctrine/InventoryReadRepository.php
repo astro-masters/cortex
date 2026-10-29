@@ -58,9 +58,11 @@ final readonly class InventoryReadRepository
             'SELECT p.id AS product_id, p.title AS product_title, p.metric_id, m.title AS metric_title, '
             .'SUM(COALESCE(b.quantity, 0.0000)) AS quantity, '
             .'COUNT(DISTINCT w.id) FILTER (WHERE COALESCE(b.quantity, 0.0000) > 0) AS warehouse_count, '
-            .'COALESCE(string_agg(DISTINCT w.title, \' · \' ORDER BY w.title) FILTER (WHERE COALESCE(b.quantity, 0.0000) > 0), \'\') AS warehouse_titles '
+            .'COALESCE(string_agg(DISTINCT w.title, \' · \' ORDER BY w.title) FILTER (WHERE COALESCE(b.quantity, 0.0000) > 0), \'\') AS warehouse_titles, '
+            .'COALESCE(string_agg(DISTINCT c.number, \' · \' ORDER BY c.number) FILTER (WHERE COALESCE(b.quantity, 0.0000) > 0), \'\') AS contract_numbers '
             .'FROM inventory_warehouse_product wp JOIN catalog_product p ON p.id = wp.product_id '
             .'JOIN catalog_measurement_unit m ON m.id = p.metric_id JOIN inventory_warehouse w ON w.id = wp.warehouse_id '
+            .'LEFT JOIN project_contract c ON c.id = w.contract_id '
             .'LEFT JOIN inventory_stock_balance b ON b.warehouse_product_id = wp.id '
             .$where.' GROUP BY p.id, p.title, p.metric_id, m.title ORDER BY '.implode(', ', $order)
             .' LIMIT :limit OFFSET :offset',
@@ -171,6 +173,10 @@ final readonly class InventoryReadRepository
         if (isset($grid->filters['query'])) {
             $conditions[] = 'p.title ILIKE :query';
             $parameters['query'] = '%'.$grid->filters['query'].'%';
+        }
+        if (isset($grid->filters['contractId'])) {
+            $conditions[] = 'w.contract_id = :contract';
+            $parameters['contract'] = $grid->filters['contractId'];
         }
         if (isset($grid->filters['warehouseId'])) {
             $conditions[] = 'w.id = :warehouse';

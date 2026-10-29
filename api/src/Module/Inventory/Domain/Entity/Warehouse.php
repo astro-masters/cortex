@@ -118,12 +118,13 @@ class Warehouse
         return $this->deletedAt;
     }
 
-    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor): void
+    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract): void
     {
         if ($this->deletedAt !== null) {
             throw new \DomainException('Удалённый склад нельзя изменить.');
         }
         $this->title = $title;
+        $this->contract = $contract;
         $this->description = $description;
         $this->address = $address;
         $this->latitude = $latitude;

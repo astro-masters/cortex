@@ -11,6 +11,9 @@ use Cortex\Module\Catalog\Domain\Entity\MeasurementUnit;
 use Cortex\Module\Catalog\Domain\Entity\MeasurementUnitAlias;
 use Cortex\Module\Catalog\Domain\Entity\Product;
 use Cortex\Module\Estimate\Api\Dto\UpdateEstimateImportRowRequest;
+use Cortex\Module\Estimate\Api\Dto\EstimateImportCatalogResolutionRequest;
+use Cortex\Module\Estimate\Application\Exception\EstimateException;
+use Cortex\Module\Estimate\Application\Service\EstimateImportCatalogResolutionManager;
 use Cortex\Module\Estimate\Application\Service\EstimateImportRowEditor;
 use Cortex\Module\Estimate\Application\Service\EstimateImportPreviewNormalizer;
 use Cortex\Module\Estimate\Application\Service\EstimateImportPreviewTotals;
@@ -148,7 +151,14 @@ final class EstimateImportParserTest extends FeatureTestCase
         $this->em()->persist(new EstimateImportIssue($import, $rows[1]->getExcelRow(), 'D', \Cortex\Module\Estimate\Domain\Enum\EstimateImportIssueSeverity::Error, 'catalog_unit_unknown'));
         $import->markPreviewReady(3, 2, 0);
         $this->em()->flush();
-        $this->service(EstimateImportPreviewNormalizer::class)->refresh($import);
+        $manager = $this->service(EstimateImportCatalogResolutionManager::class);
+        try {
+            $manager->resolve($import, new EstimateImportCatalogResolutionRequest((string) $rows[2]->getId(), 'update_catalog_rate'));
+            self::fail('Изменение нормы каталога из импорта должно быть запрещено.');
+        } catch (EstimateException $exception) {
+            self::assertSame('estimate_catalog_resolution_not_required', $exception->getErrorCode());
+        }
+        $manager->resolve($import, new EstimateImportCatalogResolutionRequest((string) $rows[2]->getId()));
         self::assertSame(1, $import->getErrorsCount());
         $remaining = $this->repo(EstimateImportIssue::class)->findBy(['import' => $import]);
         self::assertCount(1, $remaining);

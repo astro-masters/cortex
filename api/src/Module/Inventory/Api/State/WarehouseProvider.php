@@ -32,10 +32,13 @@ final readonly class WarehouseProvider implements ProviderInterface
                 throw new \LogicException('Запрос коллекции складов недоступен.');
             }
             if (!$request->query->has('itemsPerPage')) {
-                $grid = GridQuery::fromRequest($request, ['query', 'contractId'], ['title', 'address'], 30);
+                $grid = GridQuery::fromRequest($request, ['query', 'contractId', 'estimateId'], ['title', 'address'], 30);
 
                 if (isset($grid->filters['contractId']) && !Uuid::isValid($grid->filters['contractId'])) {
                     throw new BadRequestHttpException('Некорректный идентификатор договора.');
+                }
+                if (isset($grid->filters['estimateId']) && !Uuid::isValid($grid->filters['estimateId'])) {
+                    throw new BadRequestHttpException('Некорректный идентификатор сметы.');
                 }
 
                 return new GridCollectionResponse([
@@ -45,7 +48,10 @@ final readonly class WarehouseProvider implements ProviderInterface
                         ['key' => 'title', 'label' => 'Название', 'sortable' => true],
                         ['key' => 'address', 'label' => 'Адрес', 'sortable' => true, 'wrap' => true],
                     ],
-                    'filters' => [],
+                    'filters' => [
+                        ['name' => 'contractId', 'key' => 'contractId', 'widget' => 'select', 'label' => 'Договор', 'placeholder' => 'Все договоры', 'items' => array_map(static fn($contract): array => ['id' => $contract->getId()->toRfc4122(), 'title' => $contract->getNumber()], $this->warehouses->findGridContracts())],
+                        ['name' => 'estimateId', 'key' => 'estimateId', 'widget' => 'select', 'label' => 'Смета', 'placeholder' => 'Все сметы', 'items' => array_map(static fn($estimate): array => ['id' => $estimate->getId()->toRfc4122(), 'title' => $estimate->getName()], $this->warehouses->findGridEstimates())],
+                    ],
                     'pagination' => ['defaultPerPage' => 30, 'allowedPerPage' => [30, 50, 100]],
                 ], array_map($this->resources->create(...), $this->warehouses->findGridPage($grid)), $grid, $this->warehouses->countGrid($grid));
             }

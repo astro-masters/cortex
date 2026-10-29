@@ -16,6 +16,7 @@ export async function searchUsers(client: ApiClient, query: string, signal?: Abo
     return parseCollection(await client.get<unknown>('/users', {
         params: { query, itemsPerPage: 20 },
         signal,
+        skipErrorHandler: true,
     }), 'пользователей')
 }
 

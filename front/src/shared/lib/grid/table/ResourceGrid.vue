@@ -30,13 +30,15 @@
 		meta: { page: number; perPage: number; total: number; cntPages: number }
 	}
 
-	const props = defineProps<{
+	const props = withDefaults(defineProps<{
 		uri: string
 		empty?: string
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
 		withRowActions?: boolean
-	}>()
+	}>(), {
+		withRowActions: true,
+	})
 	defineSlots<Record<string, (scope: any) => any>>()
 
 	const client = useApiClient()

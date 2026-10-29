@@ -54,6 +54,10 @@ export async function loadMeasurementUnits(client: ApiClient): Promise<Measureme
 	}
 }
 
+export function createMeasurementUnit(client: ApiClient, data: Pick<MeasurementUnit, 'code' | 'title'>): Promise<MeasurementUnit> {
+	return client.post<MeasurementUnit>('/measurement-units', data)
+}
+
 export function createProduct(client: ApiClient, data: Pick<Product, 'title' | 'metricId' | 'metricRate'>): Promise<Product> {
 	return client.post<Product>('/products', data)
 }

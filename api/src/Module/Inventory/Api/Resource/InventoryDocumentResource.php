@@ -95,6 +95,9 @@ final readonly class InventoryDocumentResource
         public string $userUpdatedId,
         public ?string $reversalDocumentId = null,
         public ?string $reversalDocumentNumber = null,
+        public ?string $estimateVersionId = null,
+        public ?string $sourceExternalId = null,
+        public ?string $sourceHash = null,
     ) {
     }
 }

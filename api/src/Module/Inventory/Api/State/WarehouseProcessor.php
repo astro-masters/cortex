@@ -18,6 +18,7 @@ use Cortex\Module\Inventory\Application\Service\WarehouseResourceFactory;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\WarehouseRepository;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProcessorInterface<object|null, WarehouseResource|null> */
 final readonly class WarehouseProcessor implements ProcessorInterface
@@ -57,6 +58,9 @@ final readonly class WarehouseProcessor implements ProcessorInterface
             throw new \LogicException('Некорректные данные склада.');
         }
 
-        return $this->resources->create($this->manager->update($warehouse, $data, $actor));
+        $request = $context['request'] ?? null;
+        $contractProvided = $request instanceof Request && array_key_exists('contractId', $request->toArray());
+
+        return $this->resources->create($this->manager->update($warehouse, $data, $actor, $contractProvided));
     }
 }

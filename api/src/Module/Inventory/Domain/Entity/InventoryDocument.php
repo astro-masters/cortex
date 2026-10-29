@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Module\Inventory\Domain\Entity;
 
 use Cortex\Module\FileStorage\Domain\Entity\StoredFile;
+use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentStatus;
 use Cortex\Module\Inventory\Domain\Enum\InventoryDocumentType;
@@ -33,6 +34,15 @@ class InventoryDocument
     #[ORM\ManyToOne(targetEntity: StoredFile::class)]
     #[ORM\JoinColumn(name: 'source_file_id', nullable: true, onDelete: 'RESTRICT')]
     private ?StoredFile $sourceFile;
+    #[ORM\ManyToOne(targetEntity: EstimateVersion::class)]
+    #[ORM\JoinColumn(name: 'estimate_version_id', nullable: true, onDelete: 'RESTRICT')]
+    private ?EstimateVersion $estimateVersion = null;
+    #[ORM\Column(name: 'source_external_id', length: 500, nullable: true)]
+    private ?string $sourceExternalId = null;
+    #[ORM\Column(name: 'source_hash', length: 64, nullable: true)]
+    private ?string $sourceHash = null;
+    #[ORM\Column(name: 'import_request_hash', length: 64, nullable: true)]
+    private ?string $importRequestHash = null;
     #[ORM\OneToOne(targetEntity: self::class)]
     #[ORM\JoinColumn(name: 'reverses_document_id', nullable: true, onDelete: 'RESTRICT')]
     private ?self $reversesDocument = null;
@@ -87,6 +97,7 @@ class InventoryDocument
             $actor,
         );
         $document->type = InventoryDocumentType::ReceiptReversal;
+        $document->estimateVersion = $source->estimateVersion;
         $document->status = InventoryDocumentStatus::Posted;
         $document->reversesDocument = $source;
         $document->reversalReason = $reason;
@@ -109,6 +120,38 @@ class InventoryDocument
     public function getSourceFile(): ?StoredFile
     {
         return $this->sourceFile;
+    }
+
+    public function getEstimateVersion(): ?EstimateVersion
+    {
+        return $this->estimateVersion;
+    }
+
+    public function setEstimateVersion(?EstimateVersion $version): void
+    {
+        $this->estimateVersion = $version;
+    }
+
+    public function setImportSource(string $externalId, string $hash, string $requestHash): void
+    {
+        $this->sourceExternalId = $externalId;
+        $this->sourceHash = $hash;
+        $this->importRequestHash = $requestHash;
+    }
+
+    public function getImportRequestHash(): ?string
+    {
+        return $this->importRequestHash;
+    }
+
+    public function getSourceExternalId(): ?string
+    {
+        return $this->sourceExternalId;
+    }
+
+    public function getSourceHash(): ?string
+    {
+        return $this->sourceHash;
     }
 
     public function getType(): InventoryDocumentType
