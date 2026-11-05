@@ -66,6 +66,13 @@ export interface ProductStockMovement {
 	warehouseTitle: string
 	quantityDelta: string
 	documentType: string
+	actorName: string
+	createdAt: string
+	destinationWarehouseTitle: string | null
+}
+
+export function transferInventory(client: ApiClient, data: { productId: string; sourceWarehouseId: string; destinationWarehouseId: string; quantity: string }): Promise<unknown> {
+	return client.post('/inventory-transfers', data)
 }
 
 export interface Warehouse {
@@ -80,6 +87,7 @@ export interface Warehouse {
 	userCreatedId: string
 	userUpdatedId: string
 	contractId: string | null
+	responsibleUserId: string
 }
 
 export interface WarehouseWriteData {
@@ -89,6 +97,11 @@ export interface WarehouseWriteData {
 	address: string
 	latitude: string | null
 	longitude: string | null
+	responsibleUserId: string
+}
+
+export function loadWarehouse(client: ApiClient, id: string): Promise<Warehouse> {
+	return client.get<Warehouse>(`/warehouses/${id}`)
 }
 
 export interface InventoryDocument {

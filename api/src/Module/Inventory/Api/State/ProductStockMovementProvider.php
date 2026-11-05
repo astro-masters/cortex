@@ -34,6 +34,9 @@ final readonly class ProductStockMovementProvider implements ProviderInterface
             (string)$row['warehouse_title'],
             (string)$row['quantity_delta'],
             (string)$row['document_type'],
+            (string)$row['actor_name'],
+            (string)$row['created_at'],
+            isset($row['destination_warehouse_title']) ? (string)$row['destination_warehouse_title'] : null,
         ), $this->inventory->findProductMovements($productId));
     }
 }

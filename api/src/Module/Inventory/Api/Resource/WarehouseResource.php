@@ -67,6 +67,7 @@ final readonly class WarehouseResource
         public string $userCreatedId,
         public string $userUpdatedId,
         public ?string $contractId,
+        public ?string $responsibleUserId,
     ) {
     }
 }

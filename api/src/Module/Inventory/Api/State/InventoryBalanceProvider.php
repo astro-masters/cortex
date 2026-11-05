@@ -28,6 +28,13 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
         if (!$request instanceof Request) {
             throw new \LogicException('Запрос остатков недоступен.');
         }
+        if ($request->query->has('warehouseId')) {
+            $filters = $request->query->all('filter');
+            if (!array_key_exists('warehouseId', $filters)) {
+                $filters['warehouseId'] = $request->query->get('warehouseId');
+                $request->query->set('filter', $filters);
+            }
+        }
         $grid = GridQuery::fromRequest($request, ['query', 'contractId', 'warehouseId', 'positive'], ['productTitle', 'metricTitle', 'quantity', 'warehouseCount'], 30);
         if (isset($grid->filters['contractId']) && !Uuid::isValid($grid->filters['contractId'])) {
             throw new BadRequestHttpException('Недопустимый договор.');

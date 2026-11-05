@@ -20,6 +20,48 @@ use Cortex\Module\Project\Domain\Entity\Customer;
 
 final class InventoryApiTest extends IdentityApiTestCase
 {
+    public function testInventoryTransferAcceptsNumericQuantityAndMovesPartialBalance(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [, $productId] = $this->createProduct($actor);
+        $contract = $this->createWarehouseContract($actor);
+        $contractId = $contract->getId()->toRfc4122();
+        $source = $this->post('/warehouses', ['title' => 'Источник '.bin2hex(random_bytes(3)), 'address' => 'Москва', 'contractId' => $contractId], $this->csrfHeaders());
+        $destination = $this->post('/warehouses', ['title' => 'Назначение '.bin2hex(random_bytes(3)), 'address' => 'Тула', 'contractId' => $contractId], $this->csrfHeaders());
+        self::assertCreated($source);
+        self::assertCreated($destination);
+
+        $document = $this->post('/inventory-documents', ['warehouseId' => $source->toArray()['id'], 'number' => 'Перемещение тест', 'documentDate' => '2026-11-05'], $this->csrfHeaders());
+        self::assertCreated($document);
+        $line = $this->post('/inventory-documents/'.$document->toArray()['id'].'/lines', ['productId' => $productId, 'quantity' => '150'], $this->csrfHeaders());
+        self::assertCreated($line);
+        self::assertCreated($this->post('/inventory-documents/'.$document->toArray()['id'].'/post', [], $this->csrfHeaders()));
+
+        $transfer = $this->post('/inventory-transfers', [
+            'productId' => $productId,
+            'sourceWarehouseId' => $source->toArray()['id'],
+            'destinationWarehouseId' => $destination->toArray()['id'],
+            'quantity' => 100,
+        ], $this->csrfHeaders());
+        self::assertCreated($transfer);
+        self::assertSame('100', $transfer->toArray()['quantity']);
+
+        $balances = $this->get('/products/'.$productId.'/inventory-balances')->toArray();
+        $balances = $balances['hydra:member'] ?? $balances;
+        $quantities = array_column($balances, 'quantity', 'warehouseId');
+        self::assertSame('50.0000', $quantities[$source->toArray()['id']]);
+        self::assertSame('100.0000', $quantities[$destination->toArray()['id']]);
+
+        $history = $this->get('/products/'.$productId.'/inventory-movements')->toArray();
+        $history = $history['hydra:member'] ?? $history;
+        $movement = array_values(array_filter($history, static fn(array $item): bool => $item['documentType'] === 'transfer'))[0];
+        self::assertSame('100.0000', $movement['quantityDelta']);
+        self::assertSame($actor->getFio(), $movement['actorName']);
+        self::assertSame($destination->toArray()['title'], $movement['destinationWarehouseTitle']);
+        self::assertNotEmpty($movement['createdAt']);
+    }
+
     public function testDraftListFiltersWarehouseAndOrdersByCreation(): void
     {
         $actor = $this->createUser();

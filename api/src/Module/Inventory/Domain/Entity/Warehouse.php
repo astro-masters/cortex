@@ -41,10 +41,13 @@ class Warehouse
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(name: 'user_updated_id', nullable: false, onDelete: 'RESTRICT')]
     private User $userUpdated;
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'user_responsible_id', nullable: false, onDelete: 'RESTRICT')]
+    private ?User $userResponsible = null;
     #[ORM\Column(name: 'deleted_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $deletedAt = null;
 
-    public function __construct(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract = null)
+    public function __construct(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract = null, ?User $responsible = null)
     {
         $this->contract = $contract;
         $this->title = $title;
@@ -54,6 +57,7 @@ class Warehouse
         $this->longitude = $longitude;
         $this->userCreated = $actor;
         $this->userUpdated = $actor;
+        $this->userResponsible = $responsible ?? $actor;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $this->updatedAt = $this->createdAt;
     }
@@ -113,12 +117,17 @@ class Warehouse
         return $this->userUpdated;
     }
 
+    public function getUserResponsible(): ?User
+    {
+        return $this->userResponsible;
+    }
+
     public function getDeletedAt(): ?DateTimeImmutable
     {
         return $this->deletedAt;
     }
 
-    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract): void
+    public function update(string $title, ?string $description, string $address, ?string $latitude, ?string $longitude, User $actor, ?Contract $contract, ?User $responsible): void
     {
         if ($this->deletedAt !== null) {
             throw new \DomainException('Удалённый склад нельзя изменить.');
@@ -130,6 +139,7 @@ class Warehouse
         $this->latitude = $latitude;
         $this->longitude = $longitude;
         $this->userUpdated = $actor;
+        $this->userResponsible = $responsible;
         $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 

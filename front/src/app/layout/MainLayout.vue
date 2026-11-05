@@ -40,7 +40,6 @@
 		{
 			label: 'Склад',
 			items: [
-				{ to: '/inventory', label: 'Остатки', icon: 'i-lucide-boxes' },
 				{ to: '/documents', label: 'Документы', icon: 'i-lucide-files' },
 				{ to: '/warehouses', label: 'Склады', icon: 'i-lucide-warehouse' },
 			],
