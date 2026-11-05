@@ -13,7 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    UAlert: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']
+    UAlert: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']
     UApp: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UBadge: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Badge.vue')['default']
     UButton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Button.vue')['default']
@@ -31,7 +31,7 @@ declare module 'vue' {
     UPopover: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Popover.vue')['default']
     UProgress: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Progress.vue')['default']
     USelect: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
-    USelectMenu: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/SelectMenu.vue')['default']
+    USelectMenu: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/SelectMenu.vue')['default']
     USidebar: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Sidebar.vue')['default']
     USkeleton: typeof import('./node_modules/.pnpm/@nuxt+ui@4.12.0_e1435bc6e209cf18a4ab11e8a85adca9/node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']
     UStepper: typeof import('./node_modules/.pnpm/@nuxt+ui@4.11.3_bb58aaa1432c067acc547feb60cc00c8/node_modules/@nuxt/ui/dist/runtime/components/Stepper.vue')['default']

@@ -3,6 +3,7 @@
 	import { useApiClient } from '@/shared/api'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
+	import AlertModal from '@/shared/ui/AlertModal.vue'
 	import type { DynamicFormDefinition, FormState } from '@/shared/lib/dynamic-form/core'
 	import type { IdentityPermission, IdentityRole } from '../api'
 	import { createRole, deleteRole, loadPermissions, updateRole } from '../api'
@@ -175,18 +176,10 @@
 			</template>
 		</UDrawer>
 
-		<UModal v-model:open="deleteModalOpen" title="Удаление роли" :description="`Роль «${roleToDelete?.name ?? ''}» будет удалена.`">
-			<template #body>
-				<p>Пользователи, которым назначена эта роль, потеряют связанные с ней права доступа.</p>
-				<p v-if="deleteError" class="identity-roles__save-error" role="alert">{{ deleteError }}</p>
-			</template>
-			<template #footer>
-				<div class="identity-roles__form-actions">
-					<UButton color="neutral" variant="outline" :disabled="deleting" @click="deleteModalOpen = false">Отмена</UButton>
-					<UButton color="error" :loading="deleting" @click="removeRole">Удалить роль</UButton>
-				</div>
-			</template>
-		</UModal>
+		<AlertModal v-model="deleteModalOpen" title="Удаление роли"
+			:message="`Роль «${roleToDelete?.name ?? ''}» будет удалена. Пользователи, которым она назначена, потеряют связанные с ней права доступа.`"
+			icon="i-lucide-trash-2" accept-label="Удалить роль" accept-color="error"
+			:busy="deleting" :error="deleteError" @accept="removeRole" />
 	</IdentityPageShell>
 </template>
 
