@@ -16,8 +16,14 @@ const routes: RouteRecordRaw[] = [
 	{
 		path: 'documents/new',
 		name: 'warehouse-document-create',
+		component: () => import('../../pages/UpdReceiptPage.vue'),
+		meta: { title: 'Импорт ЭДО' },
+	},
+	{
+		path: 'documents/manual',
+		name: 'warehouse-document-manual',
 		component: () => import('../../pages/ReceiptCreatePage.vue'),
-		meta: { title: 'Приёмка материалов' },
+		meta: { title: 'Приёмка материалов вручную' },
 	},
 	{
 		path: 'documents/inventory/drafts',

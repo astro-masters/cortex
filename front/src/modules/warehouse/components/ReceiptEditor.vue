@@ -8,7 +8,6 @@
 
 	const router = useRouter()
 	const receipt = useReceiptDraft()
-	const importInput = ref<HTMLInputElement | null>(null)
 	const drawerOpen = ref(false)
 	const drawerKind = ref<'unit' | 'zone'>('unit')
 	const drawerTarget = ref<{ kind: 'row' | 'preview'; index: number } | null>(null)
@@ -65,12 +64,6 @@
 		} catch (cause) { drawerError.value = cause instanceof Error ? cause.message : 'Не удалось создать запись.' } finally { drawerSaving.value = false }
 	}
 
-	async function chooseImport(event: Event): Promise<void> {
-		const input = event.target as HTMLInputElement
-		const file = input.files?.[0]
-		if (file) await receipt.openImport(file)
-		input.value = ''
-	}
 </script>
 
 <template>
@@ -79,14 +72,13 @@
 			<div><h1>Приёмка материалов</h1><span>{{ receipt.posted.value ? 'Проведён' : (receipt.documentId.value ? 'Черновик сохранён' : 'Черновик') }}</span>
 			</div>
 			<div class="receipt-editor__actions">
-				<UButton color="neutral" variant="outline" :loading="receipt.importing.value" :disabled="receipt.posted.value || receipt.saving.value || receipt.posting.value || receipt.loadingDraft.value" @click="importInput?.click()">
+				<UButton color="neutral" variant="outline" :to="{ name: 'warehouse-document-create' }" :disabled="receipt.posted.value || receipt.saving.value || receipt.posting.value || receipt.loadingDraft.value">
 					Импорт XML / ZIP ЭДО
 				</UButton>
 				<UButton color="neutral" variant="outline" icon="i-lucide-files" :to="{ name: 'warehouse-document-drafts' }">Все черновики</UButton>
 				<UButton color="neutral" variant="outline" icon="i-lucide-arrow-left" @click="router.push({ name: 'warehouse-documents' })">К документам
 				</UButton>
 			</div>
-			<input ref="importInput" type="file" accept=".xml,.zip,application/xml,application/zip" hidden @change="chooseImport" />
 		</header>
 		<div v-if="receipt.loading.value" class="receipt-editor__loading">
 			<USkeleton class="h-40 w-full" />

@@ -20,6 +20,70 @@ use Cortex\Module\Project\Domain\Entity\Customer;
 
 final class InventoryApiTest extends IdentityApiTestCase
 {
+    public function testUpdDraftDistributesRowsBetweenContractsAndUsesLatestEstimates(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        [$unitId] = $this->createProduct($actor);
+        $actor = $this->em()->find(User::class, $actor->getId());
+        self::assertInstanceOf(User::class, $actor);
+        $targets = [];
+        foreach (['Первый', 'Второй'] as $name) {
+            $contract = $this->createWarehouseContract($actor);
+            $managedActor = $this->em()->getReference(User::class, $actor->getId());
+            $estimate = new Estimate('Смета '.$name);
+            $estimate->assignTo($contract);
+            $import = new EstimateImport($estimate, Uuid::v7(), str_repeat('a', 64), 'Смета', $managedActor);
+            $import->assignTask(Uuid::v7());
+            $version = new EstimateVersion($estimate, $import, 1);
+            $row = new EstimateImportRow($import, null, 1, 1, EstimateImportRowType::Material, 'М-'.$name, 'Материал '.$name, 'шт', '2', null, null, null, null, null, null);
+            $position = new EstimatePosition($version, null, $row);
+            foreach ([$estimate, $import, $version, $position] as $entity) {
+                $this->em()->persist($entity);
+            }
+            $this->em()->flush();
+            $warehouse = $this->post('/warehouses', ['title' => 'Склад '.$name, 'address' => 'Москва', 'contractId' => $contract->getId()->toRfc4122()], $this->csrfHeaders());
+            self::assertCreated($warehouse);
+            $targets[] = ['contract' => $contract->getId()->toRfc4122(), 'warehouse' => $warehouse->toArray()['id'], 'position' => (string) $position->getId()];
+        }
+        $identifier = 'UPD-DRAFT-'.bin2hex(random_bytes(5));
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><Файл ИдФайл="'.$identifier.'" ВерсФорм="5.03"><Документ Функция="СЧФДОП"><СвСчФакт НомерДок="'.$identifier.'" ДатаДок="26.02.2026"><СвПрод><ИдСв><СвЮЛУч НаимОрг="Продавец"/></ИдСв></СвПрод><СвПокуп><ИдСв><СвЮЛУч НаимОрг="Покупатель"/></ИдСв></СвПокуп></СвСчФакт><ТаблСчФакт><СведТов НомСтр="1" НаимТов="Тестовый кабель '.$identifier.'" НаимЕдИзм="шт" КолТов="2"/><СведТов НомСтр="2" НаимТов="Тестовый крепёж '.$identifier.'" НаимЕдИзм="шт" КолТов="3"/></ТаблСчФакт></Документ></Файл>';
+        $path = tempnam(sys_get_temp_dir(), 'upd-draft-');
+        self::assertIsString($path);
+        file_put_contents($path, $xml);
+        try {
+            $upload = $this->client->request('POST', '/files', ['headers' => $this->csrfHeaders(), 'extra' => ['files' => ['file' => new UploadedFile($path, 'draft.xml', 'application/xml', test: true)]]]);
+            self::assertCreated($upload);
+            $draft = $this->post('/inventory-upd-drafts', ['fileId' => $upload->toArray()['id']], $this->csrfHeaders());
+            self::assertCreated($draft);
+            $id = $draft->toArray()['id'];
+            self::assertCount(2, $draft->toArray()['preview']['lines']);
+            self::assertUnprocessable($this->post('/inventory-upd-drafts/'.$id.'/post', [], $this->csrfHeaders()));
+            $assignments = [];
+            foreach ($targets as $index => $target) {
+                $assignments[(string) ($index + 1)] = ['contractId' => $target['contract'], 'warehouseId' => $target['warehouse'], 'zoneId' => null, 'estimatePositionId' => $target['position'], 'metricId' => $unitId];
+            }
+            self::assertOk($this->put('/inventory-upd-drafts/'.$id, ['assignments' => $assignments], $this->csrfHeaders()));
+            self::assertCount(2, $this->get('/inventory-upd-drafts/'.$id)->toArray()['assignments']);
+            $posted = $this->post('/inventory-upd-drafts/'.$id.'/post', [], $this->csrfHeaders());
+            self::assertCreated($posted);
+            $ids = $posted->toArray()['documentIds'];
+            self::assertCount(2, $ids);
+            foreach ($ids as $index => $documentId) {
+                $document = $this->get('/inventory-documents/'.$documentId)->toArray();
+                self::assertSame('posted', $document['status']);
+                self::assertSame($targets[$index]['warehouse'], $document['warehouseId']);
+                $lines = $this->get('/inventory-documents/'.$documentId.'/lines')->toArray();
+                $lines = $lines['hydra:member'] ?? $lines;
+                self::assertCount(1, $lines);
+                self::assertSame($targets[$index]['position'], $lines[0]['estimatePositionId']);
+            }
+            self::assertSame($ids, $this->post('/inventory-upd-drafts/'.$id.'/post', [], $this->csrfHeaders())->toArray()['documentIds']);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testInventoryTransferAcceptsNumericQuantityAndMovesPartialBalance(): void
     {
         $actor = $this->createUser();

@@ -29,13 +29,13 @@ final readonly class UpdImportManager
 {
     public function __construct(private StoredFileService $files, private StoredFileReaderInterface $reader, private UpdParser $parser, private CatalogProductResolutionInterface $catalog, private MeasurementUnitRepository $units, private InventoryDocumentRepository $documents, private InventoryDocumentManager $documentManager, private InventoryDocumentResourceFactory $factory, private EntityManagerInterface $em) {}
 
-    public function preview(string $fileId, User $actor, string $contractId): UpdPreviewResource
+    public function preview(string $fileId, User $actor, ?string $contractId = null): UpdPreviewResource
     {
         if (!Uuid::isValid($fileId)) {
             throw new InventoryException('Идентификатор файла некорректен.', Response::HTTP_UNPROCESSABLE_ENTITY, 'file_id_invalid');
         }
-        $contract = Uuid::isValid($contractId) ? $this->em->find(Contract::class, Uuid::fromString($contractId)) : null;
-        if ($contract === null || $contract->getDeletedAt() !== null) {
+        $contract = $contractId !== null && Uuid::isValid($contractId) ? $this->em->find(Contract::class, Uuid::fromString($contractId)) : null;
+        if ($contractId !== null && ($contract === null || $contract->getDeletedAt() !== null)) {
             throw new InventoryException('Договор не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_not_found');
         }
         $id = Uuid::fromString($fileId);
@@ -53,7 +53,7 @@ final readonly class UpdImportManager
             throw new InventoryException('Не удалось прочитать файл.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_invalid');
         }
         $parsed = $this->parser->parse($contents);
-        $importedDocument = $this->documents->findImportedSource($contractId, $parsed['number'], $parsed['externalId']);
+        $importedDocument = $contractId !== null ? $this->documents->findImportedSource($contractId, $parsed['number'], $parsed['externalId']) : null;
         if ($importedDocument !== null) {
             $parsed['warnings'][] = 'УПД с этим номером или идентификатором уже импортирован в рамках договора.';
         }
