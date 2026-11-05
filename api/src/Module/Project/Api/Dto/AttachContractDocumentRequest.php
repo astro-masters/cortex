@@ -12,6 +12,8 @@ final readonly class AttachContractDocumentRequest
         #[Assert\NotBlank(message: 'Укажите файл.')]
         #[Assert\Uuid(message: 'Укажите корректный идентификатор файла.')]
         public string $fileId,
+        #[Assert\Choice(choices: ['contract', 'estimate', 'act', 'invoice', 'other'], message: 'Категория документа недопустима.')]
+        public string $category = 'other',
     ) {
     }
 }

@@ -39,6 +39,21 @@ class Customer
     #[ORM\Column(name: 'deleted_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $deletedAt = null;
 
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $kpp = null;
+
+    #[ORM\Column(name: 'legal_address', length: 1000, nullable: true)]
+    private ?string $legalAddress = null;
+
+    #[ORM\Column(name: 'contact_name', length: 255, nullable: true)]
+    private ?string $contactName = null;
+
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $phone = null;
+
+    #[ORM\Column(length: 254, nullable: true)]
+    private ?string $email = null;
+
     public function __construct(string $title, User $actor)
     {
         $this->id = Uuid::v7();
@@ -82,6 +97,41 @@ class Customer
     public function getDeletedAt(): ?DateTimeImmutable
     {
         return $this->deletedAt;
+    }
+
+    public function getKpp(): ?string
+    {
+        return $this->kpp;
+    }
+
+    public function getLegalAddress(): ?string
+    {
+        return $this->legalAddress;
+    }
+
+    public function getContactName(): ?string
+    {
+        return $this->contactName;
+    }
+
+    public function getPhone(): ?string
+    {
+        return $this->phone;
+    }
+
+    public function getEmail(): ?string
+    {
+        return $this->email;
+    }
+
+    public function updateProfile(string $title, ?string $kpp, ?string $legalAddress, ?string $contactName, ?string $phone, ?string $email, User $actor): void
+    {
+        $this->update($title, $actor);
+        $this->kpp = $kpp;
+        $this->legalAddress = $legalAddress;
+        $this->contactName = $contactName;
+        $this->phone = $phone;
+        $this->email = $email;
     }
 
     public function update(string $title, User $actor): void

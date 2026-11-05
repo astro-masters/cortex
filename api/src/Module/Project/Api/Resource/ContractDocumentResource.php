@@ -49,6 +49,9 @@ final readonly class ContractDocumentResource
         public string $mediaType,
         public string $createdAt,
         public string $attachedById,
+        public string $attachedByName,
+        public string $category,
+        public int $size,
     ) {
     }
 }

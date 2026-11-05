@@ -27,6 +27,25 @@ final class CustomerApiTest extends IdentityApiTestCase
         self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
     }
 
+    public function testProfileUpdatesSharedCustomerAndExistingRequisitesAtomically(): void
+    {
+        $customer = $this->post('/customers', ['title' => 'Общий заказчик'], $this->csrfHeaders())->toArray();
+        $id = $customer['id'];
+        $profile = $this->put('/customers/'.$id.'/profile', [
+            'title' => 'Обновлённый заказчик', 'inn' => '7701234567', 'ogrn' => '1027700123456',
+            'kpp' => '770101001', 'legalAddress' => 'Москва', 'contactName' => 'Иван Петров',
+            'phone' => '+79990000000', 'email' => 'ivan@example.com',
+        ], $this->csrfHeaders());
+        self::assertOk($profile);
+        self::assertSame('7701234567', $profile->toArray()['inn']);
+        self::assertSame('Иван Петров', $this->get('/customers/'.$id.'/profile')->toArray()['contactName']);
+        self::assertCount(2, $this->get('/customers/'.$id.'/requisites')->toArray());
+
+        $invalid = $this->put('/customers/'.$id.'/profile', ['title' => 'Не сохранять', 'email' => 'не почта'], $this->csrfHeaders());
+        self::assertUnprocessable($invalid);
+        self::assertSame('Обновлённый заказчик', $this->get('/customers/'.$id.'/profile')->toArray()['title']);
+    }
+
     public function testCustomerAndRequisiteLifecycle(): void
     {
         $created = $this->post('/customers', ['title' => 'ООО Тест'], $this->csrfHeaders());

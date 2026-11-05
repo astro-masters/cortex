@@ -59,6 +59,12 @@ class Contract
     #[ORM\Column(name: 'deleted_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $deletedAt = null;
 
+    #[ORM\Column(length: 16, options: ['default' => 'active'])]
+    private string $status = 'active';
+
+    #[ORM\Column(name: 'completed_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $completedAt = null;
+
     public function __construct(
         string $number,
         string $address,
@@ -146,6 +152,24 @@ class Contract
     public function getDeletedAt(): ?DateTimeImmutable
     {
         return $this->deletedAt;
+    }
+
+    public function getStatus(): string
+    {
+        return $this->status;
+    }
+
+    public function getCompletedAt(): ?DateTimeImmutable
+    {
+        return $this->completedAt;
+    }
+
+    public function changeStatus(string $status, User $actor): void
+    {
+        $this->status = $status;
+        $this->completedAt = $status === 'completed' ? new DateTimeImmutable('now', new DateTimeZone('UTC')) : null;
+        $this->updatedAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $this->userUpdated = $actor;
     }
 
     public function update(

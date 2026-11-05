@@ -31,7 +31,7 @@
 </script>
 
 <template>
-	<UModal v-model:open="open" :title="title" :dismissible="false" :ui="{ overlay: 'alert-modal-overlay' }">
+	<UModal v-model:open="open" :title="title" :dismissible="false" :ui="{ overlay: 'alert-modal-overlay z-[200]', content: 'z-[201]' }">
 		<template #content>
 			<div class="p-4">
 				<p v-if="error" class="mb-3" role="alert">{{ error }}</p>

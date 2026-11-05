@@ -40,6 +40,41 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
     }
 
+    public function testSearchAndOverviewWithoutEstimate(): void
+    {
+        $contract = $this->post('/contracts', ['number' => 'ПОИСК-01', 'address' => 'Тула', 'customerId' => $this->customerId], $this->csrfHeaders())->toArray();
+        $found = $this->get('/contracts?query=%D0%BF%D0%BE%D0%B8%D1%81%D0%BA')->toArray();
+        self::assertSame([$contract['id']], array_column($found, 'id'));
+
+        $overview = $this->get('/contracts/'.$contract['id'].'/overview');
+        self::assertOk($overview);
+        self::assertNull($overview->toArray()['estimateVersionId']);
+        self::assertSame(0, $overview->toArray()['plannedWorkCount']);
+        self::assertSame(3, $overview->toArray()['warehouseCount']);
+        self::assertSame([], $overview->toArray()['recentDocuments']);
+    }
+
+    public function testCompletedContractRejectsChangesUntilReopened(): void
+    {
+        $contract = $this->post('/contracts', ['number' => 'СТАТУС-01', 'address' => 'Москва', 'customerId' => $this->customerId], $this->csrfHeaders())->toArray();
+        $id = $contract['id'];
+        self::assertSame('active', $contract['status']);
+        $completed = $this->patch('/contracts/'.$id.'/status', ['status' => 'completed'], $this->csrfHeaders());
+        self::assertOk($completed);
+        self::assertSame('completed', $completed->toArray()['status']);
+        self::assertNotNull($completed->toArray()['completedAt']);
+
+        $update = $this->put('/contracts/'.$id, ['number' => 'СТАТУС-02', 'address' => 'Москва', 'customerId' => $this->customerId], $this->csrfHeaders());
+        self::assertSame(409, $update->getStatusCode());
+        self::assertSame(409, $this->delete('/contracts/'.$id, $this->csrfHeaders())->getStatusCode());
+        self::assertSame(409, $this->post('/contracts/'.$id.'/documents', ['fileId' => Uuid::v7()->toRfc4122()], $this->csrfHeaders())->getStatusCode());
+
+        $reopened = $this->patch('/contracts/'.$id.'/status', ['status' => 'active'], $this->csrfHeaders());
+        self::assertOk($reopened);
+        self::assertNull($reopened->toArray()['completedAt']);
+        self::assertOk($this->put('/contracts/'.$id, ['number' => 'СТАТУС-02', 'address' => 'Москва', 'customerId' => $this->customerId], $this->csrfHeaders()));
+    }
+
     public function testContractLifecycleAndDefaultResponsible(): void
     {
         $actor = $this->createUser();
@@ -226,9 +261,20 @@ final class ContractApiTest extends IdentityApiTestCase
         try {
             $attached = $this->post('/contracts/'.$contractId.'/documents', [
                 'fileId' => $file->getId()->toRfc4122(),
+                'category' => 'contract',
             ], $this->csrfHeaders());
             self::assertCreated($attached);
             self::assertSame($file->getId()->toRfc4122(), $attached->toArray()['fileId']);
+            self::assertSame('contract', $attached->toArray()['category']);
+            self::assertSame(strlen($content), $attached->toArray()['size']);
+            self::assertNotEmpty($attached->toArray()['attachedByName']);
+            self::assertSame(409, $this->post('/contracts/'.$contractId.'/documents', [
+                'fileId' => $file->getId()->toRfc4122(),
+            ], $this->csrfHeaders())->getStatusCode());
+
+            $overview = $this->get('/contracts/'.$contractId.'/overview');
+            self::assertSame(1, $overview->toArray()['documentCount']);
+            self::assertSame($attached->toArray()['id'], $overview->toArray()['recentDocuments'][0]['id']);
 
             $documents = $this->get('/contracts/'.$contractId.'/documents');
             self::assertOk($documents);
