@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "410fe05526d58357a10f28aca54dfa20",
+    "content-hash": "59e18935647cdd13605386312b7b1c10",
     "packages": [
         {
             "name": "api-platform/doctrine-common",
@@ -14267,7 +14267,9 @@
         "php": "^8.5",
         "ext-bcmath": "*",
         "ext-ctype": "*",
-        "ext-iconv": "*"
+        "ext-iconv": "*",
+        "ext-xmlwriter": "*",
+        "ext-zip": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.9.0"

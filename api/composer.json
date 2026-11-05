@@ -47,7 +47,9 @@
         "symfony/twig-bundle": "8.1.*",
         "symfony/uid": "8.1.*",
         "symfony/validator": "8.1.*",
-        "symfony/yaml": "8.1.*"
+        "symfony/yaml": "8.1.*",
+        "ext-xmlwriter": "*",
+        "ext-zip": "*"
     },
     "require-dev": {
         "api-platform/test": "^5.0.5",
