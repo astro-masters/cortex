@@ -117,7 +117,16 @@ readonly class WarehouseManager
                 if ($contractProvided && $contract !== null && $this->warehouses->hasDocumentsWithOtherEstimate($warehouse, $contract)) {
                     throw new InventoryException('На складе есть документы со сметой другого договора.', Response::HTTP_CONFLICT, 'warehouse_estimate_contract_mismatch');
                 }
-                $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract, $responsible);
+                $warehouse->update(
+                    trim($data->title),
+                    $this->nullable($data->description),
+                    trim($data->address),
+                    $latitude,
+                    $longitude,
+                    $actor,
+                    $contract,
+                    $responsible ?? $warehouse->getUserResponsible(),
+                );
                 $this->entityManager->flush();
 
                 return $warehouse;
