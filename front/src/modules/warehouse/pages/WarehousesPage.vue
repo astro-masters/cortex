@@ -5,9 +5,10 @@
 	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import type { DynamicFormDefinition, FormOptionsLoader, FormState } from '@/shared/lib/dynamic-form/core'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
+	import AlertModal from '@/shared/ui/AlertModal.vue'
 	import { useStyledToast } from '@/app/composable/useStyledToast'
-	import { loadContracts, type ContractResource } from '@/modules/projects/api'
-	import { loadUsers, type IdentityUser } from '@/modules/identity/api'
+	import { type ContractResource, loadContracts } from '@/modules/projects/api'
+	import { type IdentityUser, loadUsers } from '@/modules/identity/api'
 	import { createWarehouse, deleteWarehouse, updateWarehouse, type Warehouse } from '../api'
 
 	type DrawerMode = 'create' | 'edit'
@@ -62,7 +63,7 @@
 			users.value = (await loadUsers(client, 1, { status: 'active' })).items
 		} catch {
 			users.value = []
-	}
+		}
 	}
 
 	const formDefinition = computed<DynamicFormDefinition>(() => ({
@@ -217,7 +218,9 @@
 		</header>
 		<ResourceGrid ref="grid" uri="/warehouses" :row-actions="rowActions" :with-selection="false" empty="Склады не найдены.">
 			<template #title-cell="{ row }">
-				<button type="button" class="warehouses-page__warehouse-link" @click="router.push({ name: 'warehouse-balances', params: { warehouseId: row.original.id } })">{{ row.original.title }}</button>
+				<button type="button" class="warehouses-page__warehouse-link" @click="router.push({ name: 'warehouse-balances', params: { warehouseId: row.original.id } })">
+					{{ row.original.title }}
+				</button>
 			</template>
 			<template #actions>
 				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="openCreate">Создать склад</UButton>
@@ -247,7 +250,9 @@
 					<template #actions="{ submit }">
 						<div class="warehouses-page__actions">
 							<UButton color="neutral" variant="outline" :disabled="saving" @click="drawerOpen = false">Отмена</UButton>
-							<UButton :loading="saving" :disabled="contractsLoading || !!contractsError" @click="submit">{{ drawerMode === 'create' ? 'Создать склад' : 'Сохранить' }}</UButton>
+							<UButton :loading="saving" :disabled="contractsLoading || !!contractsError" @click="submit">
+								{{ drawerMode === 'create' ? 'Создать склад' : 'Сохранить' }}
+							</UButton>
 						</div>
 					</template>
 				</DynamicForm>
@@ -255,18 +260,10 @@
 			</template>
 		</UDrawer>
 
-		<UModal v-model:open="deleteModalOpen" title="Удаление склада"
-			:description="`Склад «${warehouseToDelete?.title ?? ''}» будет скрыт из списка.`">
-			<template #body>
-				<p v-if="deleteError" class="warehouses-page__message" role="alert">{{ deleteError }}</p>
-			</template>
-			<template #footer>
-				<div class="warehouses-page__actions">
-					<UButton color="neutral" variant="outline" :disabled="deleting" @click="deleteModalOpen = false">Отмена</UButton>
-					<UButton color="error" :loading="deleting" @click="removeWarehouse">Удалить склад</UButton>
-				</div>
-			</template>
-		</UModal>
+		<AlertModal v-model="deleteModalOpen" title="Удаление склада"
+			:message="`Склад «${warehouseToDelete?.title ?? ''}» будет скрыт из списка.`"
+			icon="i-lucide-trash-2" accept-label="Удалить склад" accept-color="error"
+			:busy="deleting" :error="deleteError" @accept="removeWarehouse" />
 	</section>
 </template>
 

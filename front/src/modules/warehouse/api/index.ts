@@ -39,6 +39,39 @@ export interface UpdPreview {
 	importedDocumentNumber: string | null
 }
 
+export interface UpdLineAssignment {
+	contractId: string | null
+	warehouseId: string | null
+	zoneId: string | null
+	estimatePositionId: string | null
+	metricId: string | null
+}
+
+export interface UpdDraft {
+	id: string
+	fileId: string
+	fileHash: string
+	preview: UpdPreview
+	assignments: Record<string, UpdLineAssignment>
+	documentIds: string[]
+}
+
+export function createUpdDraft(client: ApiClient, fileId: string): Promise<UpdDraft> {
+	return client.post<UpdDraft>('/inventory-upd-drafts', { fileId })
+}
+
+export function loadUpdDraft(client: ApiClient, id: string): Promise<UpdDraft> {
+	return client.get<UpdDraft>(`/inventory-upd-drafts/${id}`)
+}
+
+export function saveUpdDraft(client: ApiClient, id: string, assignments: Record<string, UpdLineAssignment>): Promise<UpdDraft> {
+	return client.put<UpdDraft>(`/inventory-upd-drafts/${id}`, { assignments })
+}
+
+export function postUpdDraft(client: ApiClient, id: string): Promise<UpdDraft> {
+	return client.post<UpdDraft>(`/inventory-upd-drafts/${id}/post`)
+}
+
 export function previewReceiptImport(client: ApiClient, fileId: string, contractId: string): Promise<UpdPreview> {
 	return client.post<UpdPreview>('/inventory-receipt-imports/preview', { fileId, contractId })
 }

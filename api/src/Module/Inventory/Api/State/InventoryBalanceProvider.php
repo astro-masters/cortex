@@ -73,7 +73,7 @@ final readonly class InventoryBalanceProvider implements ProviderInterface
             ],
             'filters' => [
                 ['name' => 'contractId', 'key' => 'contractId', 'widget' => 'select', 'label' => 'Договор', 'placeholder' => 'Все договоры', 'items' => array_map(static fn($contract): array => ['id' => $contract->getId()->toRfc4122(), 'title' => $contract->getNumber()], $this->warehouses->findGridContracts())],
-                ['name' => 'warehouseId', 'key' => 'warehouseId', 'widget' => 'select', 'label' => 'Склад', 'placeholder' => 'Все склады', 'dependsOn' => 'contractId', 'items' => $warehouseOptions],
+//                ['name' => 'warehouseId', 'key' => 'warehouseId', 'widget' => 'select', 'label' => 'Склад', 'placeholder' => 'Все склады', 'dependsOn' => 'contractId', 'items' => $warehouseOptions],
                 ['name' => 'positive', 'key' => 'positive', 'widget' => 'checkbox', 'label' => 'Только с остатком'],
             ],
             'pagination' => ['defaultPerPage' => 30, 'allowedPerPage' => [30, 50, 100]],

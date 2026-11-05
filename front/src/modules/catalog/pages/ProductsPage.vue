@@ -2,6 +2,7 @@
 	import { ref, useTemplateRef } from 'vue'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import { ProductCardDrawer } from '../ui'
+	import AlertModal from '@/shared/ui/AlertModal.vue'
 	import { deleteProduct, type Product } from '../api'
 	import { useApiClient } from '@/shared/api'
 
@@ -98,18 +99,10 @@
 			@saved="refreshProducts"
 		/>
 
-		<UModal v-model:open="deleteModalOpen" title="Удаление товара"
-			:description="`Товар «${productToDelete?.title ?? ''}» будет удалён из каталога.`">
-			<template #body>
-				<p v-if="deleteError" class="products-page__message" role="alert">{{ deleteError }}</p>
-			</template>
-			<template #footer>
-				<div class="products-page__actions">
-					<UButton color="neutral" variant="outline" :disabled="deleting" @click="deleteModalOpen = false">Отмена</UButton>
-					<UButton color="error" :loading="deleting" @click="removeProduct">Удалить товар</UButton>
-				</div>
-			</template>
-		</UModal>
+		<AlertModal v-model="deleteModalOpen" title="Удаление товара"
+			:message="`Товар «${productToDelete?.title ?? ''}» будет удалён из каталога.`"
+			icon="i-lucide-trash-2" accept-label="Удалить товар" accept-color="error"
+			:busy="deleting" :error="deleteError" @accept="removeProduct" />
 	</section>
 </template>
 
