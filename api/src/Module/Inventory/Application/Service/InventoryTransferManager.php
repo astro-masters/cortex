@@ -20,7 +20,11 @@ final readonly class InventoryTransferManager
     public function transfer(InventoryTransferRequest $data, User $actor): InventoryTransferResource
     {
         $quantity = (string)$data->quantity;
-        if ($data->sourceWarehouseId === $data->destinationWarehouseId || !is_numeric($quantity) || bccomp($quantity, '0', 4) <= 0 || !$this->validQuantity($quantity)) {
+        if ($data->sourceWarehouseId === $data->destinationWarehouseId || !$this->validQuantity($quantity)) {
+            throw new InventoryException('Укажите разные склады и положительное количество.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_transfer_invalid');
+        }
+        /** @var numeric-string $quantity */
+        if (bccomp($quantity, '0', 4) <= 0) {
             throw new InventoryException('Укажите разные склады и положительное количество.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_transfer_invalid');
         }
 
@@ -43,6 +47,7 @@ final readonly class InventoryTransferManager
 
             $sourcePair = $connection->fetchAssociative('SELECT id FROM inventory_warehouse_product WHERE warehouse_id = :warehouse AND product_id = :product FOR UPDATE', ['warehouse' => $data->sourceWarehouseId, 'product' => $data->productId]);
             $sourceQuantity = $sourcePair === false ? '0' : (string)($connection->fetchOne('SELECT quantity FROM inventory_stock_balance WHERE warehouse_product_id = :pair FOR UPDATE', ['pair' => $sourcePair['id']]) ?: '0');
+            /** @var non-empty-string&numeric-string $sourceQuantity */
             if ($sourcePair === false || bccomp($sourceQuantity, $quantity, 4) < 0) {
                 throw new InventoryException('На исходном складе недостаточно товара.', Response::HTTP_CONFLICT, 'inventory_transfer_insufficient_balance');
             }

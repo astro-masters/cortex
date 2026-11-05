@@ -14,7 +14,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
 
-/** @implements ProcessorInterface<InventoryTransferRequest, InventoryTransferResource> */
+/** @implements ProcessorInterface<mixed, InventoryTransferResource> */
 final readonly class InventoryTransferProcessor implements ProcessorInterface
 {
     public function __construct(private InventoryTransferManager $transfers, private Security $security)
