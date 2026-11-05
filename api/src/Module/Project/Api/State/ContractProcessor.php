@@ -7,9 +7,11 @@ namespace Cortex\Module\Project\Api\State;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\Patch;
 use ApiPlatform\State\ProcessorInterface;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Project\Api\Dto\ContractRequest;
+use Cortex\Module\Project\Api\Dto\ContractStatusRequest;
 use Cortex\Module\Project\Api\Resource\ContractResource;
 use Cortex\Module\Project\Application\Exception\ProjectException;
 use Cortex\Module\Project\Application\Service\ContractManager;
@@ -52,6 +54,13 @@ final readonly class ContractProcessor implements ProcessorInterface
             $this->manager->delete($contract, $actor);
 
             return null;
+        }
+        if ($operation instanceof Patch) {
+            if (!$data instanceof ContractStatusRequest) {
+                throw new \LogicException('Некорректный статус проекта.');
+            }
+
+            return $this->resources->contract($this->manager->changeStatus($contract, $data->status, $actor));
         }
         if (!$data instanceof ContractRequest) {
             throw new \LogicException('Некорректные данные договора.');

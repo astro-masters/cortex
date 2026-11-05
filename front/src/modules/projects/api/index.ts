@@ -1,11 +1,76 @@
 import type { ApiClient } from '@/shared/api'
 import type { DynamicFormResponse, FormState } from '@/shared/lib/dynamic-form'
-import type { ContractDocumentResource, ContractResource, CustomerRequisiteResource, CustomerResource, FileResource, UserResource, } from './types'
+import type { ContractDocumentResource, ContractOverviewResource, ContractResource, CustomerProfileResource, CustomerRequisiteResource, CustomerResource, FileResource, UserResource, WorkResource } from './types'
+import { http } from '@/shared/api/bootstrap'
 
 export * from './types'
 
-export async function loadContracts(client: ApiClient, page = 1): Promise<ContractResource[]> {
-    return parseCollection(await client.get<unknown>('/contracts', { params: { page, itemsPerPage: 30 } }), 'договоров')
+export async function loadContracts(client: ApiClient, page = 1, query = ''): Promise<ContractResource[]> {
+    return parseCollection(await client.get<unknown>('/contracts', { params: { page, itemsPerPage: 30, query } }), 'договоров')
+}
+
+export function loadContract(client: ApiClient, id: string): Promise<ContractResource> {
+    return client.get<ContractResource>(`/contracts/${id}`)
+}
+
+export function loadContractOverview(client: ApiClient, id: string): Promise<ContractOverviewResource> {
+    return client.get<ContractOverviewResource>(`/contracts/${id}/overview`)
+}
+
+export function changeContractStatus(client: ApiClient, id: string, status: ContractResource['status']): Promise<ContractResource> {
+    return client.patch<ContractResource>(`/contracts/${id}/status`, { status })
+}
+
+export function deleteContract(client: ApiClient, id: string): Promise<void> {
+    return client.delete<void>(`/contracts/${id}`)
+}
+
+export async function loadContractDocuments(client: ApiClient, id: string): Promise<ContractDocumentResource[]> {
+    return parseCollection(await client.get<unknown>(`/contracts/${id}/documents`), 'документов')
+}
+
+export function detachContractDocument(client: ApiClient, contractId: string, id: string): Promise<void> {
+    return client.delete<void>(`/contracts/${contractId}/documents/${id}`)
+}
+
+export async function downloadContractDocument(fileId: string, fileName: string): Promise<void> {
+    const response = await http.get<Blob>(`/files/${fileId}/content`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = fileName
+    anchor.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function loadCustomerProfile(client: ApiClient, id: string): Promise<CustomerProfileResource> {
+    return client.get<CustomerProfileResource>(`/customers/${id}/profile`)
+}
+
+export function saveCustomerProfile(client: ApiClient, id: string, profile: Omit<CustomerProfileResource, 'id'>): Promise<CustomerProfileResource> {
+    return client.put<CustomerProfileResource>(`/customers/${id}/profile`, {
+        title: profile.title,
+        inn: profile.inn,
+        kpp: profile.kpp,
+        ogrn: profile.ogrn,
+        legalAddress: profile.legalAddress,
+        contactName: profile.contactName,
+        phone: profile.phone,
+        email: profile.email,
+    })
+}
+
+export async function loadContractWorks(client: ApiClient, estimateVersionId: string, page = 1): Promise<WorkResource[]> {
+    return parseCollection(await client.get<unknown>('/works', { params: { estimateVersionId, page, itemsPerPage: 100 } }), 'работ')
+}
+
+export async function loadAllContractWorks(client: ApiClient, estimateVersionId: string): Promise<WorkResource[]> {
+    const result: WorkResource[] = []
+    for (let page = 1; ; page += 1) {
+        const items = await loadContractWorks(client, estimateVersionId, page)
+        result.push(...items)
+        if (items.length < 100) return result
+    }
 }
 
 export async function loadCustomers(client: ApiClient, page = 1): Promise<CustomerResource[]> {
@@ -80,8 +145,9 @@ export function attachContractDocument(
     client: ApiClient,
     contractId: string,
     fileId: string,
+    category: ContractDocumentResource['category'] = 'other',
 ): Promise<ContractDocumentResource> {
-    return client.post<ContractDocumentResource>(`/contracts/${contractId}/documents`, { fileId })
+    return client.post<ContractDocumentResource>(`/contracts/${contractId}/documents`, { fileId, category })
 }
 
 export function uploadStoredFile(client: ApiClient, file: File): Promise<FileResource> {

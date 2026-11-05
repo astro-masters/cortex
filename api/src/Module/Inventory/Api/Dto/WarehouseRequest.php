@@ -20,6 +20,8 @@ final readonly class WarehouseRequest
         public ?string $longitude = null,
         #[Assert\Uuid]
         public ?string $contractId = null,
+        #[Assert\Uuid]
+        public ?string $responsibleUserId = null,
     ) {
     }
 }

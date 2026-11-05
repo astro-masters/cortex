@@ -1,16 +1,19 @@
 <script setup lang="ts">
 	import { computed, ref, useTemplateRef } from 'vue'
+	import { useRouter } from 'vue-router'
 	import { createAddressSuggestionLoader, useApiClient } from '@/shared/api'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
 	import type { DynamicFormDefinition, FormOptionsLoader, FormState } from '@/shared/lib/dynamic-form/core'
 	import DynamicForm from '@/shared/ui/DynamicForm.vue'
 	import { useStyledToast } from '@/app/composable/useStyledToast'
 	import { loadContracts, type ContractResource } from '@/modules/projects/api'
+	import { loadUsers, type IdentityUser } from '@/modules/identity/api'
 	import { createWarehouse, deleteWarehouse, updateWarehouse, type Warehouse } from '../api'
 
 	type DrawerMode = 'create' | 'edit'
 
 	const client = useApiClient()
+	const router = useRouter()
 	const addressOptionsLoader: FormOptionsLoader = createAddressSuggestionLoader(client)
 	const { apiSuccess } = useStyledToast()
 	const grid = useTemplateRef<{ refresh(): Promise<void> }>('grid')
@@ -26,11 +29,14 @@
 	const deleting = ref(false)
 	const deleteError = ref('')
 	const contracts = ref<ContractResource[]>([])
+	const users = ref<IdentityUser[]>([])
 	const contractsLoading = ref(false)
 	const contractsError = ref('')
 	const selectedContractId = ref<string | undefined>()
+	const selectedResponsibleUserId = ref<string | undefined>()
 	const contractError = ref('')
 	const contractOptions = computed(() => contracts.value.map(contract => ({ label: `${contract.number} — ${contract.customerTitle}`, value: contract.id })))
+	const userOptions = computed(() => users.value.map(user => ({ label: `${user.fio} · ${user.email}`, value: user.id })))
 
 	async function fetchContracts(): Promise<void> {
 		contractsLoading.value = true
@@ -49,6 +55,14 @@
 		} finally {
 			contractsLoading.value = false
 		}
+	}
+
+	async function fetchUsers(): Promise<void> {
+		try {
+			users.value = (await loadUsers(client, 1, { status: 'active' })).items
+		} catch {
+			users.value = []
+	}
 	}
 
 	const formDefinition = computed<DynamicFormDefinition>(() => ({
@@ -87,6 +101,7 @@
 	function openCreate(): void {
 		selectedWarehouse.value = null
 		selectedContractId.value = undefined
+		selectedResponsibleUserId.value = undefined
 		contractError.value = ''
 		drawerMode.value = 'create'
 		formState.value = { title: '', address: '' }
@@ -94,11 +109,13 @@
 		saveError.value = ''
 		drawerOpen.value = true
 		void fetchContracts()
+		void fetchUsers()
 	}
 
 	function editWarehouse(warehouse: Warehouse): void {
 		selectedWarehouse.value = warehouse
 		selectedContractId.value = warehouse.contractId ?? undefined
+		selectedResponsibleUserId.value = warehouse.responsibleUserId
 		contractError.value = ''
 		drawerMode.value = 'edit'
 		formState.value = {
@@ -109,6 +126,7 @@
 		saveError.value = ''
 		drawerOpen.value = true
 		void fetchContracts()
+		void fetchUsers()
 	}
 
 	async function saveWarehouse(form: FormState): Promise<void> {
@@ -128,6 +146,7 @@
 				address: typeof form.address === 'string' ? form.address.trim() : '',
 				latitude: selectedCoordinates.value.latitude,
 				longitude: selectedCoordinates.value.longitude,
+				responsibleUserId: selectedResponsibleUserId.value ?? '',
 			}
 			if (drawerMode.value === 'create') {
 				await createWarehouse(client, data)
@@ -197,6 +216,9 @@
 			<p>Места хранения материалов и их адреса.</p>
 		</header>
 		<ResourceGrid ref="grid" uri="/warehouses" :row-actions="rowActions" :with-selection="false" empty="Склады не найдены.">
+			<template #title-cell="{ row }">
+				<button type="button" class="warehouses-page__warehouse-link" @click="router.push({ name: 'warehouse-balances', params: { warehouseId: row.original.id } })">{{ row.original.title }}</button>
+			</template>
 			<template #actions>
 				<UButton trailing-icon="i-lucide-plus" color="secondary" @click="openCreate">Создать склад</UButton>
 			</template>
@@ -217,6 +239,9 @@
 								@update:model-value="contractError = ''" />
 							<p v-if="contractsError" class="warehouses-page__message" role="alert">{{ contractsError }}</p>
 							<UButton v-if="contractsError" variant="link" @click="fetchContracts">Повторить загрузку</UButton>
+						</UFormField>
+						<UFormField label="Ответственный" required>
+							<USelect v-model="selectedResponsibleUserId" :items="userOptions" class="w-full" placeholder="Выберите пользователя" />
 						</UFormField>
 					</template>
 					<template #actions="{ submit }">
@@ -290,6 +315,18 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: 8px;
+	}
+
+	.warehouses-page__warehouse-link {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--cx-green-ink);
+		cursor: pointer;
+		font: inherit;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 
 	.warehouses-page__message {

@@ -33,6 +33,7 @@
 	const props = withDefaults(defineProps<{
 		uri: string
 		queryParams?: string[]
+		fixedParams?: Record<string, string>
 		empty?: string
 		rowActions?: (row: Row<TData>) => Record<string, unknown>[]
 		withSelection?: boolean
@@ -97,7 +98,7 @@
 	}
 
 	function requestParams(): Record<string, string> {
-		const params: Record<string, string> = {}
+		const params: Record<string, string> = { ...(props.fixedParams ?? {}) }
 		const directQueryKeys = new Set([
 			...(props.queryParams ?? []),
 			...(response.value?.table.filters.flatMap(field => field.queryKey ? [field.queryKey] : []) ?? []),

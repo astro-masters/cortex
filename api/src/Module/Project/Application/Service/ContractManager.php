@@ -144,6 +144,7 @@ readonly class ContractManager
 
     public function update(Contract $contract, ContractRequest $data, User $actor): Contract
     {
+        $this->assertActive($contract);
         $this->validateCoordinates($data);
         $contract->update(
             trim($data->number),
@@ -162,12 +163,34 @@ readonly class ContractManager
 
     public function delete(Contract $contract, User $actor): void
     {
+        $this->assertActive($contract);
         $contract->delete($actor);
         $this->entityManager->flush();
     }
 
-    public function attachDocument(Contract $contract, string $fileId, User $actor): ContractDocument
+    public function changeStatus(Contract $contract, string $status, User $actor): Contract
     {
+        if (!in_array($status, ['active', 'completed'], true)) {
+            throw new ProjectException('Статус проекта недопустим.', Response::HTTP_UNPROCESSABLE_ENTITY, 'project_status_invalid');
+        }
+        if ($contract->getStatus() !== $status) {
+            $contract->changeStatus($status, $actor);
+            $this->entityManager->flush();
+        }
+
+        return $contract;
+    }
+
+    public function assertActive(Contract $contract): void
+    {
+        if ($contract->getStatus() === 'completed') {
+            throw new ProjectException('Возобновите проект перед изменением.', Response::HTTP_CONFLICT, 'project_completed');
+        }
+    }
+
+    public function attachDocument(Contract $contract, string $fileId, User $actor, string $category = 'other'): ContractDocument
+    {
+        $this->assertActive($contract);
         if (!Uuid::isValid($fileId)) {
             throw new ProjectException('Идентификатор файла некорректен.', Response::HTTP_UNPROCESSABLE_ENTITY, 'file_id_invalid');
         }
@@ -175,7 +198,10 @@ readonly class ContractManager
         if ($this->documents->hasFile($contract, $id)) {
             throw new ProjectException('Файл уже прикреплён к договору.', Response::HTTP_CONFLICT, 'contract_document_exists');
         }
-        $document = new ContractDocument($contract, $this->files->get($id), $actor);
+        if (!in_array($category, ['contract', 'estimate', 'act', 'invoice', 'other'], true)) {
+            throw new ProjectException('Категория документа недопустима.', Response::HTTP_UNPROCESSABLE_ENTITY, 'document_category_invalid');
+        }
+        $document = new ContractDocument($contract, $this->files->get($id), $actor, $category);
         $this->entityManager->persist($document);
         $this->entityManager->flush();
 
@@ -184,6 +210,7 @@ readonly class ContractManager
 
     public function detachDocument(ContractDocument $document): void
     {
+        $this->assertActive($document->getContract());
         $this->entityManager->remove($document);
         $this->entityManager->flush();
     }

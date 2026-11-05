@@ -22,11 +22,14 @@ class ContractResourceFactory
             $contract->getLatitude(),
             $contract->getLongitude(),
             $contract->getResponsible()->getId()->toRfc4122(),
+            $contract->getResponsible()->getFio(),
             $contract->getCreatedAt()->format(DATE_ATOM),
             $contract->getUpdatedAt()->format(DATE_ATOM),
             $contract->getUserCreated()->getId()->toRfc4122(),
             $contract->getUserUpdated()->getId()->toRfc4122(),
             $contract->getDescription(),
+            $contract->getStatus(),
+            $contract->getCompletedAt()?->format(DATE_ATOM),
         );
     }
 
@@ -40,6 +43,9 @@ class ContractResourceFactory
             $document->getFile()->getMediaType(),
             $document->getCreatedAt()->format(DATE_ATOM),
             $document->getAttachedBy()->getId()->toRfc4122(),
+            $document->getAttachedBy()->getFio(),
+            $document->getCategory(),
+            $document->getFile()->getSize(),
         );
     }
 }

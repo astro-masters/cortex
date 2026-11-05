@@ -55,6 +55,6 @@ final readonly class ContractDocumentProcessor implements ProcessorInterface
             throw new \LogicException('Некорректные данные документа договора.');
         }
 
-        return $this->resources->document($this->manager->attachDocument($contract, $data->fileId, $actor));
+        return $this->resources->document($this->manager->attachDocument($contract, $data->fileId, $actor, $data->category));
     }
 }

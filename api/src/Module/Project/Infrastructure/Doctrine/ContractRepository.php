@@ -23,26 +23,35 @@ final class ContractRepository extends ServiceEntityRepository
     }
 
     /** @return list<Contract> */
-    public function findPage(int $page, int $size): array
+    public function findPage(int $page, int $size, string $query = ''): array
     {
-        return $this->createQueryBuilder('contract')
+        $builder = $this->createQueryBuilder('contract')
             ->addSelect('customer')
             ->innerJoin('contract.customer', 'customer')
             ->where('contract.deletedAt IS NULL')
             ->orderBy('contract.number', 'ASC')
             ->addOrderBy('contract.id', 'ASC')
             ->setFirstResult(($page - 1) * $size)
-            ->setMaxResults($size)
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults($size);
+        if ($query !== '') {
+            $builder->andWhere('(LOWER(contract.number) LIKE :query OR LOWER(contract.address) LIKE :query OR LOWER(customer.title) LIKE :query)')
+                ->setParameter('query', '%'.mb_strtolower($query).'%');
+        }
+
+        return $builder->getQuery()->getResult();
     }
 
-    public function countActive(): int
+    public function countActive(string $query = ''): int
     {
-        return (int)$this->createQueryBuilder('contract')
+        $builder = $this->createQueryBuilder('contract')
             ->select('COUNT(contract.id)')
-            ->where('contract.deletedAt IS NULL')
-            ->getQuery()
-            ->getSingleScalarResult();
+            ->innerJoin('contract.customer', 'customer')
+            ->where('contract.deletedAt IS NULL');
+        if ($query !== '') {
+            $builder->andWhere('(LOWER(contract.number) LIKE :query OR LOWER(contract.address) LIKE :query OR LOWER(customer.title) LIKE :query)')
+                ->setParameter('query', '%'.mb_strtolower($query).'%');
+        }
+
+        return (int)$builder->getQuery()->getSingleScalarResult();
     }
 }

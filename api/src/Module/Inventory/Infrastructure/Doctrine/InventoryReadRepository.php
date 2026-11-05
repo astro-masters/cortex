@@ -153,13 +153,14 @@ final readonly class InventoryReadRepository
         return $this->connection->fetchAllAssociative(
             'SELECT sm.id AS id, d.id AS document_id, d.number AS document_number, '
             .'TO_CHAR(d.document_date, \'DD.MM.YYYY\') AS document_date, w.title AS warehouse_title, '
-            .'sm.quantity_delta, d.type AS document_type '
+            .'sm.quantity_delta, d.type AS document_type, u.fio AS actor_name, TO_CHAR(sm.created_at, \'YYYY-MM-DD"T"HH24:MI:SS"Z"\') AS created_at, NULL AS destination_warehouse_title '
             .'FROM inventory_stock_movement sm JOIN inventory_warehouse_product wp ON wp.id = sm.warehouse_product_id '
             .'JOIN inventory_warehouse w ON w.id = wp.warehouse_id '
             .'JOIN inventory_document_line dl ON dl.id = sm.document_line_id '
-            .'JOIN inventory_document d ON d.id = dl.document_id '
+            .'JOIN inventory_document d ON d.id = dl.document_id JOIN identity_user u ON u.id = sm.actor_id '
             .'WHERE wp.product_id = :product AND w.deleted_at IS NULL '
-            .'ORDER BY sm.created_at DESC, sm.id DESC LIMIT :limit',
+            .'UNION ALL SELECT -t.id AS id, t.id, \'Перемещение #\' || t.id, TO_CHAR(t.created_at, \'DD.MM.YYYY\'), sw.title, t.quantity, \'transfer\', u.fio, TO_CHAR(t.created_at, \'YYYY-MM-DD"T"HH24:MI:SS"Z"\'), dw.title FROM inventory_stock_transfer t JOIN inventory_warehouse sw ON sw.id = t.source_warehouse_id JOIN inventory_warehouse dw ON dw.id = t.destination_warehouse_id JOIN identity_user u ON u.id = t.actor_id WHERE t.product_id = :product '
+            .'ORDER BY created_at DESC, id DESC LIMIT :limit',
             ['product' => $productId, 'limit' => $limit],
             ['limit' => ParameterType::INTEGER],
         );

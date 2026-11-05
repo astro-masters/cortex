@@ -36,13 +36,17 @@ class ContractDocument
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
-    public function __construct(Contract $contract, StoredFile $file, User $actor)
+    #[ORM\Column(length: 16, options: ['default' => 'other'])]
+    private string $category = 'other';
+
+    public function __construct(Contract $contract, StoredFile $file, User $actor, string $category = 'other')
     {
         $this->id = Uuid::v7();
         $this->contract = $contract;
         $this->file = $file;
         $this->attachedBy = $actor;
         $this->createdAt = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $this->category = $category;
     }
 
     public function getId(): Uuid
@@ -68,5 +72,10 @@ class ContractDocument
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function getCategory(): string
+    {
+        return $this->category;
     }
 }

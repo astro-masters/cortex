@@ -12,6 +12,12 @@ const routes: RouteRecordRaw[] = [
         name: 'projects',
         component: () => import('../../pages/ProjectsPage.vue'),
         meta: { title: 'Проекты' }
+    },
+    {
+        path: 'projects/:id',
+        name: 'project-detail',
+        component: () => import('../../pages/ProjectDetailPage.vue'),
+        meta: { title: 'Проект' }
     }
 ]
 

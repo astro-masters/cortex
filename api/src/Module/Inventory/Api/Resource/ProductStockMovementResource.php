@@ -28,6 +28,9 @@ final readonly class ProductStockMovementResource
         public string $warehouseTitle,
         public string $quantityDelta,
         public string $documentType,
+        public string $actorName,
+        public string $createdAt,
+        public ?string $destinationWarehouseTitle,
     ) {
     }
 }

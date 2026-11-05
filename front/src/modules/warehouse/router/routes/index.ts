@@ -31,6 +31,12 @@ const routes: RouteRecordRaw[] = [
 		component: () => import('../../pages/WarehousesPage.vue'),
 		meta: { title: 'Склады' },
 	},
+	{
+		path: 'warehouses/:warehouseId(\\d+)',
+		name: 'warehouse-balances',
+		component: () => import('../../pages/InventoryBalancesPage.vue'),
+		meta: { title: 'Остатки склада' },
+	},
 ]
 
 export default routes

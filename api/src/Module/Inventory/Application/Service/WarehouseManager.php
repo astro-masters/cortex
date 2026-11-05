@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Module\Inventory\Application\Service;
 
 use Cortex\Module\Identity\Domain\Entity\User;
+use Cortex\Module\Identity\Infrastructure\Doctrine\UserRepository;
 use Cortex\Module\Inventory\Api\Dto\WarehouseRequest;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
 use Cortex\Module\Inventory\Domain\Entity\Warehouse;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 readonly class WarehouseManager
 {
-    public function __construct(private EntityManagerInterface $entityManager, private WarehouseProductRepository $warehouseProducts, private ContractRepository $contracts, private WarehouseRepository $warehouses)
+    public function __construct(private EntityManagerInterface $entityManager, private WarehouseProductRepository $warehouseProducts, private ContractRepository $contracts, private WarehouseRepository $warehouses, private UserRepository $users)
     {
     }
 
@@ -27,7 +28,8 @@ readonly class WarehouseManager
     {
         [$latitude, $longitude] = $this->coordinates($data);
         $contract = $this->requiredContract($data->contractId);
-        $warehouse = new Warehouse(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract);
+        $responsible = $this->requiredUser($data->responsibleUserId) ?? $actor;
+        $warehouse = new Warehouse(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract, $responsible);
         $this->entityManager->persist($warehouse);
         try {
             $this->entityManager->flush();
@@ -85,16 +87,27 @@ readonly class WarehouseManager
             ?? throw new InventoryException('Договор не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_not_found');
     }
 
+    private function requiredUser(?string $id): ?User
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        return $this->users->findById($id)
+            ?? throw new InventoryException('Ответственный пользователь не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_responsible_not_found');
+    }
+
     public function update(Warehouse $warehouse, WarehouseRequest $data, User $actor, bool $contractProvided): Warehouse
     {
         [$latitude, $longitude] = $this->coordinates($data);
         $selectedContract = $contractProvided ? $this->requiredContract($data->contractId) : null;
+        $responsible = $this->requiredUser($data->responsibleUserId);
         if (!$contractProvided && $warehouse->getContract() === null) {
             throw new InventoryException('Выберите договор склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'contract_required');
         }
 
         try {
-            return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude, $contractProvided, $selectedContract): Warehouse {
+            return $this->entityManager->wrapInTransaction(function () use ($warehouse, $data, $actor, $latitude, $longitude, $contractProvided, $selectedContract, $responsible): Warehouse {
                 $this->entityManager->lock($warehouse, LockMode::PESSIMISTIC_WRITE);
                 $this->entityManager->refresh($warehouse);
                 if ($warehouse->getDeletedAt() !== null) {
@@ -104,7 +117,16 @@ readonly class WarehouseManager
                 if ($contractProvided && $contract !== null && $this->warehouses->hasDocumentsWithOtherEstimate($warehouse, $contract)) {
                     throw new InventoryException('На складе есть документы со сметой другого договора.', Response::HTTP_CONFLICT, 'warehouse_estimate_contract_mismatch');
                 }
-                $warehouse->update(trim($data->title), $this->nullable($data->description), trim($data->address), $latitude, $longitude, $actor, $contract);
+                $warehouse->update(
+                    trim($data->title),
+                    $this->nullable($data->description),
+                    trim($data->address),
+                    $latitude,
+                    $longitude,
+                    $actor,
+                    $contract,
+                    $responsible ?? $warehouse->getUserResponsible(),
+                );
                 $this->entityManager->flush();
 
                 return $warehouse;

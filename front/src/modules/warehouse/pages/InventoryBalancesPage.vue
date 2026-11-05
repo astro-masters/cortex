@@ -1,12 +1,30 @@
 <script setup lang="ts">
-	import { ref } from 'vue'
-	import { useRouter } from 'vue-router'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 	import { useApiClient } from '@/shared/api'
 	import { ResourceGrid } from '@/shared/lib/grid/table'
-	import { loadProductStockMovements, loadProductWarehouseBalances, type InventoryBalance, type ProductStockMovement, type ProductWarehouseBalance } from '../api'
+	import { useStyledToast } from '@/app/composable/useStyledToast'
+import { loadProductStockMovements, loadProductWarehouseBalances, loadWarehouse, loadWarehouses, transferInventory, type InventoryBalance, type ProductStockMovement, type ProductWarehouseBalance, type Warehouse } from '../api'
+import { loadContracts, type ContractResource } from '@/modules/projects/api'
 
 	const client = useApiClient()
+	const { apiSuccess } = useStyledToast()
+	const grid = useTemplateRef<{ refresh(): Promise<void> }>('grid')
 	const router = useRouter()
+	const route = useRoute()
+	const warehouseId = computed(() => String(route.params.warehouseId ?? ''))
+	const warehouseTitle = ref('')
+	const gridParams = computed(() => warehouseId.value ? { warehouseId: warehouseId.value } : {})
+
+	watch(warehouseId, async id => {
+		warehouseTitle.value = ''
+		if (!id) return
+		try {
+			warehouseTitle.value = (await loadWarehouse(client, id)).title
+		} catch {
+			warehouseTitle.value = 'Склад'
+		}
+	}, { immediate: true })
 	const drawerOpen = ref(false)
 	const selected = ref<InventoryBalance | null>(null)
 	const warehouseBalances = ref<ProductWarehouseBalance[]>([])
@@ -14,6 +32,26 @@
 	const detailsTab = ref<'balances' | 'history'>('balances')
 	const loadingDetails = ref(false)
 	const detailsError = ref('')
+	const totalQuantity = computed(() => {
+		if (loadingDetails.value && selected.value) return selected.value.quantity
+		if (warehouseId.value) {
+			return warehouseBalances.value.find(balance => balance.warehouseId === warehouseId.value)?.quantity ?? '0.0000'
+		}
+		return sumQuantities(warehouseBalances.value.map(balance => balance.quantity))
+	})
+	const transferOpen = ref(false)
+	const transferBusy = ref(false)
+	const transferError = ref('')
+	const transferQuantity = ref('')
+	const sourceWarehouseId = ref('')
+	const destinationContractId = ref('')
+	const destinationWarehouseId = ref('')
+	const warehouses = ref<Warehouse[]>([])
+	const contracts = ref<ContractResource[]>([])
+	const activeContracts = computed(() => contracts.value.filter(item => item.status === 'active'))
+	const sourceOptions = computed(() => warehouseBalances.value.filter(item => Number(item.quantity) > 0).map(item => ({ label: `${item.warehouseTitle} · ${formatQuantity(item.quantity)}`, value: item.warehouseId })))
+	const contractOptions = computed(() => activeContracts.value.map(item => ({ label: `${item.number} — ${item.customerTitle}`, value: item.id })))
+	const destinationOptions = computed(() => warehouses.value.filter(item => item.contractId === destinationContractId.value && item.id !== sourceWarehouseId.value).map(item => ({ label: item.title, value: item.id })))
 
 	function formatQuantity(value: string): string {
 		return value.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1')
@@ -42,6 +80,53 @@
 	function openReceipt(): void {
 		void router.push({ name: 'warehouse-document-create' })
 	}
+
+	async function openTransfer(): Promise<void> {
+		if (!selected.value) return
+		transferOpen.value = true
+		transferError.value = ''
+		try {
+			const [allWarehouses, contractPages] = await Promise.all([
+				loadWarehouses(client),
+				Promise.all(Array.from({ length: 10 }, (_, index) => loadContracts(client, index + 1))),
+			])
+			warehouses.value = allWarehouses
+			contracts.value = contractPages.flat().filter((contract, index, all) => all.findIndex(item => item.id === contract.id) === index)
+			sourceWarehouseId.value = warehouseId.value || sourceOptions.value[0]?.value || ''
+			destinationContractId.value = warehouses.value.find(item => item.id === sourceWarehouseId.value)?.contractId ?? ''
+			destinationWarehouseId.value = ''
+			transferQuantity.value = ''
+		} catch (cause) {
+			transferError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить данные для перемещения.'
+		}
+	}
+
+	async function submitTransfer(): Promise<void> {
+		if (!selected.value || !sourceWarehouseId.value || !destinationWarehouseId.value || transferBusy.value) return
+		transferBusy.value = true
+		transferError.value = ''
+		try {
+			await transferInventory(client, { productId: selected.value.productId, sourceWarehouseId: sourceWarehouseId.value, destinationWarehouseId: destinationWarehouseId.value, quantity: transferQuantity.value })
+			apiSuccess('Мы переместили товар')
+			transferOpen.value = false
+			const [balances, movements] = await Promise.all([loadProductWarehouseBalances(client, selected.value.productId), loadProductStockMovements(client, selected.value.productId)])
+			warehouseBalances.value = balances
+			stockMovements.value = movements
+			await grid.value?.refresh()
+		} catch (cause) {
+			transferError.value = cause instanceof Error ? cause.message : 'Не удалось переместить товар.'
+		} finally {
+			transferBusy.value = false
+		}
+	}
+
+	function sumQuantities(values: string[]): string {
+		const total = values.reduce((sum, value) => {
+			const [whole = '0', fraction = ''] = value.split('.')
+			return sum + BigInt(whole) * 10_000n + BigInt(fraction.padEnd(4, '0').slice(0, 4))
+		}, 0n)
+		return `${total / 10_000n}.${(total % 10_000n).toString().padStart(4, '0')}`
+	}
 </script>
 
 <template>
@@ -49,13 +134,13 @@
 		<header class="inventory-balances-page__heading">
 			<div>
 				<span class="inventory-balances-page__eyebrow">Склад</span>
-				<h1>Остатки</h1>
+				<h1>{{ warehouseTitle ? `Остатки · ${warehouseTitle}` : 'Остатки' }}</h1>
 				<p>Наличие материалов по местам хранения.</p>
 			</div>
 			<UButton trailing-icon="i-lucide-plus" color="secondary" @click="openReceipt">Принять материалы</UButton>
 		</header>
 
-		<ResourceGrid ref="grid" uri="/inventory-balances" :with-row-actions="false" empty="Материалы не найдены.">
+		<ResourceGrid ref="grid" uri="/inventory-balances" :fixed-params="gridParams" :with-row-actions="false" empty="Материалы не найдены.">
 			<template #actions>
 				<span class="inventory-balances-page__hint">Остатки сгруппированы по материалам</span>
 			</template>
@@ -79,11 +164,12 @@
 					</div>
 					<template v-if="detailsTab === 'balances'">
 					<div class="inventory-balance-details__total">
-						<strong>{{ formatQuantity(selected.quantity) }} <span>{{ selected.metricTitle }}</span></strong>
-						<span>На складах</span>
+						<strong>{{ formatQuantity(totalQuantity) }} <span>{{ selected.metricTitle }}</span></strong>
+						<span>{{ warehouseId ? 'На этом складе' : 'На складах' }}</span>
 					</div>
 
 					<div class="inventory-balance-details__section-title">Наличие по складам</div>
+					<UButton size="sm" variant="outline" @click="openTransfer">Переместить</UButton>
 					<div v-if="loadingDetails" class="inventory-balance-details__loading">
 						<USkeleton v-for="item in 3" :key="item" class="h-12 w-full" />
 					</div>
@@ -101,7 +187,7 @@
 						<strong>Последняя операция</strong>
 						<div class="inventory-balance-details__movement">
 							<UIcon name="i-lucide-file-text" aria-hidden="true" />
-							<div><b>{{ stockMovements[0]?.documentNumber }}</b><span>{{ stockMovements[0]?.documentDate }} · {{ stockMovements[0]?.warehouseTitle }}</span></div>
+							<div><b>{{ stockMovements[0]?.documentNumber }}</b><span>{{ stockMovements[0]?.createdAt }} · {{ stockMovements[0]?.actorName }} · {{ stockMovements[0]?.warehouseTitle }}{{ stockMovements[0]?.destinationWarehouseTitle ? ` → ${stockMovements[0].destinationWarehouseTitle}` : '' }}</span></div>
 							<b :class="Number(stockMovements[0]?.quantityDelta) >= 0 ? 'inventory-balance-details__positive' : 'inventory-balance-details__negative'">
 								{{ Number(stockMovements[0]?.quantityDelta) > 0 ? '+' : '' }}{{ formatQuantity(stockMovements[0]?.quantityDelta ?? '0') }} {{ selected.metricTitle }}
 							</b>
@@ -114,7 +200,7 @@
 						<p v-else-if="!stockMovements.length" class="inventory-balance-details__empty">Движений по этому материалу пока нет.</p>
 						<div v-else v-for="movement in stockMovements" :key="movement.id" class="inventory-balance-details__movement">
 							<UIcon name="i-lucide-file-text" aria-hidden="true" />
-							<div><b>{{ movement.documentNumber }}</b><span>{{ movement.documentDate }} · {{ movement.warehouseTitle }}</span></div>
+							<div><b>{{ movement.documentNumber }}</b><span>{{ movement.createdAt }} · {{ movement.actorName }} · {{ movement.warehouseTitle }}{{ movement.destinationWarehouseTitle ? ` → ${movement.destinationWarehouseTitle}` : '' }}</span></div>
 							<b :class="Number(movement.quantityDelta) >= 0 ? 'inventory-balance-details__positive' : 'inventory-balance-details__negative'">
 								{{ Number(movement.quantityDelta) > 0 ? '+' : '' }}{{ formatQuantity(movement.quantityDelta) }} {{ selected.metricTitle }}
 							</b>
@@ -123,6 +209,18 @@
 				</div>
 			</template>
 		</UDrawer>
+		<UModal v-model:open="transferOpen" title="Перемещение товара" :ui="{ overlay: 'alert-modal-overlay z-[200]', content: 'z-[201]' }">
+			<template #body>
+				<div class="grid gap-4">
+					<UFormField label="С какого склада" required><USelect v-model="sourceWarehouseId" :items="sourceOptions" :ui="{ content: 'z-[210]' }" class="w-full" placeholder="Выберите склад" /></UFormField>
+					<UFormField label="Договор назначения" required><USelect v-model="destinationContractId" :items="contractOptions" :ui="{ content: 'z-[210]' }" class="w-full" placeholder="Выберите договор" @update:model-value="destinationWarehouseId = ''" /></UFormField>
+					<UFormField label="Склад назначения" required><USelect v-model="destinationWarehouseId" :items="destinationOptions" :ui="{ content: 'z-[210]' }" class="w-full" placeholder="Выберите склад" /></UFormField>
+					<UFormField label="Количество" required><UInput v-model="transferQuantity" type="number" min="0.0001" step="0.0001" class="w-full" /></UFormField>
+					<p v-if="transferError" role="alert" class="text-error">{{ transferError }}</p>
+				</div>
+			</template>
+			<template #footer><div class="ml-auto flex gap-2"><UButton variant="outline" :disabled="transferBusy" @click="transferOpen = false">Отмена</UButton><UButton :loading="transferBusy" :disabled="!destinationWarehouseId || !transferQuantity" @click="submitTransfer">Переместить</UButton></div></template>
+		</UModal>
 	</section>
 </template>
 

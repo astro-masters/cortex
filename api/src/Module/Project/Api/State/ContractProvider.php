@@ -25,12 +25,13 @@ final readonly class ContractProvider implements ProviderInterface
             $request = $context['request'] ?? null;
             $page = $request instanceof Request ? max(1, $request->query->getInt('page', 1)) : 1;
             $size = $request instanceof Request ? min(100, max(1, $request->query->getInt('itemsPerPage', 30))) : 30;
+            $query = $request instanceof Request ? trim((string)$request->query->get('query', '')) : '';
 
             return new ResourcePaginator(
-                array_map($this->resources->contract(...), $this->contracts->findPage($page, $size)),
+                array_map($this->resources->contract(...), $this->contracts->findPage($page, $size, $query)),
                 $page,
                 $size,
-                $this->contracts->countActive(),
+                $this->contracts->countActive($query),
             );
         }
 

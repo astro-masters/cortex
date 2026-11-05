@@ -16,6 +16,7 @@ readonly class WarehouseResourceFactory
             $warehouse->getLatitude(), $warehouse->getLongitude(), $warehouse->getCreatedAt()->format(DATE_ATOM),
             $warehouse->getUpdatedAt()->format(DATE_ATOM), $warehouse->getUserCreated()->getId()->toRfc4122(),
             $warehouse->getUserUpdated()->getId()->toRfc4122(), $warehouse->getContract()?->getId()->toRfc4122(),
+            $warehouse->getUserResponsible()?->getId()->toRfc4122(),
         );
     }
 }

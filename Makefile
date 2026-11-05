@@ -3,7 +3,7 @@ COMPOSE       := docker compose -f $(COMPOSE_FILE) --profile cortex
 CERTS_DIR     := infra/traefik/certs
 DOMAIN        := cortex.local
 
-.PHONY: help init certs net up down restart logs bash bash-postgres db rr ps prune phpstan test
+.PHONY: help init certs net up down restart logs bash bash-postgres db rr ps prune phpstan test status
 
 help: ## Показать список доступных целей
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -72,3 +72,6 @@ phpstan: ## Запустить PHPStan для API
 
 test: ## Запустить весь набор PHPUnit тестов API
 	docker exec cortex_api sh -lc 'cd /var/www/api && vendor/bin/phpunit'
+
+status:
+	$(COMPOSE) ps -a --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' | head -35
