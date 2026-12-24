@@ -66,5 +66,12 @@ gen
 .codex
 deploy/production.env
 deploy/runtime/
-.perfect-ui/*
+/.perfect-ui/
 .DS_Store
+
+# Локальные инструкции и настройки AI-агентов
+/.ai/
+/.aiassistant/
+/.agents/
+/.serena/
+/AGENTS.md
