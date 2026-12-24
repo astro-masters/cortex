@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Identity\Application\Exception;
 
+use Cortex\Shared\Api\Exception\ApiExceptionInterface;
 use RuntimeException;
 
-final class IdentityException extends RuntimeException
+final class IdentityException extends RuntimeException implements ApiExceptionInterface
 {
     public function __construct(
         string $message,

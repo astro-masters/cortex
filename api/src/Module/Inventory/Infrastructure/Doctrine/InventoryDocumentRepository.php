@@ -61,8 +61,9 @@ final class InventoryDocumentRepository extends ServiceEntityRepository
     public function findPage(int $page, int $size, ?string $number = null, ?string $status = null, ?string $type = null, ?string $warehouseId = null, bool $sortByCreatedAt = false): array
     {
         $query = $this->createQueryBuilder('d')
-            ->addSelect('warehouse')
-            ->innerJoin('d.warehouse', 'warehouse');
+            ->addSelect('warehouse', 'sourceFile')
+            ->innerJoin('d.warehouse', 'warehouse')
+            ->leftJoin('d.sourceFile', 'sourceFile');
         $this->applyFilters($query, $number, $status, $type, $warehouseId);
 
         if (!$sortByCreatedAt) {

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Estimate\Application\Exception;
 
+use Cortex\Shared\Api\Exception\ApiExceptionInterface;
 use RuntimeException;
 
-class EstimateException extends RuntimeException
+class EstimateException extends RuntimeException implements ApiExceptionInterface
 {
     public function __construct(
         string $message,
@@ -22,6 +23,11 @@ class EstimateException extends RuntimeException
     }
 
     public function getErrorCode(): string
+    {
+        return $this->errorCode;
+    }
+
+    public function getType(): string
     {
         return $this->errorCode;
     }

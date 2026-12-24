@@ -42,6 +42,49 @@ final class EstimateImportParserTest extends FeatureTestCase
 {
     use DatabaseTransactions;
 
+    public function testMalformedAmountsBecomePreviewIssuesInsteadOfAbortingImport(): void
+    {
+        $user = new User('estimate-invalid-values@example.test', '+79990000006', 'hash', 'Тестовый пользователь', 'Инженер');
+        $contract = new Contract('Д-INVALID-VALUES', 'Москва', null, null, $user, $user, new Customer('Заказчик', $user));
+        $import = new EstimateImport(null, Uuid::v7(), str_repeat('9', 64), 'Смета с неверными суммами', $user, $contract);
+        $import->assignTask(Uuid::v7());
+        foreach ([$user, $contract->getCustomer(), $contract, $import] as $entity) {
+            $this->em()->persist($entity);
+        }
+        $this->em()->flush();
+
+        $sheet = new Spreadsheet();
+        $sheet->getActiveSheet()->setTitle('РСС');
+        $sheet->getActiveSheet()->fromArray(['№ пп', 'Код', 'Наименование работ'], null, 'A7');
+        $sheet->getActiveSheet()->fromArray(['1', 'Г', 'Группа'], null, 'A9');
+        $sheet->getActiveSheet()->fromArray(['1.1', 'Р', 'Работа', 'шт', null, null, null, 'не число', '10', '8'], null, 'A10');
+        $path = tempnam(sys_get_temp_dir(), 'estimate-invalid-');
+        self::assertNotFalse($path);
+        (new Xlsx($sheet))->save($path);
+        $sheet->disconnectWorksheets();
+        $stream = fopen($path, 'rb');
+        self::assertIsResource($stream);
+
+        try {
+            $this->service(EstimateImportParser::class)->parse($import, $stream, static function (): void {
+            });
+            $this->em()->flush();
+        } finally {
+            fclose($stream);
+            unlink($path);
+        }
+
+        self::assertSame(EstimateImportState::PreviewReady, $import->getState());
+        self::assertSame(2, $import->getRowsCount());
+        self::assertSame(1, $import->getErrorsCount());
+        $row = $this->repo(EstimateImportRow::class)->findOneBy(['import' => $import, 'type' => EstimateImportRowType::Work]);
+        self::assertInstanceOf(EstimateImportRow::class, $row);
+        self::assertNull($row->getTotal());
+        $issues = $this->repo(EstimateImportIssue::class)->findBy(['import' => $import]);
+        self::assertCount(1, $issues);
+        self::assertSame('estimate_import_decimal_required', $issues[0]->getCode());
+    }
+
     public function testBuildsHierarchyRecalculatesSumsAndPreservesExternalCode(): void
     {
         $user = new User('estimate-parser@example.test', '+79990000001', 'hash', 'Тестовый пользователь', 'Инженер');

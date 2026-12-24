@@ -22,7 +22,16 @@ final class InventoryDocumentLineRepository extends ServiceEntityRepository
     /** @return list<InventoryDocumentLine> */
     public function findForDocument(InventoryDocument $document): array
     {
-        return $this->findBy(['document' => $document], ['lineNumber' => 'ASC']);
+        return $this->createQueryBuilder('line')
+            ->addSelect('metric', 'estimatePosition', 'zone')
+            ->innerJoin('line.metric', 'metric')
+            ->leftJoin('line.estimatePosition', 'estimatePosition')
+            ->leftJoin('line.zone', 'zone')
+            ->andWhere('line.document = :document')
+            ->setParameter('document', $document)
+            ->orderBy('line.lineNumber', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     public function findForDocumentById(InventoryDocument $document, string $id): ?InventoryDocumentLine

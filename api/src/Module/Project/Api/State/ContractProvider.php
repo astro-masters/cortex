@@ -9,6 +9,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Project\Application\Service\ContractResourceFactory;
 use Cortex\Module\Project\Infrastructure\Doctrine\ContractRepository;
+use Cortex\Shared\Api\State\CollectionPage;
 use Cortex\Shared\Api\State\ResourcePaginator;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -23,14 +24,13 @@ final readonly class ContractProvider implements ProviderInterface
     {
         if ($operation instanceof GetCollection) {
             $request = $context['request'] ?? null;
-            $page = $request instanceof Request ? max(1, $request->query->getInt('page', 1)) : 1;
-            $size = $request instanceof Request ? min(100, max(1, $request->query->getInt('itemsPerPage', 30))) : 30;
+            $pagination = CollectionPage::fromRequest($request);
             $query = $request instanceof Request ? trim((string)$request->query->get('query', '')) : '';
 
             return new ResourcePaginator(
-                array_map($this->resources->contract(...), $this->contracts->findPage($page, $size, $query)),
-                $page,
-                $size,
+                array_map($this->resources->contract(...), $this->contracts->findPage($pagination->page, $pagination->size, $query)),
+                $pagination->page,
+                $pagination->size,
                 $this->contracts->countActive($query),
             );
         }

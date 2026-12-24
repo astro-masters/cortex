@@ -51,17 +51,7 @@ final class AuthController extends AbstractController
             return $response;
         }
 
-        $response = $this->json(['user' => $this->resources->create($rotated['user'])]);
-        $this->cookies->setAccess($response, $this->jwtManager->create($rotated['user']));
-        $this->cookies->setRefresh($response, $rotated['token']);
-        32
-            |> random_bytes(...)
-            |> base64_encode(...)
-            |> (fn($x) => strtr($x, '+/', '-_'))
-            |> (fn($x) => rtrim($x, '='))
-            |> (fn($x) => $this->cookies->setCsrf($response, $x));
-
-        return $response;
+        return $this->sessionResponse($rotated['user'], $rotated['token']);
     }
 
     #[Route('/logout', name: 'Identity.Logout', methods: ['POST'])]
@@ -114,11 +104,7 @@ final class AuthController extends AbstractController
         }
         $session = $this->refreshSessions->create($target, $request->headers->get('User-Agent'), $request->getClientIp());
         $this->refreshSessions->flush();
-        $response = $this->json(['user' => $this->resources->create($target)]);
-        $this->cookies->setAccess($response, $this->jwtManager->create($target));
-        $this->cookies->setRefresh($response, $session['token']);
-        $this->cookies->setCsrf($response, rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='));
-        return $response;
+        return $this->sessionResponse($target, $session['token']);
     }
 
     #[Route('/change-password', name: 'Identity.ChangePassword', methods: ['POST'])]
@@ -158,5 +144,20 @@ final class AuthController extends AbstractController
         $passwordReset->confirm($payload->token, $payload->newPassword);
 
         return $this->json(null, Response::HTTP_NO_CONTENT);
+    }
+
+    private function sessionResponse(User $user, string $refreshToken): JsonResponse
+    {
+        $response = $this->json(['user' => $this->resources->create($user)]);
+        $this->cookies->setAccess($response, $this->jwtManager->create($user));
+        $this->cookies->setRefresh($response, $refreshToken);
+        32
+            |> random_bytes(...)
+            |> base64_encode(...)
+            |> (static fn($x) => strtr($x, '+/', '-_'))
+            |> (static fn($x) => rtrim($x, '='))
+            |> (fn($x) => $this->cookies->setCsrf($response, $x));
+
+        return $response;
     }
 }

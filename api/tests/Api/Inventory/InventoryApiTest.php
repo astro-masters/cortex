@@ -15,11 +15,101 @@ use Cortex\Module\Estimate\Domain\Entity\EstimatePosition;
 use Cortex\Module\Estimate\Domain\Entity\EstimateVersion;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
 use Cortex\Module\Inventory\Domain\Entity\Warehouse;
+use Cortex\Module\FileStorage\Application\Contract\ObjectStorageInterface;
+use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Module\Project\Domain\Entity\Customer;
+use Cortex\Tests\Traits\CountsSqlQueries;
 
 final class InventoryApiTest extends IdentityApiTestCase
 {
+    use CountsSqlQueries;
+
+    public function testInventoryDocumentLinesDoNotAddQueriesForEachLine(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $contract = $this->createWarehouseContract($actor);
+        $warehouseId = $this->post('/warehouses', [
+            'title' => 'SQL склад '.bin2hex(random_bytes(3)),
+            'address' => 'Москва',
+            'contractId' => $contract->getId()->toRfc4122(),
+        ], $this->csrfHeaders())->toArray()['id'];
+
+        $documentIds = [];
+        foreach ([1, 20] as $lineCount) {
+            $documentId = $this->post('/inventory-documents', [
+                'warehouseId' => $warehouseId,
+                'number' => 'SQL '.$lineCount,
+                'documentDate' => '2026-12-01',
+            ], $this->csrfHeaders())->toArray()['id'];
+            for ($index = 0; $index < $lineCount; ++$index) {
+                [$unitId] = $this->createProduct($actor);
+                self::assertCreated($this->post('/inventory-documents/'.$documentId.'/lines', [
+                    'title' => 'Строка '.$index,
+                    'metricId' => $unitId,
+                    'quantity' => '1',
+                ], $this->csrfHeaders()));
+            }
+            $documentIds[$lineCount] = $documentId;
+        }
+
+        $single = $this->countQueriesForGet('/inventory-documents/'.$documentIds[1].'/lines');
+        $collection = $this->countQueriesForGet('/inventory-documents/'.$documentIds[20].'/lines');
+        self::assertLessThanOrEqual($single + 2, $collection);
+        self::assertCount(20, $this->get('/inventory-documents/'.$documentIds[20].'/lines')->toArray());
+    }
+
+    public function testInventoryDocumentCollectionDoesNotAddQueriesForEachSourceFile(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $contract = $this->createWarehouseContract($actor);
+        $warehouseId = $this->post('/warehouses', [
+            'title' => 'SQL документы '.bin2hex(random_bytes(3)),
+            'address' => 'Москва',
+            'contractId' => $contract->getId()->toRfc4122(),
+        ], $this->csrfHeaders())->toArray()['id'];
+        $objectKeys = [];
+
+        try {
+            foreach ([1, 20] as $documentCount) {
+                for ($index = 0; $index < $documentCount; ++$index) {
+                    $content = 'Источник '.$documentCount.' '.$index;
+                    $stream = fopen('php://temp', 'w+b');
+                    self::assertIsResource($stream);
+                    fwrite($stream, $content);
+                    rewind($stream);
+                    $file = $this->service(StoredFileService::class)->store(
+                        'Источник '.$index.'.xml',
+                        'application/xml',
+                        strlen($content),
+                        hash('sha256', $content),
+                        $actor->getId(),
+                        $stream,
+                    );
+                    fclose($stream);
+                    $objectKeys[] = $file->getObjectKey();
+                    self::assertCreated($this->post('/inventory-documents', [
+                        'warehouseId' => $warehouseId,
+                        'number' => 'SQL-'.$documentCount.'-'.$index,
+                        'documentDate' => '2026-12-01',
+                        'sourceFileId' => $file->getId()->toRfc4122(),
+                    ], $this->csrfHeaders()));
+                }
+            }
+
+            $single = $this->countQueriesForGet('/inventory-documents?number=SQL-1&page=1&itemsPerPage=1');
+            $collection = $this->countQueriesForGet('/inventory-documents?number=SQL-20&page=1&itemsPerPage=20');
+            self::assertLessThanOrEqual($single + 2, $collection);
+            self::assertCount(20, $this->get('/inventory-documents?number=SQL-20&page=1&itemsPerPage=20')->toArray()['collection']);
+        } finally {
+            foreach ($objectKeys as $objectKey) {
+                $this->service(ObjectStorageInterface::class)->delete($objectKey);
+            }
+        }
+    }
+
     public function testUpdDraftDistributesRowsBetweenContractsAndUsesLatestEstimates(): void
     {
         $actor = $this->createUser();
@@ -79,6 +169,30 @@ final class InventoryApiTest extends IdentityApiTestCase
                 self::assertSame($targets[$index]['position'], $lines[0]['estimatePositionId']);
             }
             self::assertSame($ids, $this->post('/inventory-upd-drafts/'.$id.'/post', [], $this->csrfHeaders())->toArray()['documentIds']);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testUpdDraftPostRejectsIncompleteAssignmentsWithStableError(): void
+    {
+        $actor = $this->createUser();
+        self::assertOk($this->login($actor));
+        $identifier = 'UPD-INCOMPLETE-'.bin2hex(random_bytes(4));
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><Файл ИдФайл="'.$identifier.'" ВерсФорм="5.03"><Документ Функция="СЧФДОП"><СвСчФакт НомерДок="'.$identifier.'" ДатаДок="26.02.2026"><СвПрод><ИдСв><СвЮЛУч НаимОрг="Продавец"/></ИдСв></СвПрод><СвПокуп><ИдСв><СвЮЛУч НаимОрг="Покупатель"/></ИдСв></СвПокуп></СвСчФакт><ТаблСчФакт><СведТов НомСтр="1" НаимТов="Тестовый кабель" НаимЕдИзм="шт" КолТов="2"/></ТаблСчФакт></Документ></Файл>';
+        $path = tempnam(sys_get_temp_dir(), 'upd-incomplete-');
+        self::assertIsString($path);
+        file_put_contents($path, $xml);
+
+        try {
+            $upload = $this->client->request('POST', '/files', ['headers' => $this->csrfHeaders(), 'extra' => ['files' => ['file' => new UploadedFile($path, 'incomplete.xml', 'application/xml', test: true)]]]);
+            self::assertCreated($upload);
+            $draft = $this->post('/inventory-upd-drafts', ['fileId' => $upload->toArray()['id']], $this->csrfHeaders());
+            self::assertCreated($draft);
+
+            $response = $this->post('/inventory-upd-drafts/'.$draft->toArray()['id'].'/post', [], $this->csrfHeaders());
+            self::assertUnprocessable($response);
+            self::assertSame('inventory_upd_assignment_incomplete', $response->toArray(false)['type']);
         } finally {
             unlink($path);
         }

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\BackgroundTask\Application\Exception;
 
+use Cortex\Shared\Api\Exception\ApiExceptionInterface;
 use RuntimeException;
 
-final class BackgroundTaskException extends RuntimeException
+final class BackgroundTaskException extends RuntimeException implements ApiExceptionInterface
 {
     public function __construct(
         string $message,

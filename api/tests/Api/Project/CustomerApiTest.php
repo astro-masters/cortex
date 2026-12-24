@@ -27,6 +27,21 @@ final class CustomerApiTest extends IdentityApiTestCase
         self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
     }
 
+    public function testCustomerCollectionClampsPageSizeToOneAndOneHundred(): void
+    {
+        for ($index = 0; $index < 101; ++$index) {
+            $this->post('/customers', ['title' => sprintf('Граница %03d', $index)], $this->csrfHeaders());
+        }
+
+        $minimum = $this->get('/customers?page=0&itemsPerPage=0');
+        $maximum = $this->get('/customers?page=1&itemsPerPage=101');
+
+        self::assertOk($minimum);
+        self::assertOk($maximum);
+        self::assertCount(1, $minimum->toArray());
+        self::assertCount(100, $maximum->toArray());
+    }
+
     public function testProfileUpdatesSharedCustomerAndExistingRequisitesAtomically(): void
     {
         $customer = $this->post('/customers', ['title' => 'Общий заказчик'], $this->csrfHeaders())->toArray();

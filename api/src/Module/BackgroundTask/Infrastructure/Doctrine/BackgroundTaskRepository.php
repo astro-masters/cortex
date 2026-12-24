@@ -23,6 +23,7 @@ final class BackgroundTaskRepository extends ServiceEntityRepository
     {
         $builder = $this->createQueryBuilder('task')
             ->addOrderBy('task.createdAt', SortDirection::Descending)
+            ->addOrderBy('task.id', SortDirection::Descending)
             ->setMaxResults($limit);
 
         if (!$viewAll) {
@@ -31,6 +32,28 @@ final class BackgroundTaskRepository extends ServiceEntityRepository
                 ->setParameter('user', $user);
         }
 
-        return $builder->getQuery()->getResult();
+        $ids = $builder->select('task.id')->getQuery()->getSingleColumnResult();
+        if ($ids === []) {
+            return [];
+        }
+
+        $tasks = $this->createQueryBuilder('task')
+            ->addSelect('attempt')
+            ->leftJoin('task.attempts', 'attempt')
+            ->andWhere('task.id IN (:ids)')
+            ->addOrderBy('task.createdAt', SortDirection::Descending)
+            ->addOrderBy('task.id', SortDirection::Descending)
+            ->addOrderBy('attempt.number', SortDirection::Ascending)
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+        $tasksById = [];
+        foreach ($tasks as $task) {
+            $tasksById[(string)$task->getId()] = $task;
+        }
+
+        return array_map('strval', $ids)
+                |> (static fn($x) => array_map(static fn(string $id): BackgroundTask => $tasksById[$id], $x,))
+                |> array_values(...);
     }
 }
