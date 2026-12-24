@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Catalog\Application\Exception;
 
+use Cortex\Shared\Api\Exception\ApiExceptionInterface;
 use RuntimeException;
 
-final class CatalogException extends RuntimeException
+final class CatalogException extends RuntimeException implements ApiExceptionInterface
 {
     public function __construct(string $message, private readonly int $status, private readonly string $type, ?\Throwable $previous = null)
     {

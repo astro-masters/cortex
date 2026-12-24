@@ -9,8 +9,8 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use Cortex\Module\Project\Application\Service\CustomerResourceFactory;
 use Cortex\Module\Project\Infrastructure\Doctrine\CustomerRepository;
+use Cortex\Shared\Api\State\CollectionPage;
 use Cortex\Shared\Api\State\ResourcePaginator;
-use Symfony\Component\HttpFoundation\Request;
 
 /** @implements ProviderInterface<object> */
 final readonly class CustomerProvider implements ProviderInterface
@@ -22,14 +22,12 @@ final readonly class CustomerProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
     {
         if ($operation instanceof GetCollection) {
-            $request = $context['request'] ?? null;
-            $page = $request instanceof Request ? max(1, $request->query->getInt('page', 1)) : 1;
-            $size = $request instanceof Request ? min(100, max(1, $request->query->getInt('itemsPerPage', 30))) : 30;
+            $pagination = CollectionPage::fromRequest($context['request'] ?? null);
 
             return new ResourcePaginator(
-                array_map($this->resources->customer(...), $this->customers->findPage($page, $size)),
-                $page,
-                $size,
+                array_map($this->resources->customer(...), $this->customers->findPage($pagination->page, $pagination->size)),
+                $pagination->page,
+                $pagination->size,
                 $this->customers->countActive(),
             );
         }

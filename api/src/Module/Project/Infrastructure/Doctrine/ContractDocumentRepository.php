@@ -21,7 +21,42 @@ final class ContractDocumentRepository extends ServiceEntityRepository
     /** @return list<ContractDocument> */
     public function findByContract(Contract $contract): array
     {
-        return $this->findBy(['contract' => $contract], ['createdAt' => 'DESC']);
+        return $this->createQueryBuilder('document')
+            ->addSelect('file', 'attachedBy')
+            ->innerJoin('document.file', 'file')
+            ->innerJoin('document.attachedBy', 'attachedBy')
+            ->where('document.contract = :contract')
+            ->setParameter('contract', $contract)
+            ->orderBy('document.createdAt', 'DESC')
+            ->addOrderBy('document.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function countByContract(Contract $contract): int
+    {
+        return (int)$this->createQueryBuilder('document')
+            ->select('COUNT(document.id)')
+            ->where('document.contract = :contract')
+            ->setParameter('contract', $contract)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /** @return list<ContractDocument> */
+    public function findRecentByContract(Contract $contract, int $limit): array
+    {
+        return $this->createQueryBuilder('document')
+            ->addSelect('file', 'attachedBy')
+            ->innerJoin('document.file', 'file')
+            ->innerJoin('document.attachedBy', 'attachedBy')
+            ->where('document.contract = :contract')
+            ->setParameter('contract', $contract)
+            ->orderBy('document.createdAt', 'DESC')
+            ->addOrderBy('document.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     public function findByIdAndContract(string $id, Contract $contract): ?ContractDocument

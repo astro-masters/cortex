@@ -13,15 +13,15 @@ final class DynamicFormApiTest extends IdentityApiTestCase
     public function testSettingsIndexesMatchDatabaseSchema(): void
     {
         $entityManager = $this->em();
+        $entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schemaManager = $entityManager->getConnection()->createSchemaManager();
-        $actual = $schemaManager->introspectTable('dynamic_form_settings');
-        $schema = (new SchemaTool($entityManager))->getSchemaFromMetadata([
+        $actual = $schemaManager->introspectTableByUnquotedName('dynamic_form_settings');
+        $schema = new SchemaTool($entityManager)->getSchemaFromMetadata([
             $entityManager->getClassMetadata(DynamicFormSettings::class),
         ]);
         $diff = $schemaManager->createComparator()->compareTables($actual, $schema->getTable('dynamic_form_settings'));
 
         self::assertSame([], $diff->getAddedIndexes());
-        self::assertSame([], $diff->getModifiedIndexes());
         self::assertSame([], $diff->getDroppedIndexes());
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Tests\Feature\BackgroundTask;
 
 use Cortex\Module\BackgroundTask\Application\Message\QueueProbeMessage;
+use Cortex\Module\BackgroundTask\Application\Service\BackgroundTaskLifecycle;
 use Cortex\Module\BackgroundTask\Application\Service\BackgroundTaskManager;
 use Cortex\Module\BackgroundTask\Domain\Entity\BackgroundTask;
 use Cortex\Module\BackgroundTask\Domain\Enum\BackgroundTaskAttemptState;
@@ -16,6 +17,7 @@ use Cortex\Tests\Feature\FeatureTestCase;
 use Cortex\Tests\Traits\DatabaseTransactions;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -92,6 +94,11 @@ final class TrackedTaskMiddlewareTest extends FeatureTestCase
         };
     }
 
+    private function middleware(): TrackedTaskMiddleware
+    {
+        return new TrackedTaskMiddleware($this->service(BackgroundTaskLifecycle::class), new NullLogger());
+    }
+
     public function testKnownFailureStoresPublicError(): void
     {
         [$task, $envelope] = $this->createQueuedTask();
@@ -103,7 +110,7 @@ final class TrackedTaskMiddlewareTest extends FeatureTestCase
         };
 
         try {
-            $this->service(TrackedTaskMiddleware::class)->handle($envelope, $this->stack($handler));
+            $this->middleware()->handle($envelope, $this->stack($handler));
             self::fail('Ожидалось исключение обработчика.');
         } catch (TaskFailedException) {
         }
@@ -147,7 +154,7 @@ final class TrackedTaskMiddlewareTest extends FeatureTestCase
         };
 
         try {
-            $this->service(TrackedTaskMiddleware::class)->handle($envelope, $this->stack($handler));
+            $this->middleware()->handle($envelope, $this->stack($handler));
             self::fail('Ожидалось исключение обработчика.');
         } catch (RuntimeException) {
         }

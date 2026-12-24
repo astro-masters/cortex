@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Cortex\Module\FileStorage\Application\Exception;
 
+use Cortex\Shared\Api\Exception\ApiExceptionInterface;
 use RuntimeException;
 use Throwable;
 
-class FileStorageException extends RuntimeException
+class FileStorageException extends RuntimeException implements ApiExceptionInterface
 {
     public function __construct(
         string $message,

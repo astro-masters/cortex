@@ -114,7 +114,7 @@ readonly class WarehouseManager
                     throw new InventoryException('Удалённый склад нельзя изменить.', Response::HTTP_CONFLICT, 'warehouse_unavailable');
                 }
                 $contract = $contractProvided ? $selectedContract : $warehouse->getContract();
-                if ($contractProvided && $contract !== null && $this->warehouses->hasDocumentsWithOtherEstimate($warehouse, $contract)) {
+                if ($contractProvided && $this->warehouses->hasDocumentsWithOtherEstimate($warehouse, $contract)) {
                     throw new InventoryException('На складе есть документы со сметой другого договора.', Response::HTTP_CONFLICT, 'warehouse_estimate_contract_mismatch');
                 }
                 $warehouse->update(

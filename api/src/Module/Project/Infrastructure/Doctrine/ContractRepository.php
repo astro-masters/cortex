@@ -26,8 +26,9 @@ final class ContractRepository extends ServiceEntityRepository
     public function findPage(int $page, int $size, string $query = ''): array
     {
         $builder = $this->createQueryBuilder('contract')
-            ->addSelect('customer')
+            ->addSelect('customer', 'responsible')
             ->innerJoin('contract.customer', 'customer')
+            ->innerJoin('contract.responsible', 'responsible')
             ->where('contract.deletedAt IS NULL')
             ->orderBy('contract.number', 'ASC')
             ->addOrderBy('contract.id', 'ASC')

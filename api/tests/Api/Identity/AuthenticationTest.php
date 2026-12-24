@@ -42,6 +42,7 @@ final class AuthenticationTest extends IdentityApiTestCase
         $refreshTokenBefore = $this->client->getCookieJar()
             ->get(AuthCookieManager::REFRESH_COOKIE, '/auth/refresh', 'localhost')
             ?->getValue();
+        $csrfTokenBefore = $csrfCookie->getValue();
         $refresh = $this->post('/auth/refresh');
         self::assertOk($refresh);
         self::assertNotSame(
@@ -50,6 +51,11 @@ final class AuthenticationTest extends IdentityApiTestCase
                 ->get(AuthCookieManager::REFRESH_COOKIE, '/auth/refresh', 'localhost')
                 ?->getValue(),
         );
+        self::assertNotSame(
+            $csrfTokenBefore,
+            $this->client->getCookieJar()->get(AuthCookieManager::CSRF_COOKIE, '/', 'localhost')?->getValue(),
+        );
+        self::assertNotNull($this->client->getCookieJar()->get(AuthCookieManager::ACCESS_COOKIE, '/', 'localhost'));
 
         $logout = $this->post('/auth/logout', headers: $this->csrfHeaders());
         self::assertNoContent($logout);

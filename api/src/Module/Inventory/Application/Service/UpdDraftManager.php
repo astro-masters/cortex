@@ -4,22 +4,13 @@ declare(strict_types=1);
 
 namespace Cortex\Module\Inventory\Application\Service;
 
-use Cortex\Module\Catalog\Domain\ValueObject\CatalogId;
-use Cortex\Module\Catalog\Infrastructure\Doctrine\MeasurementUnitRepository;
-use Cortex\Module\Estimate\Domain\Entity\EstimatePosition;
-use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
-use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateRepository;
-use Cortex\Module\Estimate\Infrastructure\Doctrine\EstimateVersionRepository;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Module\Inventory\Api\Dto\InventoryDocumentRequest;
 use Cortex\Module\Inventory\Api\Resource\UpdDraftResource;
 use Cortex\Module\Inventory\Application\Exception\InventoryException;
 use Cortex\Module\Inventory\Domain\Entity\InventoryDocumentLine;
 use Cortex\Module\Inventory\Domain\Entity\UpdReceiptDraft;
-use Cortex\Module\Inventory\Domain\Entity\Warehouse;
-use Cortex\Module\Inventory\Domain\Entity\WarehouseZone;
 use Cortex\Module\Inventory\Infrastructure\Doctrine\InventoryDocumentRepository;
-use Cortex\Module\Project\Domain\Entity\Contract;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,9 +24,7 @@ final readonly class UpdDraftManager
         private InventoryDocumentManager $documents,
         private InventoryDocumentPostingManager $posting,
         private InventoryDocumentRepository $documentRepository,
-        private EstimateRepository $estimates,
-        private EstimateVersionRepository $versions,
-        private MeasurementUnitRepository $units,
+        private UpdDraftAssignmentResolver $assignmentResolver,
     ) {
     }
 
@@ -100,43 +89,7 @@ final readonly class UpdDraftManager
         if ($draft->getDocumentIds() !== []) {
             return new UpdDraftResource($id, $draft->getFileId(), $draft->getFileHash(), get_object_vars($preview), $draft->getAssignments(), $draft->getDocumentIds());
         }
-        $groups = [];
-        $contracts = [];
-        foreach ($preview->lines as $line) {
-            $number = $line['sourceLineNumber'];
-            $assignment = $draft->getAssignments()[$number] ?? null;
-            if ($assignment === null || $assignment['contractId'] === null || $assignment['warehouseId'] === null || $assignment['estimatePositionId'] === null || $assignment['metricId'] === null || $line['validationErrors'] !== []) {
-                throw new InventoryException('Заполните договор, склад, строку сметы и единицу для каждой позиции.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_assignment_incomplete');
-            }
-            $contract = Uuid::isValid($assignment['contractId']) ? $this->em->find(Contract::class, Uuid::fromString($assignment['contractId'])) : null;
-            $warehouse = CatalogId::isValid($assignment['warehouseId']) ? $this->em->find(Warehouse::class, $assignment['warehouseId']) : null;
-            if ($contract === null || $contract->getDeletedAt() !== null || $warehouse === null || $warehouse->getDeletedAt() !== null || !$warehouse->getContract()?->getId()->equals($contract->getId())) {
-                throw new InventoryException('Договор и склад строки '.$number.' не совпадают.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_warehouse_contract_mismatch');
-            }
-            $estimate = $this->estimates->findByContract($contract);
-            $version = $estimate !== null ? $this->versions->findLatest($estimate) : null;
-            $position = CatalogId::isValid($assignment['estimatePositionId']) ? $this->em->find(EstimatePosition::class, $assignment['estimatePositionId']) : null;
-            if ($version === null || $position === null || $position->getType() !== EstimateImportRowType::Material || !$position->getVersion()->getId()->equals($version->getId())) {
-                throw new InventoryException('Строка '.$number.' должна ссылаться на материал последней версии сметы договора.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_estimate_position_invalid');
-            }
-            $unit = CatalogId::isValid($assignment['metricId']) ? $this->units->findActive($assignment['metricId']) : null;
-            if ($unit === null) {
-                throw new InventoryException('Единица строки '.$number.' недоступна.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_unit_unknown');
-            }
-            $zone = $assignment['zoneId'] !== null && CatalogId::isValid($assignment['zoneId']) ? $this->em->find(WarehouseZone::class, $assignment['zoneId']) : null;
-            if ($assignment['zoneId'] !== null && ($zone === null || $zone->getWarehouse()?->getId() !== $warehouse->getId())) {
-                throw new InventoryException('Зона строки '.$number.' не относится к складу.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_zone_not_found');
-            }
-            $warehouseId = $warehouse->getId();
-            if ($warehouseId === null) {
-                throw new InventoryException('Склад не найден.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_not_found');
-            }
-            $groups[$warehouseId][] = [$line, $unit, $zone, $position];
-            $contracts[$warehouseId] = [$contract, $version];
-        }
-        if ($groups === []) {
-            throw new InventoryException('В УПД нет товарных строк.', Response::HTTP_UNPROCESSABLE_ENTITY, 'inventory_upd_empty');
-        }
+        ['groups' => $groups, 'contracts' => $contracts] = $this->assignmentResolver->resolve($preview->lines, $draft->getAssignments());
         return $this->em->wrapInTransaction(function () use ($draft, $actor, $preview, $groups, $contracts): UpdDraftResource {
             $this->em->refresh($draft, LockMode::PESSIMISTIC_WRITE);
             if ($draft->getDocumentIds() !== []) {

@@ -12,7 +12,6 @@ use Cortex\Module\Estimate\Domain\Enum\EstimateImportIssueSeverity;
 use Cortex\Module\Estimate\Domain\Enum\EstimateImportRowType;
 use Cortex\Shared\Domain\Money\MoneyMath;
 use Doctrine\ORM\EntityManagerInterface;
-use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 readonly class EstimateImportParser
@@ -20,26 +19,16 @@ readonly class EstimateImportParser
     public function __construct(
         private EntityManagerInterface $entityManager,
         private CatalogProductResolutionInterface $catalog,
+        private EstimateImportWorkbookReader $workbooks,
+        private EstimateImportRowValueParser $rowValues,
     ) {
     }
 
     /** @param resource $stream */
     public function parse(EstimateImport $import, mixed $stream, callable $progress): void
     {
-        $temporaryFile = tmpfile();
-        if (!is_resource($temporaryFile) || stream_copy_to_stream($stream, $temporaryFile) === false) {
-            throw new \RuntimeException('Не удалось подготовить файл сметы к разбору.');
-        }
-        $metadata = stream_get_meta_data($temporaryFile);
-        $path = $metadata['uri'] ?? null;
-        if (!is_string($path)) {
-            throw new \RuntimeException('Не удалось определить временный путь файла сметы.');
-        }
-
+        $spreadsheet = $this->workbooks->load($stream);
         try {
-            $reader = new Xlsx();
-            $reader->setReadDataOnly(true);
-            $spreadsheet = $reader->load($path);
             $sheet = $spreadsheet->getSheetByName('РСС');
             if (!$sheet instanceof Worksheet) {
                 $this->issue($import, null, null, EstimateImportIssueSeverity::Error, 'estimate_import_sheet_not_found');
@@ -97,7 +86,7 @@ readonly class EstimateImportParser
                     ++$errors;
                 }
 
-                [$quantity, $materialUnitPrice, $workUnitPrice, $materialTotal, $workTotal, $total, $rowErrors, $rowWarnings] = $this->values(
+                [$quantity, $materialUnitPrice, $workUnitPrice, $materialTotal, $workTotal, $total, $rowErrors, $rowWarnings] = $this->rowValues->values(
                     $sheet,
                     $row,
                     $type,
@@ -125,7 +114,7 @@ readonly class EstimateImportParser
                             ++$errors;
                         }
                     }
-                    $sourceMetricRate = $this->decimal($sheet, 'G'.$row);
+                    $sourceMetricRate = $this->rowValues->decimal($sheet, 'G'.$row);
                     $sourceRateText = $this->text($sheet, 'G'.$row);
                     if ($sourceRateText !== '' && ($sourceMetricRate === null || !$this->isMetricRate($sourceMetricRate))) {
                         $this->issue($import, $row, 'G', EstimateImportIssueSeverity::Error, 'estimate_import_metric_rate_invalid');
@@ -194,19 +183,13 @@ readonly class EstimateImportParser
             $import->markPreviewReady($rowsCount, $errors, $warnings);
             $progress($rowsCount, $rowsCount);
         } finally {
-            fclose($temporaryFile);
+            $spreadsheet->disconnectWorksheets();
         }
     }
 
     /** @param array<string, scalar|null> $parameters */
-    private function issue(
-        EstimateImport $import,
-        ?int $row,
-        ?string $column,
-        EstimateImportIssueSeverity $severity,
-        string $code,
-        array $parameters = []
-    ): void {
+    private function issue(EstimateImport $import, ?int $row, ?string $column, EstimateImportIssueSeverity $severity, string $code, array $parameters = []): void
+    {
         $this->entityManager->persist(new EstimateImportIssue($import, $row, $column, $severity, $code, $parameters));
     }
 
@@ -217,103 +200,15 @@ readonly class EstimateImportParser
         return is_scalar($value) ? trim((string)$value) : '';
     }
 
-    /** @return array{?string, ?string, ?string, ?string, ?string, ?string, int, int} */
-    private function values(Worksheet $sheet, int $row, EstimateImportRowType $type, EstimateImport $import): array
-    {
-        if ($type === EstimateImportRowType::Group) {
-            return [null, null, null, null, null, null, 0, 0];
-        }
-        $errors = 0;
-        $warnings = 0;
-        $quantity = $this->decimal($sheet, 'H'.$row);
-        $materialUnitPrice = $this->decimal($sheet, 'I'.$row);
-        $workUnitPrice = $type === EstimateImportRowType::Work ? $this->decimal($sheet, 'J'.$row) : '0.00';
-        foreach (['H' => $quantity, 'I' => $materialUnitPrice, 'J' => $workUnitPrice] as $column => $value) {
-            if ($value === null) {
-                $this->issue($import, $row, $column, EstimateImportIssueSeverity::Error, 'estimate_import_decimal_required');
-                ++$errors;
-            }
-        }
-        if ($errors > 0 || $quantity === null || $materialUnitPrice === null || $workUnitPrice === null) {
-            return [$quantity, $materialUnitPrice, $workUnitPrice, null, null, null, $errors, $warnings];
-        }
-        foreach (['H' => $quantity, 'I' => $materialUnitPrice, 'J' => $workUnitPrice] as $column => $value) {
-            if ($value === null) {
-                continue;
-            }
-            if (bccomp($this->numeric($value), '0', 4) < 0) {
-                $this->issue($import, $row, $column, EstimateImportIssueSeverity::Error, 'estimate_import_decimal_negative');
-                ++$errors;
-            }
-        }
-        if ($errors > 0) {
-            return [$quantity, $materialUnitPrice, $workUnitPrice, null, null, null, $errors, $warnings];
-        }
-        $materialTotal = $this->numeric($this->multiply($quantity, $materialUnitPrice));
-        $workTotal = $this->numeric($this->multiply($quantity, $workUnitPrice));
-        $total = $this->numeric($this->add($materialTotal, $workTotal));
-        $fileTotals = [];
-        foreach (['L' => $materialTotal, 'M' => $workTotal, 'N' => $total] as $column => $calculated) {
-            $source = $this->decimal($sheet, $column.$row);
-            if ($source === null || bccomp($source, '0', 6) < 0) {
-                continue;
-            }
-            $source = MoneyMath::round($source);
-            $fileTotals[$column] = $source;
-            if (bccomp($source, $this->numeric($calculated), 2) !== 0) {
-                $this->issue(
-                    $import,
-                    $row,
-                    $column,
-                    EstimateImportIssueSeverity::Warning,
-                    'estimate_import_total_recalculated',
-                    ['source' => $source, 'calculated' => $calculated]
-                );
-                ++$warnings;
-            }
-        }
-        $materialTotal = $fileTotals['L'] ?? $materialTotal;
-        $workTotal = $fileTotals['M'] ?? $workTotal;
-        $total = $fileTotals['N'] ?? $this->numeric(MoneyMath::add($this->numeric($materialTotal), $this->numeric($workTotal)));
-
-        return [$quantity, $materialUnitPrice, $workUnitPrice, $materialTotal, $workTotal, $total, $errors, $warnings];
-    }
-
-    /** @return numeric-string|null */
-    private function decimal(Worksheet $sheet, string $coordinate): ?string
-    {
-        $value = $sheet->getCell($coordinate)->getCalculatedValue();
-        if (!is_int($value) && !is_float($value) && !is_string($value)) {
-            return null;
-        }
-        $value = str_replace(',', '.', trim((string)$value));
-        if (!$this->isDecimal($value)) {
-            return null;
-        }
-
-        return $value;
-    }
-
-    /** @phpstan-assert-if-true numeric-string $value */
-    private function isDecimal(string $value): bool
-    {
-        return preg_match('/^-?\d+(?:\.\d+)?$/', $value) === 1;
-    }
-
     /** @return numeric-string */
     private function numeric(string $value): string
     {
-        if (!$this->isDecimal($value)) {
+        if (preg_match('/^-?\d+(?:\.\d+)?$/', $value) !== 1) {
             throw new \LogicException('Арифметическая операция вернула некорректное число.');
         }
 
+        /** @var numeric-string $value */
         return $value;
-    }
-
-    /** @param numeric-string $left @param numeric-string $right @return numeric-string */
-    private function multiply(string $left, string $right): string
-    {
-        return MoneyMath::multiply($left, $this->numeric($right));
     }
 
     /** @param numeric-string $left @param numeric-string $right @return numeric-string */

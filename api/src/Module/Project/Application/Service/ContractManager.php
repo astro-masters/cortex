@@ -78,13 +78,15 @@ readonly class ContractManager
                 throw new ProjectException('Укажите адрес каждого склада длиной до 1000 символов.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_address_invalid');
             }
             $usesContractAddress = !array_key_exists('address', $item) || trim($address) === trim($data->address);
-            $latitude = array_key_exists('latitude', $item) ? $item['latitude'] : ($usesContractAddress ? $data->latitude : null);
-            $longitude = array_key_exists('longitude', $item) ? $item['longitude'] : ($usesContractAddress ? $data->longitude : null);
-            if (($latitude === null) !== ($longitude === null) || ($latitude !== null && (!is_string($latitude) || !is_string($longitude)
-                || !is_numeric($latitude) || !is_numeric($longitude)
-                || !preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $latitude) || !preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $longitude)
-                || bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0
-                || bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0))) {
+            $latitude = $usesContractAddress ? $data->latitude : null;
+            $longitude = $usesContractAddress ? $data->longitude : null;
+            if (array_key_exists('latitude', $item)) {
+                $latitude = $item['latitude'];
+            }
+            if (array_key_exists('longitude', $item)) {
+                $longitude = $item['longitude'];
+            }
+            if ($this->coordinateError($latitude, $longitude, true) !== null) {
                 throw new ProjectException('Укажите корректные координаты склада.', Response::HTTP_UNPROCESSABLE_ENTITY, 'warehouse_coordinates_invalid');
             }
             $result[] = ['title' => $title, 'address' => trim($address), 'latitude' => $latitude, 'longitude' => $longitude];
@@ -97,21 +99,46 @@ readonly class ContractManager
     {
         $latitude = $data->latitude;
         $longitude = $data->longitude;
-        if (($latitude === null) !== ($longitude === null)) {
+        $error = $this->coordinateError($latitude, $longitude);
+        if ($error === 'incomplete') {
             throw new ProjectException('Укажите обе координаты или не указывайте ни одной.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_incomplete');
         }
-        if ($latitude === null || $longitude === null) {
+        if ($error === null) {
             return;
         }
-        if (!is_numeric($latitude) || !is_numeric($longitude)) {
+        if ($error === 'invalid') {
             throw new ProjectException('Координаты должны быть десятичными числами.', Response::HTTP_UNPROCESSABLE_ENTITY, 'coordinates_invalid');
         }
-        if (bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0) {
+        if ($error === 'latitude') {
             throw new ProjectException('Широта должна быть от -90 до 90.', Response::HTTP_UNPROCESSABLE_ENTITY, 'latitude_out_of_range');
         }
-        if (bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0) {
+        if ($error === 'longitude') {
             throw new ProjectException('Долгота должна быть от -180 до 180.', Response::HTTP_UNPROCESSABLE_ENTITY, 'longitude_out_of_range');
         }
+    }
+
+    private function coordinateError(mixed $latitude, mixed $longitude, bool $strictFormat = false): ?string
+    {
+        if (($latitude === null) !== ($longitude === null)) {
+            return 'incomplete';
+        }
+        if ($latitude === null || $longitude === null) {
+            return null;
+        }
+        if (!is_string($latitude) || !is_string($longitude)
+            || !is_numeric($latitude) || !is_numeric($longitude)
+            || ($strictFormat && (!preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $latitude)
+                || !preg_match('/^-?\d{1,3}(?:\.\d{1,6})?$/', $longitude)))) {
+            return 'invalid';
+        }
+        if (bccomp($latitude, '-90', 6) < 0 || bccomp($latitude, '90', 6) > 0) {
+            return 'latitude';
+        }
+        if (bccomp($longitude, '-180', 6) < 0 || bccomp($longitude, '180', 6) > 0) {
+            return 'longitude';
+        }
+
+        return null;
     }
 
     private function responsible(?string $id, User $actor): User

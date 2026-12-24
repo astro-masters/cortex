@@ -10,11 +10,14 @@ use Cortex\Module\BackgroundTask\Domain\Enum\ConfirmationMode;
 use Cortex\Module\Identity\Application\Service\RoleManager;
 use Cortex\Module\Identity\Domain\Entity\User;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
+use Cortex\Tests\Traits\CountsSqlQueries;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 final class BackgroundTaskApiTest extends IdentityApiTestCase
 {
+    use CountsSqlQueries;
+
     private User $user;
 
     public function testRequesterCanReadTaskAndCreatePrivateSubscription(): void
@@ -122,6 +125,36 @@ final class BackgroundTaskApiTest extends IdentityApiTestCase
         $response = $this->get('/background-tasks');
         self::assertOk($response);
         self::assertSame([$otherTask->getId()->toRfc4122()], array_column($response->toArray(), 'id'));
+    }
+
+    public function testCollectionLoadsAttemptsWithoutPerTaskQueries(): void
+    {
+        $task = $this->service(BackgroundTaskManager::class)->create(
+            'estimate.import',
+            ConfirmationMode::Required,
+            $this->user,
+        );
+        $task->addAttempt(\Symfony\Component\Uid\Uuid::v7());
+        $this->em()->flush();
+
+        $single = $this->countQueriesForGet('/background-tasks');
+        self::assertCount(1, $this->get('/background-tasks')->toArray());
+        $userId = $this->user->getId();
+        $this->user = $this->em()->find(User::class, $userId);
+        self::assertInstanceOf(User::class, $this->user);
+        for ($index = 1; $index < 20; ++$index) {
+            $task = $this->service(BackgroundTaskManager::class)->create(
+                'estimate.import',
+                ConfirmationMode::Required,
+                $this->user,
+            );
+            $task->addAttempt(\Symfony\Component\Uid\Uuid::v7());
+        }
+        $this->em()->flush();
+        $collection = $this->countQueriesForGet('/background-tasks');
+
+        self::assertLessThanOrEqual($single + 2, $collection);
+        self::assertCount(20, $this->get('/background-tasks')->toArray());
     }
 
     protected function setUp(): void

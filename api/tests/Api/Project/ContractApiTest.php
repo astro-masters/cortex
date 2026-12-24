@@ -12,10 +12,13 @@ use Cortex\Module\Inventory\Domain\Entity\Warehouse;
 use Cortex\Module\FileStorage\Application\Service\StoredFileService;
 use Cortex\Module\Project\Domain\Entity\Contract;
 use Cortex\Tests\Api\Identity\IdentityApiTestCase;
+use Cortex\Tests\Traits\CountsSqlQueries;
 use Symfony\Component\Uid\Uuid;
 
 final class ContractApiTest extends IdentityApiTestCase
 {
+    use CountsSqlQueries;
+
     private string $customerId;
 
     public function testContractCollectionIsPaginated(): void
@@ -38,6 +41,127 @@ final class ContractApiTest extends IdentityApiTestCase
         self::assertOk($pageTwo);
         self::assertSame([$first['id']], array_column($pageOne->toArray(), 'id'));
         self::assertSame([$second['id']], array_column($pageTwo->toArray(), 'id'));
+    }
+
+    public function testContractCollectionDoesNotAddQueriesForEachContract(): void
+    {
+        for ($index = 0; $index < 20; ++$index) {
+            $this->post('/contracts', [
+                'number' => sprintf('SQL-%03d', $index),
+                'address' => 'Москва',
+                'customerId' => $this->customerId,
+            ], $this->csrfHeaders());
+        }
+
+        $single = $this->countQueriesForGet('/contracts?page=1&itemsPerPage=1');
+        $collection = $this->countQueriesForGet('/contracts?page=1&itemsPerPage=20');
+
+        self::assertLessThanOrEqual(
+            $single + 2,
+            $collection,
+            sprintf('Число SQL-запросов выросло с %d до %d для коллекции из 20 договоров.', $single, $collection),
+        );
+    }
+
+    public function testContractCollectionClampsPageSizeToOneAndOneHundred(): void
+    {
+        for ($index = 0; $index < 101; ++$index) {
+            $this->post('/contracts', [
+                'number' => sprintf('Граница-%03d', $index),
+                'address' => 'Москва',
+                'customerId' => $this->customerId,
+            ], $this->csrfHeaders());
+        }
+
+        $minimum = $this->get('/contracts?page=0&itemsPerPage=0');
+        $maximum = $this->get('/contracts?page=1&itemsPerPage=101');
+
+        self::assertOk($minimum);
+        self::assertOk($maximum);
+        self::assertCount(1, $minimum->toArray());
+        self::assertCount(100, $maximum->toArray());
+    }
+
+    public function testContractDocumentsAndOverviewHaveBoundedQueryGrowth(): void
+    {
+        $contract = $this->post('/contracts', [
+            'number' => 'SQL-DOC-'.bin2hex(random_bytes(3)),
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+        ], $this->csrfHeaders())->toArray();
+        $actor = $this->createUser();
+        $objectKeys = [];
+
+        try {
+            for ($index = 0; $index < 1; ++$index) {
+                $content = 'Тестовый файл '.$index;
+                $stream = fopen('php://temp', 'w+b');
+                self::assertIsResource($stream);
+                fwrite($stream, $content);
+                rewind($stream);
+                $file = $this->service(StoredFileService::class)->store(
+                    'Файл '.$index.'.pdf',
+                    'application/pdf',
+                    strlen($content),
+                    hash('sha256', $content),
+                    $actor->getId(),
+                    $stream,
+                );
+                fclose($stream);
+                $objectKeys[] = $file->getObjectKey();
+                $attached = $this->post('/contracts/'.$contract['id'].'/documents', [
+                    'fileId' => $file->getId()->toRfc4122(),
+                    'category' => 'contract',
+                ], $this->csrfHeaders());
+                self::assertCreated($attached);
+            }
+            $single = $this->countQueriesForGet('/contracts/'.$contract['id'].'/documents');
+            $smallOverviewQueries = $this->countQueriesForGet('/contracts/'.$contract['id'].'/overview');
+            self::assertCount(1, $this->get('/contracts/'.$contract['id'].'/documents')->toArray());
+            self::assertSame(1, $this->get('/contracts/'.$contract['id'].'/overview')->toArray()['documentCount']);
+
+            for ($index = 1; $index < 20; ++$index) {
+                $content = 'Тестовый файл '.$index;
+                $stream = fopen('php://temp', 'w+b');
+                self::assertIsResource($stream);
+                fwrite($stream, $content);
+                rewind($stream);
+                $file = $this->service(StoredFileService::class)->store(
+                    'Файл '.$index.'.pdf',
+                    'application/pdf',
+                    strlen($content),
+                    hash('sha256', $content),
+                    $actor->getId(),
+                    $stream,
+                );
+                fclose($stream);
+                $objectKeys[] = $file->getObjectKey();
+                $attached = $this->post('/contracts/'.$contract['id'].'/documents', [
+                    'fileId' => $file->getId()->toRfc4122(),
+                    'category' => 'contract',
+                ], $this->csrfHeaders());
+                self::assertCreated($attached);
+            }
+
+            $collection = $this->countQueriesForGet('/contracts/'.$contract['id'].'/documents');
+            self::assertLessThanOrEqual($single + 2, $collection);
+            $documents = $this->get('/contracts/'.$contract['id'].'/documents')->toArray();
+            self::assertCount(20, $documents);
+
+            $overviewQueries = $this->countQueriesForGet('/contracts/'.$contract['id'].'/overview');
+            $overview = $this->get('/contracts/'.$contract['id'].'/overview')->toArray();
+            self::assertSame(20, $overview['documentCount']);
+            self::assertCount(5, $overview['recentDocuments']);
+            self::assertLessThanOrEqual($smallOverviewQueries + 2, $overviewQueries);
+            self::assertSame(
+                array_slice(array_column($documents, 'id'), 0, 5),
+                array_column($overview['recentDocuments'], 'id'),
+            );
+        } finally {
+            foreach ($objectKeys as $objectKey) {
+                $this->service(ObjectStorageInterface::class)->delete($objectKey);
+            }
+        }
     }
 
     public function testSearchAndOverviewWithoutEstimate(): void
@@ -194,6 +318,31 @@ final class ContractApiTest extends IdentityApiTestCase
         ], $this->csrfHeaders());
         self::assertUnprocessable($outOfRange);
         self::assertSame('latitude_out_of_range', $outOfRange->toArray(false)['type']);
+    }
+
+    public function testContractAndWarehouseCoordinatesKeepDistinctValidationErrors(): void
+    {
+        $contract = $this->post('/contracts', [
+            'number' => 'Координаты формат',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'latitude' => '1e1',
+            'longitude' => '37',
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($contract);
+
+        $warehouse = $this->post('/contracts', [
+            'number' => 'Склад координаты формат',
+            'address' => 'Москва',
+            'customerId' => $this->customerId,
+            'warehouses' => [
+                ['title' => 'Материалы', 'latitude' => 55, 'longitude' => 37],
+                ['title' => 'Расходники'],
+                ['title' => 'Инструменты'],
+            ],
+        ], $this->csrfHeaders());
+        self::assertUnprocessable($warehouse);
+        self::assertSame('warehouse_coordinates_invalid', $warehouse->toArray(false)['type']);
     }
 
     public function testCustomerIsRequiredAndDeletedCustomerRemainsVisibleInContract(): void
